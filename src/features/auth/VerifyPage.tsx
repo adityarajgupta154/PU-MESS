@@ -1,11 +1,21 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { Ban, Clock, LogOut, MailCheck, RefreshCw, Send } from 'lucide-react';
+import {
+  Ban,
+  Clock,
+  ExternalLink,
+  LogOut,
+  MailCheck,
+  RefreshCw,
+  Send,
+} from 'lucide-react';
 import { Button, Card, VerificationBadge, useToast } from '@/components/ui';
 import { PageMotion } from '@/components/motion/PageMotion';
 import { ROUTES } from '@/lib/constants';
 import { useAuth } from './AuthContext';
 import { toSafeAuthError } from './validators';
+
+const RESEND_COOLDOWN_SECONDS = 60;
 
 export function VerifyPage() {
   const {
@@ -21,7 +31,13 @@ export function VerifyPage() {
   const { showToast } = useToast();
   const [checking, setChecking] = useState(false);
   const [resending, setResending] = useState(false);
-  const [cooldown, setCooldown] = useState(false);
+  const [cooldownSeconds, setCooldownSeconds] = useState(0);
+
+  useEffect(() => {
+    if (cooldownSeconds <= 0) return;
+    const timer = window.setTimeout(() => setCooldownSeconds((s) => Math.max(0, s - 1)), 1000);
+    return () => window.clearTimeout(timer);
+  }, [cooldownSeconds]);
 
   if (isVerified) {
     return <Navigate to={needsHostel ? ROUTES.selectCategory : ROUTES.dashboard} replace />;
@@ -64,13 +80,12 @@ export function VerifyPage() {
     setResending(true);
     try {
       await resendVerificationEmail();
-      setCooldown(true);
+      setCooldownSeconds(RESEND_COOLDOWN_SECONDS);
       showToast({
         tone: 'success',
         title: 'Verification email resent',
-        description: 'Check your inbox and spam folder for the link.',
+        description: 'Check your inbox and Spam folder for the link.',
       });
-      window.setTimeout(() => setCooldown(false), 30000);
     } catch (error) {
       showToast({
         tone: 'error',
@@ -117,34 +132,62 @@ export function VerifyPage() {
 
         <p className="text-sm leading-relaxed text-charcoal-muted">
           {isSuspended
-            ? 'Your account has been suspended by campus moderation and cannot access menus or post reviews.'
+            ? 'Your account has been suspended by campus moderation and cannot access menus or post comments.'
             : isFirstYear
-              ? 'Your enrollment number wasn’t found on the active allowlist yet. While pending, you cannot view menus, post reviews, or upload food photos. Once approved by an admin, refresh this screen to continue.'
-              : 'We sent a verification link to your @paruluniversity.ac.in inbox. Menus and reviews stay locked until your email is verified.'}
+              ? 'Your enrollment number wasn’t found on the active allowlist yet. Once approved by an admin, tap Check my status below.'
+              : 'We sent a verification link to your @paruluniversity.ac.in inbox. Open the email, tap the link, and return here.'}
         </p>
 
+        {!isSuspended && !isFirstYear && (
+          <div className="rounded-xl bg-cream px-4 py-3 text-left text-xs leading-relaxed text-charcoal-muted">
+            <strong className="text-charcoal">Can’t find it?</strong> Check your{' '}
+            <strong className="text-charcoal">Spam or Junk</strong> folder for a message from{' '}
+            <strong className="text-charcoal">PU Mess Today</strong>.
+          </div>
+        )}
+
         {!isSuspended && (
-          <div className="space-y-2.5 pt-2">
+          <div className="space-y-2.5 pt-1">
+            {!isFirstYear && (
+              <a
+                href="https://mail.google.com/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="block"
+              >
+                <Button
+                  size="lg"
+                  fullWidth
+                  leftIcon={<ExternalLink className="h-4 w-4" />}
+                >
+                  Open Gmail
+                </Button>
+              </a>
+            )}
+
             <Button
+              variant={isFirstYear ? 'primary' : 'secondary'}
               size="lg"
               fullWidth
               loading={checking}
               leftIcon={<RefreshCw className="h-4 w-4" />}
               onClick={handleCheckStatus}
             >
-              {isFirstYear ? 'Check approval status' : 'I’ve verified — continue'}
+              Check my status
             </Button>
 
             {!isFirstYear && (
               <Button
                 variant="outline"
                 fullWidth
-                disabled={cooldown}
+                disabled={cooldownSeconds > 0}
                 loading={resending}
                 leftIcon={<Send className="h-4 w-4" />}
                 onClick={handleResend}
               >
-                {cooldown ? 'Wait 30s before resending' : 'Resend verification email'}
+                {cooldownSeconds > 0
+                  ? `Resend email (${cooldownSeconds}s)`
+                  : 'Resend email'}
               </Button>
             )}
           </div>

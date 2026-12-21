@@ -21,6 +21,9 @@ const LoginPage = lazy(() =>
 const VerifyPage = lazy(() =>
   import('@/features/auth/VerifyPage').then((m) => ({ default: m.VerifyPage })),
 );
+const AuthActionPage = lazy(() =>
+  import('@/features/auth/AuthActionPage').then((m) => ({ default: m.AuthActionPage })),
+);
 const SelectCategoryPage = lazy(() =>
   import('@/features/hostels/SelectCategoryPage').then((m) => ({ default: m.SelectCategoryPage })),
 );
@@ -114,6 +117,16 @@ export const router = createBrowserRouter([
             <VerifyPage />
           </Lazy>
         </RequireAuth>
+      </main>
+    ),
+  },
+  {
+    path: ROUTES.authAction,
+    element: (
+      <main className="min-h-screen bg-cream px-4 sm:px-6">
+        <Lazy>
+          <AuthActionPage />
+        </Lazy>
       </main>
     ),
   },

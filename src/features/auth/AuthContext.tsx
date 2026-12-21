@@ -85,6 +85,26 @@ const syncVerificationFn = httpsCallable<void, SyncVerificationResponse>(
   'syncVerificationStatus',
 );
 
+function getActionUrl() {
+  return `${window.location.origin}/auth/action`;
+}
+
+async function dispatchVerificationEmail(user: User) {
+  if (import.meta.env.VITE_EMAIL_PROVIDER === 'custom') {
+    const idToken = await user.getIdToken();
+    const res = await fetch('/api/send-verification-email', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${idToken}`,
+      },
+      body: JSON.stringify({}),
+    });
+    if (res.ok) return;
+  }
+  await sendEmailVerification(user, { url: getActionUrl(), handleCodeInApp: false });
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<SafeUserProfile | null>(null);
@@ -174,7 +194,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (rawEmail: string, password: string, nickname?: string) => {
       const email = normalizeEmail(rawEmail);
       const cred = await createUserWithEmailAndPassword(auth, email, password);
-      await sendEmailVerification(cred.user);
+      await dispatchVerificationEmail(cred.user);
       await loadServerProfile(cred.user, nickname);
     },
     [loadServerProfile],
@@ -216,7 +236,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const resendVerificationEmail = useCallback(async () => {
     if (!auth.currentUser) throw new Error('Please sign in first.');
-    await sendEmailVerification(auth.currentUser);
+    await dispatchVerificationEmail(auth.currentUser);
   }, []);
 
   const refreshVerification = useCallback(async (): Promise<VerificationStatus> => {
@@ -247,7 +267,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const sendParulPasswordReset = useCallback(async (rawEmail: string) => {
-    await sendPasswordResetEmail(auth, normalizeEmail(rawEmail));
+    await sendPasswordResetEmail(auth, normalizeEmail(rawEmail), {
+      url: getActionUrl(),
+      handleCodeInApp: false,
+    });
   }, []);
 
   const reloadProfile = useCallback(async () => {

@@ -8,6 +8,7 @@ export const ROUTES = {
   welcome: '/',
   login: '/login',
   verify: '/verify',
+  authAction: '/auth/action',
   selectCategory: '/select-category',
   selectHostel: '/select-hostel',
   dashboard: '/dashboard',
