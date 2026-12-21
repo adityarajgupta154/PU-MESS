@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-// Mirror pure logic tests matching src/features/reviews/profanity.ts & helpers.ts
 const BLOCKED = ['fuck', 'shit', 'bhenchod', 'madarchod', 'chutiya', 'gandu', 'bc', 'mc', 'bsdk'];
 function normalize(text) {
   return text
@@ -29,11 +28,8 @@ test('profanity filter catches English and Hindi/Hinglish plus leetspeak', () =>
   assert.equal(isProfane('Passable rotis, could be warmer'), false);
 });
 
-test('review overall rating mean matches rules tolerance (+/- 0.02)', () => {
-  const taste = 4;
-  const appearance = 5;
-  const freshness = 4;
-  const overall = Math.round(((taste + appearance + freshness) / 3) * 100) / 100;
-  const trueMean = (taste + appearance + freshness) / 3;
-  assert.ok(Math.abs(overall - trueMean) <= 0.02);
+test('comment max length constraint is enforced at 500 characters', () => {
+  const MAX_COMMENT_LENGTH = 500;
+  assert.equal('a'.repeat(500).length <= MAX_COMMENT_LENGTH, true);
+  assert.equal('a'.repeat(501).length <= MAX_COMMENT_LENGTH, false);
 });

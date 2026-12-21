@@ -142,6 +142,17 @@ export function getServingMealInfo(
   return { currentMeal, nextMeal };
 }
 
+export function isMealWindowOpenNow(
+  configs: Partial<Record<MealType, Pick<MealConfig, 'startTime' | 'endTime' | 'enabled'>>>,
+  mealType: MealType,
+  now: Date = new Date(),
+): boolean {
+  const { startTime, endTime, enabled } = resolveMealTimes(configs, mealType);
+  if (!enabled) return false;
+  const nowMinutes = getIstMinutesSinceMidnight(now);
+  return nowMinutes >= parseTimeToMinutes(startTime) && nowMinutes < parseTimeToMinutes(endTime);
+}
+
 /** Client-side 72h expiry guard with 5-minute grace margin (PRD Section 8). */
 export const IMAGE_EXPIRY_GRACE_MS = 5 * 60 * 1000;
 

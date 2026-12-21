@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { collection, getDocs, limit, orderBy, query } from 'firebase/firestore';
-import { Eye, EyeOff, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import {
   Button,
   Card,
@@ -11,21 +11,23 @@ import {
   useToast,
 } from '@/components/ui';
 import { db } from '@/lib/firebase';
+import { callFreeApi } from '@/lib/apiClient';
 import { toSafeAuthError } from '@/features/auth/validators';
-import { adminModerateReviewFn } from './adminCallables';
 
-interface AdminReviewRow {
+interface AdminPhotoRow {
   id: string;
   hostelId: string;
   authorNickname: string;
-  overall: number;
-  comment: string;
+  likeCount: number;
+  dislikeCount: number;
+  commentCount: number;
+  reportCount: number;
   status: string;
 }
 
 export function AdminReviewsPage() {
   const { showToast } = useToast();
-  const [rows, setRows] = useState<AdminReviewRow[]>([]);
+  const [rows, setRows] = useState<AdminPhotoRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -35,20 +37,22 @@ export function AdminReviewsPage() {
     setError(null);
     try {
       const snap = await getDocs(
-        query(collection(db, 'foodReviews'), orderBy('createdAt', 'desc'), limit(40)),
+        query(collection(db, 'foodImages'), orderBy('uploadedAt', 'desc'), limit(40)),
       );
       setRows(
         snap.docs.map((d) => ({
           id: d.id,
           hostelId: String(d.data().hostelId ?? ''),
           authorNickname: String(d.data().authorNickname ?? 'Student'),
-          overall: Number(d.data().overall ?? 0),
-          comment: String(d.data().comment ?? ''),
-          status: String(d.data().status ?? 'visible'),
+          likeCount: Number(d.data().likeCount ?? 0),
+          dislikeCount: Number(d.data().dislikeCount ?? 0),
+          commentCount: Number(d.data().commentCount ?? 0),
+          reportCount: Number(d.data().reportCount ?? 0),
+          status: String(d.data().status ?? 'active'),
         })),
       );
     } catch {
-      setError('Could not load reviews.');
+      setError('Could not load uploaded photos.');
     } finally {
       setLoading(false);
     }
@@ -58,13 +62,14 @@ export function AdminReviewsPage() {
     void load();
   }, [load]);
 
-  async function moderate(reviewId: string, action: 'hide' | 'restore' | 'delete') {
-    setBusyId(reviewId);
+  async function hidePhoto(photoId: string) {
+    setBusyId(photoId);
     try {
-      await adminModerateReviewFn({ reviewId, action });
+      await callFreeApi('/api/delete-photo', { photoId, mode: 'hide' });
       showToast({
         tone: 'success',
-        title: `Review ${action === 'delete' ? 'deleted' : `${action}d`}`,
+        title: 'Photo hidden & slot reopened',
+        description: 'Uploader is prevented from re-uploading to that slot.',
       });
       await load();
     } catch (err) {
@@ -78,7 +83,10 @@ export function AdminReviewsPage() {
   if (error) return <ErrorState description={error} onRetry={() => void load()} />;
   if (rows.length === 0) {
     return (
-      <EmptyState title="No reviews yet" description="Recent student reviews will appear here." />
+      <EmptyState
+        title="No photos uploaded yet"
+        description="Recent student meal photos and vote counts will appear here."
+      />
     );
   }
 
@@ -90,45 +98,24 @@ export function AdminReviewsPage() {
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <strong className="text-charcoal">{r.authorNickname}</strong>
               <span className="text-xs text-charcoal-muted">{r.hostelId}</span>
-              <span className="text-xs font-semibold tabular-nums text-amber-text">
-                {r.overall.toFixed(1)} ★
-              </span>
             </div>
-            <StatusBadge tone={r.status === 'visible' ? 'sage' : 'danger'}>{r.status}</StatusBadge>
+            <StatusBadge tone={r.status === 'active' ? 'sage' : 'danger'}>{r.status}</StatusBadge>
           </div>
-          {r.comment && <p className="text-sm text-charcoal-muted">{r.comment}</p>}
-          <div className="flex flex-wrap gap-2">
-            {r.status === 'visible' ? (
-              <Button
-                size="sm"
-                variant="outline"
-                loading={busyId === r.id}
-                leftIcon={<EyeOff className="h-4 w-4" />}
-                onClick={() => void moderate(r.id, 'hide')}
-              >
-                Hide
-              </Button>
-            ) : (
-              <Button
-                size="sm"
-                variant="secondary"
-                loading={busyId === r.id}
-                leftIcon={<Eye className="h-4 w-4" />}
-                onClick={() => void moderate(r.id, 'restore')}
-              >
-                Restore
-              </Button>
-            )}
+          <p className="text-xs tabular-nums text-charcoal-muted">
+            Likes: {r.likeCount} · Dislikes: {r.dislikeCount} · Comments: {r.commentCount} ·
+            Reports: {r.reportCount}
+          </p>
+          {r.status === 'active' && (
             <Button
               size="sm"
               variant="danger"
               loading={busyId === r.id}
               leftIcon={<Trash2 className="h-4 w-4" />}
-              onClick={() => void moderate(r.id, 'delete')}
+              onClick={() => void hidePhoto(r.id)}
             >
-              Delete
+              Hide photo &amp; reopen slot
             </Button>
-          </div>
+          )}
         </Card>
       ))}
     </div>

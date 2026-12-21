@@ -1,18 +1,14 @@
-export const REVIEW_EDIT_WINDOW_MS = 30 * 60 * 1000;
-export const MAX_REVIEW_COMMENT_LENGTH = 500;
+export const COMMENT_EDIT_WINDOW_MS = 30 * 60 * 1000;
+export const MAX_COMMENT_LENGTH = 500;
+export const MAX_REVIEW_COMMENT_LENGTH = MAX_COMMENT_LENGTH;
 
 export const REPORT_REASONS = [
+  'Wrong photo',
   'Fake or downloaded photo',
   'Photo shows people',
-  'Abusive or disrespectful language',
-  'Spam or off-topic',
   'Wrong hostel or meal',
+  'Spam or inappropriate',
 ] as const;
-
-export function computeOverallRating(taste: number, appearance: number, freshness: number): number {
-  const mean = (taste + appearance + freshness) / 3;
-  return Math.round(mean * 100) / 100;
-}
 
 export function formatRelativeTime(timestampMs: number, nowMs = Date.now()): string {
   const diffSec = Math.max(0, Math.floor((nowMs - timestampMs) / 1000));

@@ -13,7 +13,13 @@ interface CachedDashboardPayload {
   coverPhotos: Record<string, string>;
 }
 
-const CACHE_PREFIX = 'pu_mess_dashboard_v1_';
+const CACHE_PREFIX = 'pu_mess_dashboard_v2_';
+
+function toMillis(val: unknown): number | null {
+  if (val instanceof Timestamp) return val.toMillis();
+  if (typeof val === 'number' && Number.isFinite(val)) return val;
+  return null;
+}
 
 function readCache(hostelId: string, dateKey: string): CachedDashboardPayload | null {
   try {
@@ -84,33 +90,55 @@ export function useDailyMenus(hostelId: string | null | undefined) {
       ]);
 
       const nextMenus: Record<string, DailyMenu> = {};
-      const menuIds: string[] = [];
+      const nextCovers: Record<string, string> = {};
 
       for (const docSnap of menuSnap.docs) {
         const d = docSnap.data();
         const mealType = d.mealType as MealType;
+        const expiresAtMs = toMillis(d.activePhotoExpiresAt);
+        const photoVisible =
+          Boolean(d.activePhotoId && d.activePhotoUrl) && isImageVisibleNow(expiresAtMs);
+
         const menu: DailyMenu = {
           id: docSnap.id,
           hostelId: String(d.hostelId ?? hostelId),
           date: String(d.date ?? dateKey),
           mealType,
           foodItems: Array.isArray(d.foodItems) ? d.foodItems.map(String) : [],
-          status: (d.status as MealStatus) ?? 'scheduled',
+          status: (d.status as MealStatus) ?? 'available',
           menuGroupId: typeof d.menuGroupId === 'string' ? d.menuGroupId : undefined,
           officialImageUrl: typeof d.officialImageUrl === 'string' ? d.officialImageUrl : undefined,
-          ratingAvg: Number(d.ratingAvg ?? 0),
-          ratingCount: Number(d.ratingCount ?? 0),
-          tasteAvg: Number(d.tasteAvg ?? 0),
-          appearanceAvg: Number(d.appearanceAvg ?? 0),
-          freshnessAvg: Number(d.freshnessAvg ?? 0),
+          activePhotoId: photoVisible ? String(d.activePhotoId) : null,
+          activePhotoUrl: photoVisible ? String(d.activePhotoUrl) : null,
+          activePhotoUploaderUid: photoVisible
+            ? typeof d.activePhotoUploaderUid === 'string'
+              ? d.activePhotoUploaderUid
+              : null
+            : null,
+          activePhotoUploaderNickname: photoVisible
+            ? typeof d.activePhotoUploaderNickname === 'string'
+              ? d.activePhotoUploaderNickname
+              : null
+            : null,
+          activePhotoUploadedAtMs: photoVisible ? toMillis(d.activePhotoUploadedAt) : null,
+          activePhotoExpiresAtMs: photoVisible ? expiresAtMs : null,
+          likeCount: photoVisible ? Math.max(0, Number(d.likeCount ?? 0)) : 0,
+          dislikeCount: photoVisible ? Math.max(0, Number(d.dislikeCount ?? 0)) : 0,
+          commentCount: photoVisible ? Math.max(0, Number(d.commentCount ?? 0)) : 0,
+          hiddenUploaderUids: Array.isArray(d.hiddenUploaderUids)
+            ? d.hiddenUploaderUids.map(String)
+            : [],
           createdBy: String(d.createdBy ?? ''),
           updatedAt:
             d.updatedAt instanceof Timestamp
               ? d.updatedAt.toDate().toISOString()
               : String(d.updatedAt ?? ''),
         };
+
         nextMenus[mealType] = menu;
-        menuIds.push(menu.id);
+        if (photoVisible && menu.activePhotoUrl) {
+          nextCovers[menu.id] = menu.activePhotoUrl;
+        }
       }
 
       const nextConfigs: Partial<Record<MealType, MealConfig>> = {};
@@ -125,45 +153,6 @@ export function useDailyMenus(hostelId: string | null | undefined) {
           endTime: String(d.endTime ?? ''),
           enabled: d.enabled !== false,
         };
-      }
-
-      // Fetch latest approved non-expired student photo per meal (client-side 5-min expiry guard).
-      const nextCovers: Record<string, string> = {};
-      if (menuIds.length > 0) {
-        try {
-          const imgSnap = await getDocs(
-            query(
-              collection(db, 'foodImages'),
-              where('menuId', 'in', menuIds.slice(0, 10)),
-              where('status', '==', 'active'),
-            ),
-          );
-          const newestByMenu: Record<string, { url: string; uploadedAtMs: number }> = {};
-          for (const docSnap of imgSnap.docs) {
-            const d = docSnap.data();
-            const expiresAtMs =
-              d.expiresAt instanceof Timestamp ? d.expiresAt.toMillis() : Number(d.expiresAt ?? 0);
-            if (!isImageVisibleNow(expiresAtMs)) continue;
-
-            const menuId = String(d.menuId ?? '');
-            const url = String(d.imageUrl ?? '');
-            const uploadedAtMs =
-              d.uploadedAt instanceof Timestamp
-                ? d.uploadedAt.toMillis()
-                : Number(d.uploadedAt ?? 0);
-            if (!url) continue;
-
-            const prev = newestByMenu[menuId];
-            if (!prev || uploadedAtMs > prev.uploadedAtMs) {
-              newestByMenu[menuId] = { url, uploadedAtMs };
-            }
-          }
-          for (const [mId, val] of Object.entries(newestByMenu)) {
-            nextCovers[mId] = val.url;
-          }
-        } catch {
-          // Non-fatal: dashboard still renders cleanly with official/placeholder image.
-        }
       }
 
       const now = Date.now();
@@ -184,7 +173,7 @@ export function useDailyMenus(hostelId: string | null | undefined) {
       if (cached) {
         setOfflineFallback(true);
       } else {
-        setError('Unable to load today’s menu right now. Check your campus Wi-Fi and try again.');
+        setError('Unable to load today’s meals right now. Check your campus Wi-Fi and try again.');
       }
     } finally {
       setLoading(false);

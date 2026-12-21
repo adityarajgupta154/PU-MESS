@@ -1,63 +1,45 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
-  AlertTriangle,
   ArrowLeft,
   Camera,
-  CheckCircle2,
+  Clock,
   Flag,
-  MessageSquareText,
   ShieldAlert,
-  Star,
+  ThumbsDown,
+  ThumbsUp,
+  Trash2,
 } from 'lucide-react';
-import { deleteDoc, doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import {
   Button,
   Card,
   EmptyState,
   ErrorState,
-  ImageCarousel,
   MealStatusBadge,
   ReviewSkeleton,
   Skeleton,
   StatusBadge,
+  VerificationBadge,
   useToast,
 } from '@/components/ui';
 import { PageMotion } from '@/components/motion/PageMotion';
-import { db } from '@/lib/firebase';
-import { env } from '@/lib/env';
 import { callFreeApi } from '@/lib/apiClient';
+import { cn } from '@/lib/cn';
 import { ROUTES } from '@/lib/constants';
 import { useAuth } from '@/features/auth/AuthContext';
 import { toSafeAuthError } from '@/features/auth/validators';
 import { resolveHostelName } from '@/features/hostels/useHostels';
-import { MEAL_LABELS } from '@/features/menu/istTime';
+import {
+  MEAL_LABELS,
+  formatTimeWindow,
+  isMealWindowOpenNow,
+} from '@/features/menu/istTime';
 import { computeMealVerdict } from '@/features/menu/verdict';
+import { formatRelativeTime } from './helpers';
 import { ReportModal } from './ReportModal';
 import { ReviewCard } from './ReviewCard';
 import { ReviewForm } from './ReviewForm';
-import { flagMealStatusFn, useMealDetail } from './useMealDetail';
-
-function SubRatingBar({ label, value }: { label: string; value: number }) {
-  const ratio = Math.max(0, Math.min(1, value / 5));
-  return (
-    <div className="space-y-1">
-      <div className="flex items-center justify-between text-xs">
-        <span className="font-medium text-charcoal-muted">{label}</span>
-        <span className="font-semibold tabular-nums text-charcoal">
-          {value > 0 ? value.toFixed(1) : '—'}
-        </span>
-      </div>
-      <div className="h-2 overflow-hidden rounded-full bg-cream-deep">
-        <div
-          className="h-full origin-left rounded-full bg-amber transition-transform duration-300 ease-editorial"
-          style={{ transform: `scaleX(${ratio})` }}
-          aria-hidden="true"
-        />
-      </div>
-    </div>
-  );
-}
+import { useMealDetail } from './useMealDetail';
 
 export function MealDetailPage() {
   const { mealId } = useParams<{ mealId: string }>();
@@ -67,20 +49,22 @@ export function MealDetailPage() {
   const {
     menu,
     wrongHostel,
-    images,
-    reviews,
-    myReview,
-    votedIds,
-    setVotedIds,
+    activePhoto,
+    setActivePhoto,
+    comments,
+    myComment,
+    myVote,
+    setMyVote,
+    mealTimes,
+    isBannedFromSlot,
     loading,
     error,
     reload,
   } = useMealDetail(mealId, profile?.uid, profile?.hostelId);
 
-  const [reportTarget, setReportTarget] = useState<{ type: 'review' | 'image'; id: string } | null>(
-    null,
-  );
-  const [flaggingStatus, setFlaggingStatus] = useState<'finished' | 'changed' | null>(null);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [voting, setVoting] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   if (loading) {
     return (
@@ -98,7 +82,7 @@ export function MealDetailPage() {
       <PageMotion className="py-8">
         <ErrorState
           title="Different hostel meal"
-          description="Reviews and photos are strictly hostel-specific. You can only view meals for your assigned hostel."
+          description="Photos, votes, and comments are strictly hostel-specific. You can only view meals for your assigned hostel."
           action={
             <Link to={ROUTES.dashboard}>
               <Button variant="primary">Back to your dashboard</Button>
@@ -109,117 +93,93 @@ export function MealDetailPage() {
     );
   }
 
-  if (error) {
+  if (error || !menu) {
     return (
       <PageMotion className="py-8">
-        <ErrorState description={error} onRetry={() => void reload()} />
-      </PageMotion>
-    );
-  }
-
-  if (!menu) {
-    return (
-      <PageMotion className="py-8">
-        <EmptyState
-          title="Meal not published yet"
-          description="No dishes or photos have been posted for this meal yet. Check back closer to serving time."
-          action={
-            <Link to={ROUTES.dashboard}>
-              <Button variant="secondary">Back to dashboard</Button>
-            </Link>
-          }
+        <ErrorState
+          description={error ?? 'Could not load this meal.'}
+          onRetry={() => void reload()}
         />
       </PageMotion>
     );
   }
 
-  const verdict = computeMealVerdict(menu);
   const hostelName = resolveHostelName(menu.hostelId);
   const mealLabel = MEAL_LABELS[menu.mealType];
+  const windowOpen = isMealWindowOpenNow({ [menu.mealType]: mealTimes }, menu.mealType);
+  const isUploader = Boolean(activePhoto && profile && activePhoto.uploadedBy === profile.uid);
+  const verdict = computeMealVerdict(
+    activePhoto
+      ? {
+          likeCount: activePhoto.likeCount,
+          dislikeCount: activePhoto.dislikeCount,
+          status: menu.status,
+        }
+      : { likeCount: 0, dislikeCount: 0, status: menu.status },
+  );
 
-  async function handleToggleHelpful(reviewId: string) {
-    if (!profile) return;
-    const voteId = `${reviewId}_${profile.uid}`;
-    const alreadyVoted = votedIds.has(reviewId);
-
-    // Optimistic local toggle
-    setVotedIds((prev) => {
-      const next = new Set(prev);
-      if (alreadyVoted) next.delete(reviewId);
-      else next.add(reviewId);
-      return next;
-    });
-
+  async function handleVote(choice: 'like' | 'dislike') {
+    if (!activePhoto || isUploader || voting) return;
+    setVoting(true);
+    const nextAction = myVote === choice ? 'remove' : choice;
     try {
-      if (alreadyVoted) {
-        await deleteDoc(doc(db, 'reviewVotes', voteId));
-      } else {
-        await setDoc(doc(db, 'reviewVotes', voteId), {
-          reviewId,
-          uid: profile.uid,
-          createdAt: serverTimestamp(),
-        });
-      }
-      if (!env.useFunctionsHostel) {
-        await callFreeApi('/api/recompute-rating', { menuId: menu?.id, reviewId }).catch(
-          () => undefined,
-        );
-      }
-      await reload();
-    } catch (err) {
-      // Revert optimistic toggle
-      setVotedIds((prev) => {
-        const next = new Set(prev);
-        if (alreadyVoted) next.add(reviewId);
-        else next.delete(reviewId);
-        return next;
+      const res = await callFreeApi<{
+        userVote: 'like' | 'dislike' | null;
+        likeCount: number;
+        dislikeCount: number;
+      }>('/api/vote-photo', {
+        photoId: activePhoto.id,
+        vote: nextAction,
       });
-      showToast({
-        tone: 'error',
-        title: 'Could not update vote',
-        description: toSafeAuthError(err),
-      });
-    }
-  }
-
-  async function handleFlagStatus(status: 'finished' | 'changed') {
-    if (!menu) return;
-    setFlaggingStatus(status);
-    try {
-      const resData = env.useFunctionsHostel
-        ? (await flagMealStatusFn({ menuId: menu.id, status })).data
-        : await callFreeApi<{
-            status: string;
-            flagCount: number;
-            quorum: number;
-            updated: boolean;
-          }>('/api/flag-meal-status', { menuId: menu.id, status });
-      showToast({
-        tone: resData.updated ? 'success' : 'info',
-        title: resData.updated
-          ? status === 'finished'
-            ? 'Meal marked Finished'
-            : 'Meal marked Menu changed'
-          : 'Status flag recorded',
-        description: resData.updated
-          ? 'Updated for everyone in your hostel.'
-          : `${resData.flagCount}/${resData.quorum} student confirmations needed to switch status.`,
-      });
-      await reload();
+      setMyVote(res.userVote);
+      setActivePhoto((prev) =>
+        prev
+          ? {
+              ...prev,
+              likeCount: res.likeCount,
+              dislikeCount: res.dislikeCount,
+            }
+          : prev,
+      );
     } catch (err) {
       showToast({
         tone: 'error',
-        title: 'Could not flag status',
+        title: 'Could not save vote',
         description: toSafeAuthError(err),
       });
     } finally {
-      setFlaggingStatus(null);
+      setVoting(false);
+    }
+  }
+
+  async function handleDeleteOwnPhoto() {
+    if (!activePhoto || deleting) return;
+    setDeleting(true);
+    try {
+      await callFreeApi('/api/delete-photo', {
+        photoId: activePhoto.id,
+        mode: 'self',
+      });
+      showToast({
+        tone: 'success',
+        title: 'Photo deleted',
+        description: 'The meal slot is open again.',
+      });
+      await reload();
+    } catch (err) {
+      showToast({
+        tone: 'error',
+        title: 'Could not delete photo',
+        description: toSafeAuthError(err),
+      });
+    } finally {
+      setDeleting(false);
     }
   }
 
   return (
     <PageMotion className="mx-auto max-w-3xl space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2">
         <Link
           to={ROUTES.dashboard}
           className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-2 text-sm font-medium text-charcoal-muted transition-colors hover:text-burgundy"
@@ -227,156 +187,210 @@ export function MealDetailPage() {
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           Back to dashboard
         </Link>
-        <Link
-          to={`/reviews/${menu.id}`}
-          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-2 text-xs font-semibold text-burgundy hover:underline"
-        >
-          <MessageSquareText className="h-4 w-4" aria-hidden="true" />
-          Reviews only
-        </Link>
+        <span className="inline-flex items-center gap-1 text-xs tabular-nums text-charcoal-muted">
+          <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+          {formatTimeWindow(mealTimes.startTime, mealTimes.endTime)} IST
+        </span>
       </div>
 
-      {/* Heading & dishes */}
-      <header className="space-y-2.5">
+      <header className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="font-serif text-3xl font-semibold tracking-[-0.02em] text-charcoal sm:text-4xl">
             {mealLabel}
           </h1>
-          <MealStatusBadge status={menu.status} />
+          {menu.status !== 'scheduled' && <MealStatusBadge status={menu.status} />}
           <StatusBadge tone={verdict.tone}>{verdict.label}</StatusBadge>
         </div>
         <p className="text-sm text-charcoal-muted">
           {hostelName} · <span className="tabular-nums">{menu.date}</span>
         </p>
         {menu.foodItems.length > 0 && (
-          <p className="text-base leading-relaxed text-charcoal">{menu.foodItems.join(' · ')}</p>
+          <p className="text-sm leading-relaxed text-charcoal">{menu.foodItems.join(' · ')}</p>
         )}
       </header>
 
-      {/* Non-expired approved photo carousel */}
-      <div className="space-y-2">
-        <ImageCarousel
-          images={images}
-          emptyLabel="No fresh student photos yet. Uploaded photos appear here and auto-delete after 72 hours."
-        />
-        {images.some((img) => img.id !== 'official') && (
-          <div className="flex justify-end">
-            <button
-              type="button"
-              onClick={() => {
-                const studentPhoto = images.find((img) => img.id !== 'official');
-                if (studentPhoto) setReportTarget({ type: 'image', id: studentPhoto.id });
-              }}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3 text-xs font-medium text-charcoal-muted transition-colors hover:bg-danger-soft hover:text-danger-text"
-            >
-              <Flag className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Report photo</span>
-            </button>
+      {/* Empty slot vs Filled slot */}
+      {!activePhoto ? (
+        <Card className="space-y-4 py-10 text-center">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-burgundy-soft text-burgundy">
+            <Camera className="h-7 w-7" aria-hidden="true" />
           </div>
-        )}
-      </div>
-
-      {/* Action strip */}
-      <div className="flex flex-wrap gap-2.5">
-        <Link to={`${ROUTES.upload}?mealId=${menu.id}`}>
-          <Button variant="primary" leftIcon={<Camera className="h-4 w-4" />}>
-            Upload photo
-          </Button>
-        </Link>
-        <Button
-          variant="outline"
-          loading={flaggingStatus === 'finished'}
-          leftIcon={<CheckCircle2 className="h-4 w-4" />}
-          onClick={() => void handleFlagStatus('finished')}
-        >
-          Mark Finished
-        </Button>
-        <Button
-          variant="outline"
-          loading={flaggingStatus === 'changed'}
-          leftIcon={<AlertTriangle className="h-4 w-4" />}
-          onClick={() => void handleFlagStatus('changed')}
-        >
-          Menu changed
-        </Button>
-      </div>
-
-      {/* Stored aggregates summary card */}
-      <Card>
-        <div className="grid gap-6 sm:grid-cols-[auto_1fr] sm:items-center">
-          <div className="flex flex-col items-start gap-1 sm:items-center sm:pr-4">
-            <div className="flex items-center gap-1.5">
-              <Star className="h-6 w-6 fill-amber text-amber" aria-hidden="true" />
-              <span className="font-serif text-4xl font-semibold tabular-nums text-charcoal">
-                {menu.ratingCount > 0 ? menu.ratingAvg.toFixed(1) : '—'}
-              </span>
-            </div>
-            <p className="text-xs tabular-nums text-charcoal-muted">
-              {menu.ratingCount} verified review{menu.ratingCount === 1 ? '' : 's'}
+          <div className="space-y-1">
+            <h2 className="font-serif text-2xl font-semibold text-charcoal">
+              No photo yet. Be the first to upload.
+            </h2>
+            <p className="mx-auto max-w-md text-sm text-charcoal-muted">
+              {isBannedFromSlot
+                ? 'Your previous photo for this meal was hidden, so you cannot upload again for this slot.'
+                : windowOpen
+                  ? 'Upload window is open right now — the first valid photo claims this meal slot.'
+                  : `Upload window is closed. Allowed time: ${formatTimeWindow(mealTimes.startTime, mealTimes.endTime)} IST.`}
             </p>
           </div>
-
-          <div className="space-y-3 sm:border-l sm:border-cream-border sm:pl-6">
-            <SubRatingBar label="Taste" value={menu.tasteAvg} />
-            <SubRatingBar label="Appearance" value={menu.appearanceAvg} />
-            <SubRatingBar label="Freshness" value={menu.freshnessAvg} />
-          </div>
-        </div>
-      </Card>
-
-      {/* Review form (enforces ${uid}_${menuId} & 30-min edit window) */}
-      {profile && (
-        <ReviewForm
-          menuId={menu.id}
-          hostelId={menu.hostelId}
-          mealType={menu.mealType}
-          userUid={profile.uid}
-          nickname={profile.nickname}
-          existingReview={myReview}
-          onSaved={reload}
-        />
-      )}
-
-      {/* Hostel-specific reviews list */}
-      <section aria-label="Student reviews" className="space-y-4">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="font-serif text-2xl font-semibold text-charcoal">Student reviews</h2>
-          <span className="inline-flex items-center gap-1 text-xs text-charcoal-muted">
-            <ShieldAlert className="h-3.5 w-3.5 text-sage" aria-hidden="true" />
-            Hostel-specific only
-          </span>
-        </div>
-
-        {reviews.length === 0 ? (
-          <EmptyState
-            title="No reviews yet"
-            description={`Be the first student from ${hostelName} to review ${mealLabel.toLowerCase()} today.`}
-          />
-        ) : (
-          <div className="space-y-3">
-            {reviews.map((review) => (
-              <ReviewCard
-                key={review.id}
-                review={review}
-                isMine={review.uid === profile?.uid}
-                hasVotedHelpful={votedIds.has(review.id)}
-                onToggleHelpful={(id) => void handleToggleHelpful(id)}
-                onReport={(id) => setReportTarget({ type: 'review', id })}
+          {!isBannedFromSlot && (
+            <div className="flex justify-center">
+              {windowOpen ? (
+                <Link to={`${ROUTES.upload}?mealId=${menu.id}`}>
+                  <Button variant="primary" size="lg" leftIcon={<Camera className="h-4 w-4" />}>
+                    Upload food photo
+                  </Button>
+                </Link>
+              ) : (
+                <Button variant="secondary" size="lg" disabled leftIcon={<Clock className="h-4 w-4" />}>
+                  Opens {formatTimeWindow(mealTimes.startTime, mealTimes.endTime)} IST
+                </Button>
+              )}
+            </div>
+          )}
+        </Card>
+      ) : (
+        <>
+          <Card padding="none" className="overflow-hidden">
+            <div className="aspect-[16/10] w-full bg-cream-deep">
+              <img
+                src={activePhoto.imageUrl}
+                alt={`${mealLabel} photo uploaded by ${activePhoto.authorNickname}`}
+                className="h-full w-full object-cover"
               />
-            ))}
-          </div>
-        )}
-      </section>
+            </div>
 
-      {profile && reportTarget && (
-        <ReportModal
-          open={Boolean(reportTarget)}
-          onClose={() => setReportTarget(null)}
-          reporterUid={profile.uid}
-          hostelId={menu.hostelId}
-          targetType={reportTarget.type}
-          targetId={reportTarget.id}
-        />
+            <div className="space-y-4 p-4 sm:p-5">
+              {/* Uploader attribution + actions */}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-semibold text-charcoal">
+                      {activePhoto.authorNickname}
+                      {isUploader ? ' (You)' : ''}
+                    </span>
+                    {activePhoto.authorVerified && <VerificationBadge status="verified" />}
+                  </div>
+                  <p className="text-xs tabular-nums text-charcoal-subtle">
+                    Uploaded {formatRelativeTime(activePhoto.uploadedAtMs)} · Auto-deletes after 72h
+                  </p>
+                </div>
+
+                {isUploader ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={!windowOpen}
+                    loading={deleting}
+                    leftIcon={<Trash2 className="h-4 w-4" />}
+                    onClick={() => void handleDeleteOwnPhoto()}
+                  >
+                    {windowOpen ? 'Delete photo' : 'Delete closed'}
+                  </Button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setReportOpen(true)}
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3 text-xs font-medium text-charcoal-muted transition-colors hover:bg-danger-soft hover:text-danger-text"
+                  >
+                    <Flag className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Report wrong photo</span>
+                  </button>
+                )}
+              </div>
+
+              {/* Like / Dislike verdict controls (hidden upload button when filled) */}
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-cream-border pt-4">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    disabled={isUploader || voting}
+                    aria-pressed={myVote === 'like'}
+                    onClick={() => void handleVote('like')}
+                    className={cn(
+                      'inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-4 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60',
+                      myVote === 'like'
+                        ? 'border-sage bg-sage text-white'
+                        : 'border-cream-border bg-cream text-charcoal hover:border-sage hover:text-sage-text',
+                    )}
+                  >
+                    <ThumbsUp className="h-4 w-4" aria-hidden="true" />
+                    <span>Like</span>
+                    <span className="tabular-nums">({activePhoto.likeCount})</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={isUploader || voting}
+                    aria-pressed={myVote === 'dislike'}
+                    onClick={() => void handleVote('dislike')}
+                    className={cn(
+                      'inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-4 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60',
+                      myVote === 'dislike'
+                        ? 'border-danger bg-danger text-white'
+                        : 'border-cream-border bg-cream text-charcoal hover:border-danger hover:text-danger-text',
+                    )}
+                  >
+                    <ThumbsDown className="h-4 w-4" aria-hidden="true" />
+                    <span>Dislike</span>
+                    <span className="tabular-nums">({activePhoto.dislikeCount})</span>
+                  </button>
+                </div>
+
+                <div className="text-right">
+                  <p className="font-serif text-xl font-semibold tabular-nums text-charcoal">
+                    {verdict.totalVotes > 0 ? `${verdict.likePercent}% liked` : 'No votes yet'}
+                  </p>
+                  <p className="text-xs text-charcoal-muted">
+                    {verdict.totalVotes} vote{verdict.totalVotes === 1 ? '' : 's'} · {verdict.label}
+                  </p>
+                </div>
+              </div>
+
+              {isUploader && (
+                <p className="text-xs text-charcoal-subtle">
+                  You uploaded this photo, so voting is disabled for your own submission.
+                </p>
+              )}
+            </div>
+          </Card>
+
+          {/* Optional single comment form */}
+          <ReviewForm photoId={activePhoto.id} existingComment={myComment} onSaved={reload} />
+
+          {/* Hostel-specific comments list */}
+          <section aria-label="Student comments" className="space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-serif text-2xl font-semibold text-charcoal">
+                Comments ({activePhoto.commentCount})
+              </h2>
+              <span className="inline-flex items-center gap-1 text-xs text-charcoal-muted">
+                <ShieldAlert className="h-3.5 w-3.5 text-sage" aria-hidden="true" />
+                Hostel-specific only
+              </span>
+            </div>
+
+            {comments.length === 0 ? (
+              <EmptyState
+                title="No comments yet"
+                description={`Share a quick note about today’s ${mealLabel.toLowerCase()} for ${hostelName}.`}
+              />
+            ) : (
+              <div className="space-y-3">
+                {comments.map((comment) => (
+                  <ReviewCard
+                    key={comment.id}
+                    comment={comment}
+                    isMine={comment.uid === profile?.uid}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+
+          <ReportModal
+            open={reportOpen}
+            onClose={() => setReportOpen(false)}
+            photoId={activePhoto.id}
+            onReported={async () => {
+              await reload();
+            }}
+          />
+        </>
       )}
     </PageMotion>
   );

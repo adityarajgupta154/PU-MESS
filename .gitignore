@@ -39,3 +39,6 @@ test-results/
 .DS_Store
 Thumbs.db
 *.log
+
+.vercel
+.env*

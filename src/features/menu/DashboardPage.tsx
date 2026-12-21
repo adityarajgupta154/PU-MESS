@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Bell, Building2, LogOut, RefreshCw, Settings, Star, User, WifiOff } from 'lucide-react';
 import {
-  Button,
-  Card,
-  EmptyState,
-  ErrorState,
-  MealCardSkeleton,
-  StatusBadge,
-} from '@/components/ui';
+  Bell,
+  Building2,
+  LogOut,
+  RefreshCw,
+  Settings,
+  ThumbsUp,
+  User,
+  WifiOff,
+} from 'lucide-react';
+import { Button, Card, ErrorState, MealCardSkeleton, StatusBadge } from '@/components/ui';
 import { AnnouncementsModal } from '@/features/notifications/AnnouncementsModal';
 import { PageMotion } from '@/components/motion/PageMotion';
 import { cardStaggerContainer, cardStaggerItem } from '@/components/motion/presets';
@@ -19,6 +21,7 @@ import { resolveHostelName } from '@/features/hostels/useHostels';
 import {
   MEAL_LABELS,
   MEAL_ORDER,
+  buildMenuId,
   formatTime12h,
   getIstDisplayDate,
   getServingMealInfo,
@@ -65,7 +68,8 @@ export function DashboardPage() {
   const featuredMenu = menus[featuredMealType];
   const featuredVerdict = useMemo(() => computeMealVerdict(featuredMenu), [featuredMenu]);
   const featuredTimes = resolveMealTimes(configs, featuredMealType);
-  const hasAnyMenu = Object.keys(menus).length > 0;
+  const featuredMenuId =
+    featuredMenu?.id ?? (hostelId ? buildMenuId(dateKey, hostelId, featuredMealType) : null);
 
   async function handleSignOut() {
     setProfileMenuOpen(false);
@@ -75,7 +79,6 @@ export function DashboardPage() {
 
   return (
     <PageMotion className="space-y-6">
-      {/* Dashboard header: hostel, IST date & weekday, notifications placeholder, profile menu */}
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
           <h1 className="font-serif text-3xl font-semibold tracking-[-0.02em] text-charcoal sm:text-4xl">
@@ -97,7 +100,7 @@ export function DashboardPage() {
           <button
             type="button"
             onClick={() => void reload()}
-            aria-label="Refresh today’s menu"
+            aria-label="Refresh today’s meals"
             disabled={refreshing}
             className="flex h-[44px] w-[44px] items-center justify-center rounded-xl text-charcoal-muted transition-colors hover:bg-white hover:text-burgundy disabled:opacity-50"
           >
@@ -173,18 +176,17 @@ export function DashboardPage() {
         </div>
       </header>
 
-      {/* Offline cache banner */}
       {offlineFallback && (
         <div
           role="status"
           className="flex items-center gap-2.5 rounded-xl border border-warning-border bg-warning-soft px-4 py-2.5 text-xs font-medium text-warning-text"
         >
           <WifiOff className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>Showing cached menu from earlier today while offline.</span>
+          <span>Showing cached meals from earlier today while offline.</span>
         </div>
       )}
 
-      {/* "Should I go?" Verdict Widget (with matching skeleton to prevent CLS) */}
+      {/* "Should I go?" widget driven by like percentage */}
       {loading ? (
         <div
           role="status"
@@ -218,24 +220,23 @@ export function DashboardPage() {
               </div>
 
               <div className="flex shrink-0 items-center gap-4">
-                {featuredVerdict.ratingCount > 0 && (
-                  <div className="flex items-baseline gap-1 rounded-xl bg-cream px-4 py-2.5">
-                    <Star
-                      className="h-4 w-4 self-center fill-amber text-amber"
-                      aria-hidden="true"
-                    />
+                {featuredVerdict.totalVotes > 0 && (
+                  <div className="flex items-baseline gap-1.5 rounded-xl bg-cream px-4 py-2.5">
+                    <ThumbsUp className="h-4 w-4 self-center text-sage" aria-hidden="true" />
                     <span className="font-serif text-2xl font-semibold tabular-nums text-charcoal">
-                      {featuredVerdict.ratingAvg.toFixed(1)}
+                      {featuredVerdict.likePercent}%
                     </span>
                     <span className="text-xs tabular-nums text-charcoal-muted">
-                      / {featuredVerdict.ratingCount}
+                      ({featuredVerdict.totalVotes})
                     </span>
                   </div>
                 )}
 
-                {featuredMenu && hostelId && (
-                  <Link to={`/menu/${featuredMenu.id}`}>
-                    <Button variant="primary">See meal</Button>
+                {featuredMenuId && (
+                  <Link to={`/menu/${featuredMenuId}`}>
+                    <Button variant="primary">
+                      {featuredMenu?.activePhotoId ? 'See photo' : 'Open meal'}
+                    </Button>
                   </Link>
                 )}
               </div>
@@ -244,7 +245,7 @@ export function DashboardPage() {
         )
       )}
 
-      {/* Meal cards grid */}
+      {/* All 4 meal slots always render even with zero published menus */}
       {loading ? (
         <div className="grid gap-4 sm:grid-cols-2">
           {MEAL_ORDER.map((m) => (
@@ -253,16 +254,6 @@ export function DashboardPage() {
         </div>
       ) : error ? (
         <ErrorState description={error} onRetry={() => void reload()} />
-      ) : !hasAnyMenu ? (
-        <EmptyState
-          title="No menu published for today yet"
-          description={`Nothing has been posted for ${hostelName} (${displayDate}) yet. Check back shortly before Breakfast or Lunch.`}
-          action={
-            <Button variant="secondary" onClick={() => void reload()}>
-              Refresh menu
-            </Button>
-          }
-        />
       ) : (
         <motion.div
           variants={cardStaggerContainer}
@@ -292,7 +283,6 @@ export function DashboardPage() {
         </motion.div>
       )}
 
-      {/* In-app announcements modal (no push in v1) */}
       <AnnouncementsModal
         open={notifOpen}
         onClose={() => setNotifOpen(false)}

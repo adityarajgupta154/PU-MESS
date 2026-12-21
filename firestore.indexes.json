@@ -35,6 +35,23 @@
       ]
     },
     {
+      "collectionGroup": "photoComments",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "photoId", "order": "ASCENDING" },
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "createdAt", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "photoVotes",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "photoId", "order": "ASCENDING" },
+        { "fieldPath": "uid", "order": "ASCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "reports",
       "queryScope": "COLLECTION",
       "fields": [

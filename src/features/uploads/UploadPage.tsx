@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { httpsCallable } from 'firebase/functions';
+import { Timestamp, collection, doc, getDoc, getDocs, query, where } from 'firebase/firestore';
 import {
   Camera,
   CheckCircle2,
@@ -11,8 +11,7 @@ import {
 } from 'lucide-react';
 import { Button, Card, Chip, StatusBadge, useToast } from '@/components/ui';
 import { PageMotion } from '@/components/motion/PageMotion';
-import { functions } from '@/lib/firebase';
-import { env } from '@/lib/env';
+import { db } from '@/lib/firebase';
 import { callFreeApi } from '@/lib/apiClient';
 import { ROUTES } from '@/lib/constants';
 import { useAuth } from '@/features/auth/AuthContext';
@@ -22,11 +21,15 @@ import {
   MEAL_LABELS,
   MEAL_ORDER,
   buildMenuId,
+  formatTimeWindow,
   getIstDateKey,
   getServingMealInfo,
+  isImageVisibleNow,
+  isMealWindowOpenNow,
   parseMenuId,
+  resolveMealTimes,
 } from '@/features/menu/istTime';
-import type { MealType } from '@/types/domain';
+import type { MealConfig, MealType } from '@/types/domain';
 import { compressAndHashImage, formatFileSize, type ProcessedImage } from './imageProcessing';
 
 interface SignatureResponse {
@@ -37,24 +40,18 @@ interface SignatureResponse {
   signature: string;
   allowedFormats: string[];
   maxBytes: number;
+  slotId: string;
+  mealType: MealType;
   uploadPreset?: string;
 }
 
 interface RegisterResponse {
   imageId: string;
+  slotId: string;
   imageUrl: string;
   expiresAtMs: number;
   ttlMinutes: number;
 }
-
-const getUploadSignatureFn = httpsCallable<{ menuId: string }, SignatureResponse>(
-  functions,
-  'getUploadSignature',
-);
-const registerImageFn = httpsCallable<
-  { menuId: string; publicId: string; sha256: string; dHash: string },
-  RegisterResponse
->(functions, 'registerImage');
 
 type UploadStage = 'idle' | 'compressing' | 'signing' | 'uploading' | 'registering' | 'done';
 
@@ -67,6 +64,11 @@ export function UploadPage() {
   const dateKey = getIstDateKey();
   const hostelId = profile?.hostelId ?? '';
   const hostelName = resolveHostelName(hostelId);
+
+  const [configs, setConfigs] = useState<Partial<Record<MealType, MealConfig>>>({});
+  const [slotFilled, setSlotFilled] = useState(false);
+  const [slotBanned, setSlotBanned] = useState(false);
+  const [checkingSlot, setCheckingSlot] = useState(false);
 
   const defaultMealType = useMemo<MealType>(() => {
     const paramMealId = searchParams.get('mealId');
@@ -85,6 +87,73 @@ export function UploadPage() {
   const [uploadedMenuId, setUploadedMenuId] = useState<string | null>(null);
 
   const activeMenuId = buildMenuId(dateKey, hostelId, mealType);
+  const times = resolveMealTimes(configs, mealType);
+  const windowOpen = isMealWindowOpenNow(configs, mealType);
+
+  useEffect(() => {
+    if (!hostelId) return;
+    getDocs(query(collection(db, 'mealConfigs'), where('hostelId', '==', hostelId)))
+      .then((snap) => {
+        const map: Partial<Record<MealType, MealConfig>> = {};
+        for (const ds of snap.docs) {
+          const d = ds.data();
+          const mt = d.mealType as MealType;
+          map[mt] = {
+            id: ds.id,
+            hostelId,
+            mealType: mt,
+            startTime: String(d.startTime ?? ''),
+            endTime: String(d.endTime ?? ''),
+            enabled: d.enabled !== false,
+          };
+        }
+        setConfigs(map);
+      })
+      .catch(() => undefined);
+  }, [hostelId]);
+
+  const checkSlotStatus = useCallback(async () => {
+    if (!hostelId || !profile?.uid) return;
+    setCheckingSlot(true);
+    try {
+      const slotSnap = await getDoc(doc(db, 'photoSlots', activeMenuId));
+      if (!slotSnap.exists()) {
+        setSlotFilled(false);
+        setSlotBanned(false);
+        return;
+      }
+      const sd = slotSnap.data();
+      const hidden = Array.isArray(sd.hiddenUploaderUids)
+        ? sd.hiddenUploaderUids.map(String)
+        : [];
+      setSlotBanned(hidden.includes(profile.uid));
+
+      const activePhotoId = typeof sd.activePhotoId === 'string' ? sd.activePhotoId : null;
+      if (!activePhotoId) {
+        setSlotFilled(false);
+        return;
+      }
+      const pSnap = await getDoc(doc(db, 'foodImages', activePhotoId));
+      if (!pSnap.exists()) {
+        setSlotFilled(false);
+        return;
+      }
+      const pd = pSnap.data();
+      const expiresAtMs =
+        pd.expiresAt instanceof Timestamp ? pd.expiresAt.toMillis() : Number(pd.expiresAt ?? 0);
+      setSlotFilled(pd.status === 'active' && isImageVisibleNow(expiresAtMs));
+    } catch {
+      // Server still enforces everything authoritatively on sign/register
+      setSlotFilled(false);
+      setSlotBanned(false);
+    } finally {
+      setCheckingSlot(false);
+    }
+  }, [activeMenuId, hostelId, profile?.uid]);
+
+  useEffect(() => {
+    void checkSlotStatus();
+  }, [checkSlotStatus]);
 
   useEffect(() => {
     return () => {
@@ -122,13 +191,9 @@ export function UploadPage() {
     setError(null);
 
     try {
-      // Step 1: Request short-lived signature locked to pu-mess/{hostelId}/{date}
       setStage('signing');
-      const sig = env.useFunctionsHostel
-        ? (await getUploadSignatureFn({ menuId: activeMenuId })).data
-        : await callFreeApi<SignatureResponse>('/api/sign-upload', { menuId: activeMenuId });
+      const sig = await callFreeApi<SignatureResponse>('/api/sign-upload', { mealType });
 
-      // Step 2: Direct upload to Cloudinary (API secret never leaves the server)
       setStage('uploading');
       const form = new FormData();
       form.append('file', processed.blob, 'mess-food.jpg');
@@ -154,26 +219,17 @@ export function UploadPage() {
         throw new Error('Cloudinary did not return an asset ID.');
       }
 
-      // Step 3: Register & verify server-side (sets server uploadedAt & expiresAt + 72h)
       setStage('registering');
-      if (env.useFunctionsHostel) {
-        await registerImageFn({
-          menuId: activeMenuId,
-          publicId: uploadedJson.public_id,
-          sha256: processed.sha256,
-          dHash: processed.dHash,
-        });
-      } else {
-        await callFreeApi<RegisterResponse>('/api/register-image', {
-          menuId: activeMenuId,
-          publicId: uploadedJson.public_id,
-          sha256: processed.sha256,
-          dHash: processed.dHash,
-        });
-      }
+      const registered = await callFreeApi<RegisterResponse>('/api/register-image', {
+        mealType: sig.mealType,
+        publicId: uploadedJson.public_id,
+        sha256: processed.sha256,
+        dHash: processed.dHash,
+      });
 
       setStage('done');
-      setUploadedMenuId(activeMenuId);
+      setUploadedMenuId(registered.slotId);
+      setSlotFilled(true);
       showToast({
         tone: 'success',
         title: 'Photo uploaded',
@@ -181,7 +237,11 @@ export function UploadPage() {
       });
     } catch (err) {
       setStage('idle');
-      setError(toSafeAuthError(err, 'Could not upload photo. Please try again.'));
+      const message = toSafeAuthError(err, 'Could not upload photo. Please try again.');
+      setError(message);
+      if ((err as { code?: string })?.code === 'functions/already-exists') {
+        setSlotFilled(true);
+      }
     }
   }
 
@@ -193,9 +253,9 @@ export function UploadPage() {
   const stageLabel: Record<UploadStage, string> = {
     idle: 'Upload food photo',
     compressing: 'Compressing & stripping location…',
-    signing: 'Authorizing upload…',
+    signing: 'Checking meal window & slot…',
     uploading: 'Uploading photo…',
-    registering: 'Verifying & setting 72h expiry…',
+    registering: 'Claiming slot & setting 72h expiry…',
     done: 'Uploaded!',
   };
 
@@ -206,38 +266,43 @@ export function UploadPage() {
           Upload food photo
         </h1>
         <p className="text-sm text-charcoal-muted">
-          Sharing for <strong className="text-charcoal">{hostelName}</strong> ·{' '}
+          One photo per meal for <strong className="text-charcoal">{hostelName}</strong> ·{' '}
           <span className="tabular-nums">{dateKey}</span>
         </p>
       </header>
 
-      {/* Meal selector */}
       <Card variant="flat" className="space-y-3">
-        <p className="text-sm font-medium text-charcoal">Which meal is this?</p>
+        <p className="text-sm font-medium text-charcoal">Meal slot</p>
         <div className="flex flex-wrap gap-2">
           {MEAL_ORDER.map((m) => (
             <Chip
               key={m}
               selected={mealType === m}
               disabled={isBusy}
-              onClick={() => setMealType(m)}
+              onClick={() => {
+                setMealType(m);
+                setError(null);
+              }}
             >
               {MEAL_LABELS[m]}
             </Chip>
           ))}
         </div>
+        <p className="text-xs tabular-nums text-charcoal-muted">
+          Allowed window: <strong className="text-charcoal">{formatTimeWindow(times.startTime, times.endTime)} IST</strong>
+          {windowOpen ? ' · Open now' : ' · Closed right now'}
+        </p>
       </Card>
 
-      {/* Photo rules (required by PRD Section 4.5 & Task 8) */}
       <Card variant="tinted" className="space-y-2.5">
         <div className="flex items-center gap-2 text-sm font-semibold text-charcoal">
           <Clock className="h-4 w-4 text-burgundy" aria-hidden="true" />
           <span>Photo guidelines</span>
         </div>
         <ul className="list-disc space-y-1 pl-5 text-xs leading-relaxed text-charcoal-muted">
-          <li>Real photo of today’s mess food only — no downloaded or stock images.</li>
-          <li>No photos of people or faces.</li>
-          <li>JPG, PNG, or WEBP up to 5 MB (compressed to ~1600 px, EXIF location stripped).</li>
+          <li>First valid photo wins the meal slot — no admin menu required.</li>
+          <li>Real photo of today’s mess food only — no people or downloaded images.</li>
+          <li>JPG, PNG, or WEBP up to 5 MB (EXIF location stripped before upload).</li>
           <li>Every uploaded photo is deleted automatically after 72 hours.</li>
         </ul>
       </Card>
@@ -249,31 +314,53 @@ export function UploadPage() {
           </div>
           <h2 className="font-serif text-2xl font-semibold text-charcoal">Photo shared!</h2>
           <p className="text-sm text-charcoal-muted">
-            Your plate photo is now live for {hostelName} and scheduled for automatic deletion in 72
-            hours.
+            Your plate photo is live for {hostelName}. Students can now vote Like/Dislike and comment.
           </p>
           <div className="flex flex-wrap justify-center gap-3">
             <Link to={`/menu/${uploadedMenuId}`}>
               <Button variant="primary">View meal page</Button>
             </Link>
-            <Button
-              variant="outline"
-              onClick={() => {
-                clearPhoto();
-                setUploadedMenuId(null);
-              }}
-            >
-              Upload another
-            </Button>
           </div>
+        </Card>
+      ) : slotFilled && !checkingSlot ? (
+        <Card className="space-y-4 text-center">
+          <h2 className="font-serif text-xl font-semibold text-charcoal">
+            A photo for this meal was just uploaded. You can vote on it.
+          </h2>
+          <p className="text-sm text-charcoal-muted">
+            Each meal allows one active photo so everyone votes on the same plate.
+          </p>
+          <div className="flex justify-center">
+            <Link to={`/menu/${activeMenuId}`}>
+              <Button variant="primary">Open meal &amp; vote</Button>
+            </Link>
+          </div>
+        </Card>
+      ) : slotBanned && !checkingSlot ? (
+        <Card className="space-y-3 text-center">
+          <h2 className="font-serif text-xl font-semibold text-charcoal">Upload disabled for this slot</h2>
+          <p className="text-sm text-charcoal-muted">
+            Your previous photo for this meal was hidden, so you cannot upload again for this slot.
+          </p>
         </Card>
       ) : (
         <Card className="space-y-5">
+          {!windowOpen && (
+            <div
+              role="status"
+              className="rounded-xl border border-warning-border bg-warning-soft px-3.5 py-2.5 text-xs font-medium text-warning-text"
+            >
+              Uploads for {MEAL_LABELS[mealType]} are only open between{' '}
+              <strong>{formatTimeWindow(times.startTime, times.endTime)} IST</strong>.
+            </div>
+          )}
+
           <input
             ref={fileInputRef}
             type="file"
             accept="image/jpeg,image/png,image/webp"
             onChange={(e) => void handleFileChange(e)}
+            disabled={!windowOpen}
             className="sr-only"
             id="food-photo-input"
           />
@@ -281,7 +368,11 @@ export function UploadPage() {
           {!processed ? (
             <label
               htmlFor="food-photo-input"
-              className="flex min-h-[200px] cursor-pointer flex-col items-center justify-center rounded-card border-2 border-dashed border-charcoal-border bg-cream/60 px-6 py-10 text-center transition-colors hover:border-burgundy/60 hover:bg-burgundy-soft/30"
+              className={`flex min-h-[200px] flex-col items-center justify-center rounded-card border-2 border-dashed px-6 py-10 text-center transition-colors ${
+                windowOpen
+                  ? 'cursor-pointer border-charcoal-border bg-cream/60 hover:border-burgundy/60 hover:bg-burgundy-soft/30'
+                  : 'cursor-not-allowed border-cream-border bg-cream-deep/60 opacity-70'
+              }`}
             >
               <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-burgundy-soft text-burgundy">
                 <Camera className="h-6 w-6" aria-hidden="true" />
@@ -342,7 +433,7 @@ export function UploadPage() {
           <Button
             size="lg"
             fullWidth
-            disabled={!processed}
+            disabled={!processed || !windowOpen || slotFilled || slotBanned}
             loading={isBusy}
             leftIcon={<UploadIcon className="h-4 w-4" />}
             onClick={() => void handleUpload()}

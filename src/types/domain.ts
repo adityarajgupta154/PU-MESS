@@ -1,4 +1,4 @@
-/** Shared domain types mirroring PRD Section 6 Firestore schema. */
+/** Shared domain types for PU Mess Today (updated for single-photo-per-meal like/dislike). */
 
 export type UserRole = 'student' | 'moderator' | 'hostel_admin' | 'super_admin';
 export type AccountType = 'email' | 'first_year';
@@ -7,7 +7,8 @@ export type HostelCategory = 'boys' | 'girls';
 export type MealType = 'breakfast' | 'lunch' | 'evening_snacks' | 'dinner';
 export type MealStatus = 'scheduled' | 'available' | 'finished' | 'changed' | 'not_served';
 export type ReviewStatus = 'visible' | 'hidden';
-export type ImageStatus = 'active' | 'expired' | 'delete_failed' | 'hidden';
+export type ImageStatus = 'active' | 'expired' | 'delete_failed' | 'hidden' | 'deleted';
+export type VoteValue = 'like' | 'dislike';
 
 export interface UserProfile {
   uid: string;
@@ -48,11 +49,52 @@ export interface DailyMenu {
   status: MealStatus;
   menuGroupId?: string;
   officialImageUrl?: string;
-  ratingAvg: number;
-  ratingCount: number;
-  tasteAvg: number;
-  appearanceAvg: number;
-  freshnessAvg: number;
+  activePhotoId?: string | null;
+  activePhotoUrl?: string | null;
+  activePhotoUploaderUid?: string | null;
+  activePhotoUploaderNickname?: string | null;
+  activePhotoUploadedAtMs?: number | null;
+  activePhotoExpiresAtMs?: number | null;
+  likeCount: number;
+  dislikeCount: number;
+  commentCount: number;
+  hiddenUploaderUids?: string[];
   createdBy: string;
   updatedAt: string;
+}
+
+export interface MealPhoto {
+  id: string;
+  slotId: string;
+  menuId: string;
+  hostelId: string;
+  date: string;
+  mealType: MealType;
+  imageUrl: string;
+  cloudinaryPublicId: string;
+  uploadedBy: string;
+  authorNickname: string;
+  authorVerified: boolean;
+  uploadedAtMs: number;
+  expiresAtMs: number;
+  status: ImageStatus;
+  likeCount: number;
+  dislikeCount: number;
+  commentCount: number;
+  reportCount: number;
+}
+
+export interface PhotoComment {
+  id: string;
+  photoId: string;
+  slotId: string;
+  hostelId: string;
+  uid: string;
+  authorNickname: string;
+  authorVerified: boolean;
+  comment: string;
+  status: ReviewStatus;
+  createdAtMs: number;
+  updatedAtMs: number;
+  editableUntilMs: number;
 }

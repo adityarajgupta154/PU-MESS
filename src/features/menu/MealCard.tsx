@@ -1,9 +1,17 @@
 import { Link } from 'react-router-dom';
-import { ChevronRight, Clock, Star, UtensilsCrossed } from 'lucide-react';
+import {
+  Camera,
+  ChevronRight,
+  Clock,
+  MessageSquare,
+  ThumbsDown,
+  ThumbsUp,
+} from 'lucide-react';
 import { Card, MealStatusBadge, StatusBadge } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import type { DailyMenu, MealType } from '@/types/domain';
 import { MEAL_LABELS, buildMenuId, formatTimeWindow } from './istTime';
+import { computeMealVerdict } from './verdict';
 
 interface MealCardProps {
   dateKey: string;
@@ -38,7 +46,11 @@ export function MealCard({
   const menuId = menu?.id ?? buildMenuId(dateKey, hostelId, mealType);
   const label = MEAL_LABELS[mealType];
   const photoUrl = coverPhotoUrl ?? menu?.officialImageUrl;
-  const hasRatings = Boolean(menu && menu.ratingCount > 0);
+  const hasActivePhoto = Boolean(coverPhotoUrl);
+  const likeCount = menu?.likeCount ?? 0;
+  const dislikeCount = menu?.dislikeCount ?? 0;
+  const commentCount = menu?.commentCount ?? 0;
+  const verdict = computeMealVerdict(menu);
 
   return (
     <Link
@@ -51,7 +63,6 @@ export function MealCard({
         interactive
         className="flex h-full flex-col overflow-hidden"
       >
-        {/* Photo slot (large 16:10 food-first crop) */}
         <div className="relative aspect-[16/10] w-full overflow-hidden bg-cream-deep">
           {photoUrl ? (
             <img
@@ -67,14 +78,13 @@ export function MealCard({
                 MEAL_BG_TINT[mealType],
               )}
             >
-              <UtensilsCrossed className="h-7 w-7 opacity-80" aria-hidden="true" />
-              <span className="text-xs font-medium opacity-85">
-                {menu ? 'No student photo yet' : 'Menu not published yet'}
+              <Camera className="h-7 w-7 opacity-80" aria-hidden="true" />
+              <span className="text-xs font-medium opacity-90">
+                No photo yet. Be the first to upload.
               </span>
             </div>
           )}
 
-          {/* Contextual timing pill */}
           {isCurrent && (
             <div className="absolute left-3 top-3">
               <StatusBadge tone="burgundy" className="bg-burgundy text-white shadow-card">
@@ -91,9 +101,8 @@ export function MealCard({
           )}
         </div>
 
-        {/* Details */}
         <div className="flex flex-1 flex-col justify-between gap-4 p-4 sm:p-5">
-          <div className="space-y-2.5">
+          <div className="space-y-2">
             <div className="flex items-start justify-between gap-2">
               <div>
                 <h2 className="font-serif text-xl font-semibold text-charcoal">{label}</h2>
@@ -102,10 +111,10 @@ export function MealCard({
                   {formatTimeWindow(startTime, endTime)}
                 </p>
               </div>
-              {menu ? (
+              {menu?.status && menu.status !== 'scheduled' ? (
                 <MealStatusBadge status={menu.status} />
               ) : (
-                <StatusBadge tone="neutral">Pending</StatusBadge>
+                <StatusBadge tone={verdict.tone}>{verdict.label}</StatusBadge>
               )}
             </div>
 
@@ -113,30 +122,41 @@ export function MealCard({
               <p className="line-clamp-2 text-sm leading-relaxed text-charcoal-muted">
                 {menu.foodItems.join(' · ')}
               </p>
+            ) : hasActivePhoto ? (
+              <p className="text-xs text-charcoal-muted">
+                Uploaded by <strong className="text-charcoal">{menu?.activePhotoUploaderNickname ?? 'Student'}</strong>
+              </p>
             ) : (
-              <p className="text-sm text-charcoal-subtle">
-                Dish list hasn’t been posted yet today.
+              <p className="text-xs text-charcoal-subtle">
+                {isCurrent
+                  ? 'Window open — share the plate photo for your hostel.'
+                  : `Upload window: ${formatTimeWindow(startTime, endTime)} IST`}
               </p>
             )}
           </div>
 
           <div className="flex items-center justify-between gap-2 border-t border-cream-border pt-3">
-            {hasRatings && menu ? (
-              <div className="inline-flex items-center gap-1.5 text-sm">
-                <Star className="h-4 w-4 fill-amber text-amber" aria-hidden="true" />
-                <span className="font-semibold tabular-nums text-charcoal">
-                  {menu.ratingAvg.toFixed(1)}
+            {hasActivePhoto ? (
+              <div className="inline-flex items-center gap-3 text-xs tabular-nums text-charcoal-muted">
+                <span className="inline-flex items-center gap-1 font-semibold text-sage-text">
+                  <ThumbsUp className="h-3.5 w-3.5" aria-hidden="true" />
+                  {likeCount}
                 </span>
-                <span className="text-xs tabular-nums text-charcoal-muted">
-                  ({menu.ratingCount} review{menu.ratingCount === 1 ? '' : 's'})
+                <span className="inline-flex items-center gap-1 font-semibold text-danger-text">
+                  <ThumbsDown className="h-3.5 w-3.5" aria-hidden="true" />
+                  {dislikeCount}
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                  {commentCount}
                 </span>
               </div>
             ) : (
-              <span className="text-xs text-charcoal-subtle">No ratings yet</span>
+              <span className="text-xs text-charcoal-subtle">No photo yet</span>
             )}
 
             <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-burgundy">
-              View
+              {hasActivePhoto ? 'Vote' : 'Open'}
               <ChevronRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" />
             </span>
           </div>

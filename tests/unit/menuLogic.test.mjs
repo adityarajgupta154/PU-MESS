@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { buildSampleMenuPayload } from '../../scripts/seedSampleMenus.mjs';
 
-// Re-implement pure helpers identically? Better: verify exported script payload + core IST math directly.
 function getIstDateKey(date) {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Kolkata',
@@ -25,13 +24,14 @@ function getIstMinutes(date) {
   return hour * 60 + Number(parts.find((p) => p.type === 'minute').value);
 }
 
-function verdictFor(menu) {
-  if (!menu) return 'not_enough';
-  if (menu.status === 'not_served') return 'not_served';
-  if (menu.status === 'finished') return 'finished';
-  if (menu.ratingCount < 3) return 'not_enough';
-  if (menu.ratingAvg >= 4.0) return 'great';
-  if (menu.ratingAvg >= 3.0) return 'okay';
+function verdictFromVotes({ likeCount, dislikeCount, status = 'available' }) {
+  if (status === 'not_served') return 'not_served';
+  if (status === 'finished') return 'finished';
+  const total = likeCount + dislikeCount;
+  if (total < 3) return 'not_enough';
+  const pct = Math.round((likeCount / total) * 100);
+  if (pct >= 75) return 'great';
+  if (pct >= 50) return 'okay';
   return 'skip';
 }
 
@@ -54,12 +54,15 @@ test('sample menu seed creates valid date_hostelId_mealType IDs and shared menuG
   assert.notEqual(shastriLunch.hostelId, shastriBLunch.hostelId);
 });
 
-test('Should I go? verdict thresholds match PRD Section 4.3', () => {
-  assert.equal(verdictFor({ status: 'available', ratingAvg: 4.0, ratingCount: 3 }), 'great');
-  assert.equal(verdictFor({ status: 'available', ratingAvg: 3.9, ratingCount: 10 }), 'okay');
-  assert.equal(verdictFor({ status: 'available', ratingAvg: 3.0, ratingCount: 5 }), 'okay');
-  assert.equal(verdictFor({ status: 'available', ratingAvg: 2.9, ratingCount: 5 }), 'skip');
-  assert.equal(verdictFor({ status: 'available', ratingAvg: 5.0, ratingCount: 2 }), 'not_enough');
-  assert.equal(verdictFor({ status: 'finished', ratingAvg: 4.5, ratingCount: 10 }), 'finished');
-  assert.equal(verdictFor({ status: 'not_served', ratingAvg: 0, ratingCount: 0 }), 'not_served');
+test('Should I go? verdict uses like percentage thresholds (75%+, 50-74%, <50%, <3 votes)', () => {
+  assert.equal(verdictFromVotes({ likeCount: 3, dislikeCount: 0 }), 'great'); // 100%
+  assert.equal(verdictFromVotes({ likeCount: 3, dislikeCount: 1 }), 'great'); // 75%
+  assert.equal(verdictFromVotes({ likeCount: 2, dislikeCount: 1 }), 'okay'); // 67%
+  assert.equal(verdictFromVotes({ likeCount: 2, dislikeCount: 2 }), 'okay'); // 50%
+  assert.equal(verdictFromVotes({ likeCount: 1, dislikeCount: 2 }), 'skip'); // 33%
+  assert.equal(verdictFromVotes({ likeCount: 0, dislikeCount: 10 }), 'skip'); // 0%
+  assert.equal(verdictFromVotes({ likeCount: 2, dislikeCount: 0 }), 'not_enough'); // < 3
+  assert.equal(verdictFromVotes({ likeCount: 0, dislikeCount: 0 }), 'not_enough'); // 0
+  assert.equal(verdictFromVotes({ likeCount: 10, dislikeCount: 0, status: 'finished' }), 'finished');
+  assert.equal(verdictFromVotes({ likeCount: 0, dislikeCount: 0, status: 'not_served' }), 'not_served');
 });

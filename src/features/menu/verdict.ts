@@ -9,92 +9,112 @@ export interface MealVerdict {
   headline: string;
   detail: string;
   tone: BadgeTone;
-  ratingAvg: number;
-  ratingCount: number;
+  likePercent: number;
+  likeCount: number;
+  dislikeCount: number;
+  totalVotes: number;
+}
+
+export function computeLikePercentage(likeCount: number, dislikeCount: number): number {
+  const likes = Math.max(0, Math.floor(Number(likeCount || 0)));
+  const dislikes = Math.max(0, Math.floor(Number(dislikeCount || 0)));
+  const total = likes + dislikes;
+  if (total === 0) return 0;
+  return Math.round((likes / total) * 100);
 }
 
 /**
- * Computes the "Should I go?" verdict strictly from stored server aggregates
- * (`ratingAvg`, `ratingCount`) and meal status (PRD Section 4.3).
+ * Computes "Should I go?" strictly from server-authoritative like/dislike counts:
+ * - Great: 75%+
+ * - Okay: 50–74%
+ * - Skip: below 50%
+ * - Not enough votes: fewer than 3 votes
  */
 export function computeMealVerdict(
-  menu: Pick<DailyMenu, 'ratingAvg' | 'ratingCount' | 'status'> | null | undefined,
+  input:
+    | Pick<DailyMenu, 'likeCount' | 'dislikeCount' | 'status'>
+    | { likeCount: number; dislikeCount: number; status?: DailyMenu['status'] }
+    | null
+    | undefined,
 ): MealVerdict {
-  if (!menu) {
-    return {
-      key: 'not_enough',
-      label: 'No menu yet',
-      headline: 'Waiting for today’s menu',
-      detail: 'No dishes or ratings published for this meal yet.',
-      tone: 'neutral',
-      ratingAvg: 0,
-      ratingCount: 0,
-    };
-  }
+  const likeCount = Math.max(0, Math.floor(Number(input?.likeCount ?? 0)));
+  const dislikeCount = Math.max(0, Math.floor(Number(input?.dislikeCount ?? 0)));
+  const totalVotes = likeCount + dislikeCount;
+  const likePercent = computeLikePercentage(likeCount, dislikeCount);
 
-  const count = Math.max(0, Math.floor(Number(menu.ratingCount ?? 0)));
-  const avg = Number(menu.ratingAvg ?? 0);
-
-  if (menu.status === 'not_served') {
+  if (input?.status === 'not_served') {
     return {
       key: 'not_served',
       label: 'Not served',
       headline: 'Not served today',
       detail: 'This meal is marked unavailable for your hostel today.',
       tone: 'danger',
-      ratingAvg: avg,
-      ratingCount: count,
+      likePercent,
+      likeCount,
+      dislikeCount,
+      totalVotes,
     };
   }
 
-  if (menu.status === 'finished') {
+  if (input?.status === 'finished') {
     return {
       key: 'finished',
       label: 'Finished',
       headline: 'Meal finished',
-      detail: count > 0 ? `Rated ${avg.toFixed(1)} across ${count} reviews.` : 'Serving has ended.',
+      detail:
+        totalVotes > 0
+          ? `${likePercent}% liked across ${totalVotes} vote${totalVotes === 1 ? '' : 's'}.`
+          : 'Serving has ended.',
       tone: 'neutral',
-      ratingAvg: avg,
-      ratingCount: count,
+      likePercent,
+      likeCount,
+      dislikeCount,
+      totalVotes,
     };
   }
 
-  if (count < 3) {
+  if (totalVotes < 3) {
     return {
       key: 'not_enough',
-      label: 'Not enough reviews',
-      headline: 'Not enough reviews yet',
+      label: 'Not enough votes',
+      headline: 'Not enough votes yet',
       detail:
-        count === 0
-          ? 'Be the first verified student to rate today’s meal.'
-          : `${count} review${count === 1 ? '' : 's'} so far — need at least 3 for a verdict.`,
+        totalVotes === 0
+          ? 'Vote Like or Dislike once today’s food photo is up.'
+          : `${totalVotes} vote${totalVotes === 1 ? '' : 's'} so far — need at least 3 for a verdict.`,
       tone: 'neutral',
-      ratingAvg: avg,
-      ratingCount: count,
+      likePercent,
+      likeCount,
+      dislikeCount,
+      totalVotes,
     };
   }
 
-  if (avg >= 4.0) {
+  if (likePercent >= 75) {
     return {
       key: 'great',
       label: 'Great',
       headline: 'Worth the walk',
-      detail: `Students rate this ${avg.toFixed(1)} / 5 across ${count} reviews.`,
+      detail: `${likePercent}% liked across ${totalVotes} votes.`,
       tone: 'sage',
-      ratingAvg: avg,
-      ratingCount: count,
+      likePercent,
+      likeCount,
+      dislikeCount,
+      totalVotes,
     };
   }
 
-  if (avg >= 3.0) {
+  if (likePercent >= 50) {
     return {
       key: 'okay',
       label: 'Okay',
       headline: 'Decent, depends on taste',
-      detail: `Average ${avg.toFixed(1)} / 5 across ${count} reviews. Check the photos first.`,
+      detail: `${likePercent}% liked across ${totalVotes} votes. Check the photo first.`,
       tone: 'amber',
-      ratingAvg: avg,
-      ratingCount: count,
+      likePercent,
+      likeCount,
+      dislikeCount,
+      totalVotes,
     };
   }
 
@@ -102,9 +122,11 @@ export function computeMealVerdict(
     key: 'skip',
     label: 'Skip',
     headline: 'Maybe skip this one',
-    detail: `Rated ${avg.toFixed(1)} / 5 across ${count} reviews today.`,
+    detail: `Only ${likePercent}% liked across ${totalVotes} votes today.`,
     tone: 'danger',
-    ratingAvg: avg,
-    ratingCount: count,
+    likePercent,
+    likeCount,
+    dislikeCount,
+    totalVotes,
   };
 }

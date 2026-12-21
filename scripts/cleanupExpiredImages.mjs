@@ -150,11 +150,40 @@ async function main() {
         const outcome = result.deleted?.[item.cloudinaryPublicId];
         if (outcome === 'deleted' || outcome === 'not_found') {
           await db.collection('foodImages').doc(item.id).delete();
-          if (item.menuId && item.imageUrl) {
+          if (item.menuId) {
+            const slotRef = db.collection('photoSlots').doc(item.menuId);
+            const slotSnap = await slotRef.get();
+            if (slotSnap.exists && slotSnap.data()?.activePhotoId === item.id) {
+              await slotRef.update({
+                activePhotoId: null,
+                status: 'open',
+                updatedAt: FieldValue.serverTimestamp(),
+              });
+            }
+
             const menuRef = db.collection('dailyMenus').doc(item.menuId);
             const menuSnap = await menuRef.get();
-            if (menuSnap.exists && menuSnap.data()?.officialImageUrl === item.imageUrl) {
-              await menuRef.update({ officialImageUrl: FieldValue.delete() });
+            if (menuSnap.exists) {
+              const menuData = menuSnap.data() || {};
+              const updates = {};
+              if (item.imageUrl && menuData.officialImageUrl === item.imageUrl) {
+                updates.officialImageUrl = FieldValue.delete();
+              }
+              if (menuData.activePhotoId === item.id) {
+                updates.activePhotoId = null;
+                updates.activePhotoUrl = null;
+                updates.activePhotoUploaderUid = null;
+                updates.activePhotoUploaderNickname = null;
+                updates.activePhotoUploadedAt = null;
+                updates.activePhotoExpiresAt = null;
+                updates.likeCount = 0;
+                updates.dislikeCount = 0;
+                updates.commentCount = 0;
+              }
+              if (Object.keys(updates).length > 0) {
+                updates.updatedAt = FieldValue.serverTimestamp();
+                await menuRef.update(updates);
+              }
             }
           }
           stats.deleted += 1;

@@ -1,9 +1,7 @@
 import { getAdminDb } from './_lib/firebaseAdmin.js';
 import {
   assertRateLimit,
-  getIstDateKey,
   parseBody,
-  parseMenuId,
   sendJson,
   verifyStudentRequest,
   type ApiRequest,
@@ -15,8 +13,22 @@ import {
   getCloudinaryConfig,
   signCloudinaryParams,
 } from './_lib/cloudinary.js';
+import {
+  MEAL_LABELS,
+  buildSlotId,
+  formatAllWindowsSummary,
+  formatTimeWindow,
+  getActiveMealWindow,
+  getIstDateKey,
+  isBypassMealWindowEnabled,
+  isMealWindowOpen,
+  isValidMealType,
+  resolveHostelMealConfigs,
+  type MealType,
+} from './_lib/mealWindow.js';
 
 const DAILY_UPLOAD_LIMIT = 5;
+export const SLOT_TAKEN_MESSAGE = 'A photo for this meal was just uploaded. You can vote on it.';
 
 export default async function handler(req: ApiRequest, res: ApiResponse) {
   if (req.method !== 'POST') {
@@ -24,26 +36,89 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   }
 
   try {
-    const body = parseBody<{ menuId?: string }>(req);
-    const menuId = String(body.menuId ?? '');
-    const parsed = parseMenuId(menuId);
-    if (!parsed) {
-      return sendJson(res, 400, { error: 'Invalid meal identifier.' });
-    }
-
-    const authResult = await verifyStudentRequest(req, parsed.hostelId);
+    // Verify identity & hostel from server-side auth token and users/{uid}
+    const authResult = await verifyStudentRequest(req);
     if (!authResult.ok) {
       return sendJson(res, authResult.status, { error: authResult.error });
     }
 
-    const menuSnap = await getAdminDb().collection('dailyMenus').doc(menuId).get();
-    if (!menuSnap.exists) {
-      return sendJson(res, 404, { error: 'This meal has not been published yet.' });
+    const body = parseBody<{ mealType?: string }>(req);
+    const db = getAdminDb();
+    const hostelId = authResult.caller.hostelId;
+    const dateKey = getIstDateKey();
+    const configs = await resolveHostelMealConfigs(db, hostelId);
+    const bypass = isBypassMealWindowEnabled();
+    const activeWindow = getActiveMealWindow(configs);
+
+    // Derive mealType on the server. Never trust client date or hostelId.
+    let mealType: MealType;
+    if (bypass) {
+      if (isValidMealType(body.mealType)) {
+        mealType = body.mealType;
+      } else if (activeWindow) {
+        mealType = activeWindow.mealType;
+      } else {
+        return sendJson(res, 400, { error: 'Specify a valid meal type.' });
+      }
+    } else {
+      if (!activeWindow) {
+        return sendJson(res, 403, {
+          error: `Uploads are only open during meal times (IST): ${formatAllWindowsSummary(configs)}.`,
+          windows: configs,
+        });
+      }
+      if (isValidMealType(body.mealType) && body.mealType !== activeWindow.mealType) {
+        const requested = configs[body.mealType];
+        return sendJson(res, 403, {
+          error: `${MEAL_LABELS[body.mealType]} uploads are only allowed ${formatTimeWindow(requested.startTime, requested.endTime)} IST.`,
+          allowedWindow: formatTimeWindow(requested.startTime, requested.endTime),
+        });
+      }
+      mealType = activeWindow.mealType;
     }
 
-    const todayKey = getIstDateKey();
+    if (!bypass && !isMealWindowOpen(configs, mealType)) {
+      const cfg = configs[mealType];
+      return sendJson(res, 403, {
+        error: `${MEAL_LABELS[mealType]} uploads are only allowed ${formatTimeWindow(cfg.startTime, cfg.endTime)} IST.`,
+      });
+    }
+
+    const slotId = buildSlotId(dateKey, hostelId, mealType);
+
+    // Check slot availability & ban list BEFORE signing
+    const slotSnap = await db.collection('photoSlots').doc(slotId).get();
+    if (slotSnap.exists) {
+      const slotData = slotSnap.data()!;
+      const hiddenUploaders = Array.isArray(slotData.hiddenUploaderUids)
+        ? (slotData.hiddenUploaderUids as string[])
+        : [];
+      if (hiddenUploaders.includes(authResult.caller.uid)) {
+        return sendJson(res, 403, {
+          error:
+            'Your previous photo for this meal was hidden, so you cannot upload again for this slot.',
+        });
+      }
+
+      const activePhotoId =
+        typeof slotData.activePhotoId === 'string' && slotData.activePhotoId
+          ? slotData.activePhotoId
+          : null;
+      if (activePhotoId) {
+        const photoSnap = await db.collection('foodImages').doc(activePhotoId).get();
+        if (photoSnap.exists) {
+          const p = photoSnap.data()!;
+          const expiresAtMs =
+            typeof p.expiresAt?.toMillis === 'function' ? p.expiresAt.toMillis() : 0;
+          if (p.status === 'active' && expiresAtMs > Date.now()) {
+            return sendJson(res, 409, { error: SLOT_TAKEN_MESSAGE, slotId, activePhotoId });
+          }
+        }
+      }
+    }
+
     const allowed = await assertRateLimit(
-      `upload_day_${todayKey}`,
+      `upload_day_${dateKey}`,
       authResult.caller.uid,
       DAILY_UPLOAD_LIMIT,
       86400,
@@ -55,7 +130,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     }
 
     const config = getCloudinaryConfig();
-    const folder = `pu-mess/${parsed.hostelId}/${parsed.date}`;
+    const folder = `pu-mess/${hostelId}/${dateKey}`;
     const timestamp = Math.floor(Date.now() / 1000);
     const allowedFormats = ALLOWED_IMAGE_FORMATS.join(',');
     const uploadPreset = process.env.CLOUDINARY_UPLOAD_PRESET?.trim();
@@ -77,6 +152,10 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       signature,
       allowedFormats: [...ALLOWED_IMAGE_FORMATS],
       maxBytes: MAX_IMAGE_BYTES,
+      slotId,
+      date: dateKey,
+      hostelId,
+      mealType,
       ...(uploadPreset ? { uploadPreset } : {}),
     });
   } catch (err) {

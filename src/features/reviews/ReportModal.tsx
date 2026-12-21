@@ -1,27 +1,17 @@
 import { useState } from 'react';
-import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { Button, Chip, Modal, Textarea, useToast } from '@/components/ui';
-import { db } from '@/lib/firebase';
+import { callFreeApi } from '@/lib/apiClient';
 import { toSafeAuthError } from '@/features/auth/validators';
 import { REPORT_REASONS } from './helpers';
 
 interface ReportModalProps {
   open: boolean;
   onClose: () => void;
-  reporterUid: string;
-  hostelId: string;
-  targetType: 'review' | 'image';
-  targetId: string;
+  photoId: string;
+  onReported?: (result: { hidden: boolean; reopened: boolean }) => Promise<void> | void;
 }
 
-export function ReportModal({
-  open,
-  onClose,
-  reporterUid,
-  hostelId,
-  targetType,
-  targetId,
-}: ReportModalProps) {
+export function ReportModal({ open, onClose, photoId, onReported }: ReportModalProps) {
   const { showToast } = useToast();
   const [reason, setReason] = useState<string>(REPORT_REASONS[0]);
   const [note, setNote] = useState('');
@@ -30,23 +20,27 @@ export function ReportModal({
   async function handleSubmit() {
     setSubmitting(true);
     try {
-      await addDoc(collection(db, 'reports'), {
-        reporterUid,
-        hostelId,
-        targetType,
-        targetId,
+      const res = await callFreeApi<{
+        hidden: boolean;
+        reopened: boolean;
+        reportCount: number;
+        threshold: number;
+      }>('/api/report-photo', {
+        photoId,
         reason,
         note: note.trim().slice(0, 300),
-        status: 'open',
-        createdAt: serverTimestamp(),
       });
+
       showToast({
         tone: 'success',
-        title: 'Report submitted',
-        description: 'Moderators will review this item shortly.',
+        title: res.hidden ? 'Photo hidden & slot reopened' : 'Report submitted',
+        description: res.hidden
+          ? '3 distinct students reported this photo. Anyone else can upload now.'
+          : `${res.reportCount}/${res.threshold} reports needed to auto-hide this photo.`,
       });
       setNote('');
       onClose();
+      if (onReported) await onReported({ hidden: res.hidden, reopened: res.reopened });
     } catch (err) {
       showToast({
         tone: 'error',
@@ -62,8 +56,8 @@ export function ReportModal({
     <Modal
       open={open}
       onClose={onClose}
-      title={`Report ${targetType}`}
-      description="Reports go to campus moderators. Single reports never auto-hide content."
+      title="Report wrong photo"
+      description="Reports from 3 different students automatically hide the photo and reopen the meal slot. Dislikes never hide a photo."
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
@@ -86,7 +80,7 @@ export function ReportModal({
 
         <Textarea
           label="Extra context (optional)"
-          placeholder="Briefly explain what seems wrong…"
+          placeholder="Briefly explain why this photo is wrong…"
           value={note}
           onChange={(e) => setNote(e.target.value)}
           maxLength={300}

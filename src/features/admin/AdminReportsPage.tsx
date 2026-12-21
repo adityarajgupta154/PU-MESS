@@ -12,6 +12,7 @@ import {
 } from '@/components/ui';
 import { db } from '@/lib/firebase';
 import { toSafeAuthError } from '@/features/auth/validators';
+import { callFreeApi } from '@/lib/apiClient';
 import { adminResolveReportFn } from './adminCallables';
 
 interface ReportRow {
@@ -60,11 +61,23 @@ export function AdminReportsPage() {
     void load();
   }, [load]);
 
-  async function resolve(reportId: string, action: 'dismiss' | 'hide_target' | 'delete_target') {
+  async function resolve(
+    reportId: string,
+    action: 'dismiss' | 'hide_target' | 'delete_target',
+    row?: ReportRow,
+  ) {
     setBusyId(reportId);
     try {
-      await adminResolveReportFn({ reportId, action });
-      showToast({ tone: 'success', title: 'Report updated' });
+      if (row?.targetType === 'image' && (action === 'hide_target' || action === 'delete_target')) {
+        await callFreeApi('/api/delete-photo', {
+          photoId: row.targetId,
+          mode: action === 'hide_target' ? 'hide' : 'delete',
+        });
+        showToast({ tone: 'success', title: 'Photo removed & slot reopened' });
+      } else {
+        await adminResolveReportFn({ reportId, action });
+        showToast({ tone: 'success', title: 'Report updated' });
+      }
       await load();
     } catch (err) {
       showToast({ tone: 'error', title: 'Action failed', description: toSafeAuthError(err) });
@@ -116,7 +129,7 @@ export function AdminReportsPage() {
                 variant="outline"
                 loading={busyId === row.id}
                 leftIcon={<EyeOff className="h-4 w-4" />}
-                onClick={() => void resolve(row.id, 'hide_target')}
+                onClick={() => void resolve(row.id, 'hide_target', row)}
               >
                 Hide content
               </Button>
@@ -125,7 +138,7 @@ export function AdminReportsPage() {
                 variant="danger"
                 loading={busyId === row.id}
                 leftIcon={<Trash2 className="h-4 w-4" />}
-                onClick={() => void resolve(row.id, 'delete_target')}
+                onClick={() => void resolve(row.id, 'delete_target', row)}
               >
                 Delete content
               </Button>

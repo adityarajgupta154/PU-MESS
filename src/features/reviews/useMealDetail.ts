@@ -9,40 +9,25 @@ import {
   query,
   where,
 } from 'firebase/firestore';
-import { httpsCallable } from 'firebase/functions';
-import { db, functions } from '@/lib/firebase';
-import type { CarouselPhoto } from '@/components/ui';
-import { isImageVisibleNow } from '@/features/menu/istTime';
-import { formatRelativeTime } from './helpers';
-import type { DailyMenu, MealStatus, MealType, ReviewStatus } from '@/types/domain';
-
-export interface FoodReviewItem {
-  id: string;
-  uid: string;
-  hostelId: string;
-  menuId: string;
-  mealType: MealType;
-  taste: number;
-  appearance: number;
-  freshness: number;
-  overall: number;
-  comment: string;
-  authorNickname: string;
-  authorVerified: boolean;
-  helpfulCount: number;
-  status: ReviewStatus;
-  createdAtMs: number;
-  editableUntilMs: number;
-}
-
-export const flagMealStatusFn = httpsCallable<
-  { menuId: string; status: 'finished' | 'changed' },
-  { status: MealStatus; flagCount: number; quorum: number; updated: boolean }
->(functions, 'flagMealStatus');
+import { db } from '@/lib/firebase';
+import {
+  isImageVisibleNow,
+  parseMenuId,
+  resolveMealTimes,
+} from '@/features/menu/istTime';
+import type {
+  DailyMenu,
+  MealConfig,
+  MealPhoto,
+  MealStatus,
+  MealType,
+  PhotoComment,
+  VoteValue,
+} from '@/types/domain';
 
 function toMillis(val: unknown): number {
   if (val instanceof Timestamp) return val.toMillis();
-  if (typeof val === 'number') return val;
+  if (typeof val === 'number' && Number.isFinite(val)) return val;
   return Date.now();
 }
 
@@ -53,10 +38,16 @@ export function useMealDetail(
 ) {
   const [menu, setMenu] = useState<DailyMenu | null>(null);
   const [wrongHostel, setWrongHostel] = useState(false);
-  const [images, setImages] = useState<CarouselPhoto[]>([]);
-  const [reviews, setReviews] = useState<FoodReviewItem[]>([]);
-  const [myReview, setMyReview] = useState<FoodReviewItem | null>(null);
-  const [votedIds, setVotedIds] = useState<Set<string>>(() => new Set());
+  const [activePhoto, setActivePhoto] = useState<MealPhoto | null>(null);
+  const [comments, setComments] = useState<PhotoComment[]>([]);
+  const [myComment, setMyComment] = useState<PhotoComment | null>(null);
+  const [myVote, setMyVote] = useState<VoteValue | null>(null);
+  const [mealTimes, setMealTimes] = useState<{ startTime: string; endTime: string; enabled: boolean }>({
+    startTime: '12:00',
+    endTime: '14:00',
+    enabled: true,
+  });
+  const [isBannedFromSlot, setIsBannedFromSlot] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -66,153 +57,175 @@ export function useMealDetail(
       return;
     }
 
+    const parsed = parseMenuId(mealId);
+    if (!parsed) {
+      setError('Invalid meal link.');
+      setLoading(false);
+      return;
+    }
+
+    // Strict hostel isolation guard on the client (mirrors Firestore rules).
+    if (parsed.hostelId !== userHostelId) {
+      setWrongHostel(true);
+      setMenu(null);
+      setActivePhoto(null);
+      setComments([]);
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
     setError(null);
     setWrongHostel(false);
 
     try {
-      const menuSnap = await getDoc(doc(db, 'dailyMenus', mealId));
-      if (!menuSnap.exists()) {
-        setMenu(null);
-        setImages([]);
-        setReviews([]);
-        setMyReview(null);
-        setLoading(false);
-        return;
-      }
-
-      const md = menuSnap.data();
-      const menuHostel = String(md.hostelId ?? '');
-      // Strict hostel isolation guard on the client (mirrors Firestore rules).
-      if (menuHostel !== userHostelId) {
-        setWrongHostel(true);
-        setMenu(null);
-        setImages([]);
-        setReviews([]);
-        setLoading(false);
-        return;
-      }
-
-      const parsedMenu: DailyMenu = {
-        id: menuSnap.id,
-        hostelId: menuHostel,
-        date: String(md.date ?? ''),
-        mealType: md.mealType as MealType,
-        foodItems: Array.isArray(md.foodItems) ? md.foodItems.map(String) : [],
-        status: (md.status as MealStatus) ?? 'scheduled',
-        menuGroupId: typeof md.menuGroupId === 'string' ? md.menuGroupId : undefined,
-        officialImageUrl: typeof md.officialImageUrl === 'string' ? md.officialImageUrl : undefined,
-        ratingAvg: Number(md.ratingAvg ?? 0),
-        ratingCount: Number(md.ratingCount ?? 0),
-        tasteAvg: Number(md.tasteAvg ?? 0),
-        appearanceAvg: Number(md.appearanceAvg ?? 0),
-        freshnessAvg: Number(md.freshnessAvg ?? 0),
-        createdBy: String(md.createdBy ?? ''),
-        updatedAt:
-          md.updatedAt instanceof Timestamp
-            ? md.updatedAt.toDate().toISOString()
-            : String(md.updatedAt ?? ''),
-      };
-      setMenu(parsedMenu);
-
-      // Load active non-expired student photos (with 5-min early-hide margin per PRD §8)
-      const [imgSnap, reviewSnap, ownReviewSnap, votesSnap] = await Promise.all([
-        getDocs(
-          query(
-            collection(db, 'foodImages'),
-            where('menuId', '==', mealId),
-            where('hostelId', '==', userHostelId),
-            where('status', '==', 'active'),
-          ),
-        ).catch(() => null),
-        getDocs(
-          query(
-            collection(db, 'foodReviews'),
-            where('menuId', '==', mealId),
-            where('hostelId', '==', userHostelId),
-            where('status', '==', 'visible'),
-            orderBy('createdAt', 'desc'),
-          ),
-        ).catch(() => null),
-        getDoc(doc(db, 'foodReviews', `${userUid}_${mealId}`)).catch(() => null),
-        getDocs(query(collection(db, 'reviewVotes'), where('uid', '==', userUid))).catch(
+      const [menuSnap, slotSnap, configSnap] = await Promise.all([
+        getDoc(doc(db, 'dailyMenus', mealId)).catch(() => null),
+        getDoc(doc(db, 'photoSlots', mealId)).catch(() => null),
+        getDocs(query(collection(db, 'mealConfigs'), where('hostelId', '==', userHostelId))).catch(
           () => null,
         ),
       ]);
 
-      const nextImages: CarouselPhoto[] = [];
-      if (imgSnap) {
-        const sortedDocs = [...imgSnap.docs].sort(
-          (a, b) => toMillis(b.data().uploadedAt) - toMillis(a.data().uploadedAt),
-        );
-        for (const dSnap of sortedDocs) {
-          const d = dSnap.data();
+      const configsMap: Partial<Record<MealType, MealConfig>> = {};
+      if (configSnap) {
+        for (const ds of configSnap.docs) {
+          const d = ds.data();
+          const mt = d.mealType as MealType;
+          configsMap[mt] = {
+            id: ds.id,
+            hostelId: String(d.hostelId ?? userHostelId),
+            mealType: mt,
+            startTime: String(d.startTime ?? ''),
+            endTime: String(d.endTime ?? ''),
+            enabled: d.enabled !== false,
+          };
+        }
+      }
+      setMealTimes(resolveMealTimes(configsMap, parsed.mealType));
+
+      const md = menuSnap?.exists() ? menuSnap.data() : null;
+      const sd = slotSnap?.exists() ? slotSnap.data() : null;
+      const hiddenUids = Array.from(
+        new Set([
+          ...(Array.isArray(sd?.hiddenUploaderUids) ? sd.hiddenUploaderUids.map(String) : []),
+          ...(Array.isArray(md?.hiddenUploaderUids) ? md.hiddenUploaderUids.map(String) : []),
+        ]),
+      );
+      setIsBannedFromSlot(hiddenUids.includes(userUid));
+
+      const parsedMenu: DailyMenu = {
+        id: mealId,
+        hostelId: parsed.hostelId,
+        date: parsed.date,
+        mealType: parsed.mealType,
+        foodItems: Array.isArray(md?.foodItems) ? md.foodItems.map(String) : [],
+        status: (md?.status as MealStatus) ?? 'available',
+        menuGroupId: typeof md?.menuGroupId === 'string' ? md.menuGroupId : undefined,
+        officialImageUrl: typeof md?.officialImageUrl === 'string' ? md.officialImageUrl : undefined,
+        activePhotoId: typeof sd?.activePhotoId === 'string' ? sd.activePhotoId : null,
+        likeCount: Math.max(0, Number(md?.likeCount ?? 0)),
+        dislikeCount: Math.max(0, Number(md?.dislikeCount ?? 0)),
+        commentCount: Math.max(0, Number(md?.commentCount ?? 0)),
+        hiddenUploaderUids: hiddenUids,
+        createdBy: String(md?.createdBy ?? ''),
+        updatedAt:
+          md?.updatedAt instanceof Timestamp
+            ? md.updatedAt.toDate().toISOString()
+            : String(md?.updatedAt ?? ''),
+      };
+      setMenu(parsedMenu);
+
+      // Load active photo pointer (ignore expired photos with 5-min early-hide margin)
+      const activePhotoId =
+        (typeof sd?.activePhotoId === 'string' && sd.activePhotoId) ||
+        (typeof md?.activePhotoId === 'string' && md.activePhotoId) ||
+        null;
+
+      let loadedPhoto: MealPhoto | null = null;
+      if (activePhotoId) {
+        const pSnap = await getDoc(doc(db, 'foodImages', activePhotoId)).catch(() => null);
+        if (pSnap?.exists()) {
+          const pd = pSnap.data();
           const expiresAtMs =
-            d.expiresAt instanceof Timestamp ? d.expiresAt.toMillis() : Number(d.expiresAt ?? 0);
-          if (!isImageVisibleNow(expiresAtMs)) continue;
-          const url = String(d.imageUrl ?? '');
-          if (!url) continue;
-          nextImages.push({
-            id: dSnap.id,
-            url,
-            alt: `Student photo of ${parsedMenu.mealType.replace('_', ' ')}`,
-            uploaderNickname: String(d.authorNickname ?? 'Student'),
-            uploadedAgo: formatRelativeTime(toMillis(d.uploadedAt)),
-            verified: d.authorVerified !== false,
-          });
+            pd.expiresAt instanceof Timestamp ? pd.expiresAt.toMillis() : Number(pd.expiresAt ?? 0);
+          if (pd.status === 'active' && isImageVisibleNow(expiresAtMs) && pd.hostelId === userHostelId) {
+            loadedPhoto = {
+              id: pSnap.id,
+              slotId: String(pd.slotId ?? mealId),
+              menuId: String(pd.menuId ?? mealId),
+              hostelId: String(pd.hostelId ?? userHostelId),
+              date: String(pd.date ?? parsed.date),
+              mealType: (pd.mealType as MealType) ?? parsed.mealType,
+              imageUrl: String(pd.imageUrl ?? ''),
+              cloudinaryPublicId: String(pd.cloudinaryPublicId ?? ''),
+              uploadedBy: String(pd.uploadedBy ?? ''),
+              authorNickname: String(pd.authorNickname ?? 'Student'),
+              authorVerified: pd.authorVerified !== false,
+              uploadedAtMs: toMillis(pd.uploadedAt),
+              expiresAtMs,
+              status: 'active',
+              likeCount: Math.max(0, Number(pd.likeCount ?? 0)),
+              dislikeCount: Math.max(0, Number(pd.dislikeCount ?? 0)),
+              commentCount: Math.max(0, Number(pd.commentCount ?? 0)),
+              reportCount: Math.max(0, Number(pd.reportCount ?? 0)),
+            };
+          }
         }
       }
-      if (nextImages.length === 0 && parsedMenu.officialImageUrl) {
-        nextImages.push({
-          id: 'official',
-          url: parsedMenu.officialImageUrl,
-          alt: `Reference photo for ${parsedMenu.mealType.replace('_', ' ')}`,
-          uploaderNickname: 'Hostel menu',
-          verified: true,
+
+      setActivePhoto(loadedPhoto);
+
+      if (loadedPhoto) {
+        const [voteSnap, commentsSnap, ownCommentSnap] = await Promise.all([
+          getDoc(doc(db, 'photoVotes', `${loadedPhoto.id}_${userUid}`)).catch(() => null),
+          getDocs(
+            query(
+              collection(db, 'photoComments'),
+              where('photoId', '==', loadedPhoto.id),
+              where('hostelId', '==', userHostelId),
+              where('status', '==', 'visible'),
+              orderBy('createdAt', 'desc'),
+            ),
+          ).catch(() => null),
+          getDoc(doc(db, 'photoComments', `${loadedPhoto.id}_${userUid}`)).catch(() => null),
+        ]);
+
+        const v = voteSnap?.exists() ? voteSnap.data()?.vote : null;
+        setMyVote(v === 'like' || v === 'dislike' ? v : null);
+
+        const parseComment = (id: string, d: Record<string, unknown>): PhotoComment => ({
+          id,
+          photoId: String(d.photoId ?? ''),
+          slotId: String(d.slotId ?? mealId),
+          hostelId: String(d.hostelId ?? userHostelId),
+          uid: String(d.uid ?? ''),
+          authorNickname: String(d.authorNickname ?? 'Student'),
+          authorVerified: d.authorVerified !== false,
+          comment: String(d.comment ?? ''),
+          status: (d.status as PhotoComment['status']) ?? 'visible',
+          createdAtMs: toMillis(d.createdAt),
+          updatedAtMs: toMillis(d.updatedAt),
+          editableUntilMs: toMillis(d.editableUntil),
         });
-      }
-      setImages(nextImages);
 
-      const parseReview = (id: string, d: Record<string, unknown>): FoodReviewItem => ({
-        id,
-        uid: String(d.uid ?? ''),
-        hostelId: String(d.hostelId ?? ''),
-        menuId: String(d.menuId ?? ''),
-        mealType: d.mealType as MealType,
-        taste: Number(d.taste ?? 0),
-        appearance: Number(d.appearance ?? 0),
-        freshness: Number(d.freshness ?? 0),
-        overall: Number(d.overall ?? 0),
-        comment: String(d.comment ?? ''),
-        authorNickname: String(d.authorNickname ?? 'Student'),
-        authorVerified: d.authorVerified !== false,
-        helpfulCount: Number(d.helpfulCount ?? 0),
-        status: (d.status as ReviewStatus) ?? 'visible',
-        createdAtMs: toMillis(d.createdAt),
-        editableUntilMs: toMillis(d.editableUntil),
-      });
+        const commentList = commentsSnap
+          ? commentsSnap.docs
+              .map((ds) => parseComment(ds.id, ds.data()))
+              .filter((c) => c.hostelId === userHostelId)
+          : [];
+        setComments(commentList);
 
-      const list: FoodReviewItem[] = reviewSnap
-        ? reviewSnap.docs
-            .map((ds) => parseReview(ds.id, ds.data()))
-            .filter((r) => r.hostelId === userHostelId)
-        : [];
-      setReviews(list);
-
-      if (ownReviewSnap && ownReviewSnap.exists()) {
-        setMyReview(parseReview(ownReviewSnap.id, ownReviewSnap.data()));
-      } else {
-        setMyReview(list.find((r) => r.uid === userUid) ?? null);
-      }
-
-      const nextVotes = new Set<string>();
-      if (votesSnap) {
-        for (const v of votesSnap.docs) {
-          const rid = v.data().reviewId;
-          if (typeof rid === 'string') nextVotes.add(rid);
+        if (ownCommentSnap?.exists()) {
+          setMyComment(parseComment(ownCommentSnap.id, ownCommentSnap.data()));
+        } else {
+          setMyComment(commentList.find((c) => c.uid === userUid) ?? null);
         }
+      } else {
+        setMyVote(null);
+        setComments([]);
+        setMyComment(null);
       }
-      setVotedIds(nextVotes);
     } catch {
       setError('Could not load meal details right now. Check your connection and retry.');
     } finally {
@@ -227,11 +240,14 @@ export function useMealDetail(
   return {
     menu,
     wrongHostel,
-    images,
-    reviews,
-    myReview,
-    votedIds,
-    setVotedIds,
+    activePhoto,
+    setActivePhoto,
+    comments,
+    myComment,
+    myVote,
+    setMyVote,
+    mealTimes,
+    isBannedFromSlot,
     loading,
     error,
     reload: load,
