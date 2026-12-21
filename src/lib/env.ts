@@ -21,6 +21,8 @@ export const env = {
   appCheckDebugToken: import.meta.env.VITE_APPCHECK_DEBUG_TOKEN === 'true',
   cloudinaryCloudName: import.meta.env.VITE_CLOUDINARY_CLOUD_NAME ?? '',
   sentryDsn: import.meta.env.VITE_SENTRY_DSN ?? '',
+  /** Testing-only flag to unlock upload/delete UI outside meal windows (must also set server BYPASS_MEAL_WINDOW=true). */
+  bypassMealWindow: import.meta.env.VITE_BYPASS_MEAL_WINDOW === 'true',
   isFirebaseConfigured: Boolean(
     import.meta.env.VITE_FIREBASE_API_KEY && import.meta.env.VITE_FIREBASE_PROJECT_ID,
   ),

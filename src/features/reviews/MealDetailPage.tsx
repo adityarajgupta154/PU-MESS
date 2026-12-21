@@ -24,6 +24,7 @@ import {
 } from '@/components/ui';
 import { PageMotion } from '@/components/motion/PageMotion';
 import { callFreeApi } from '@/lib/apiClient';
+import { env } from '@/lib/env';
 import { cn } from '@/lib/cn';
 import { ROUTES } from '@/lib/constants';
 import { useAuth } from '@/features/auth/AuthContext';
@@ -106,7 +107,8 @@ export function MealDetailPage() {
 
   const hostelName = resolveHostelName(menu.hostelId);
   const mealLabel = MEAL_LABELS[menu.mealType];
-  const windowOpen = isMealWindowOpenNow({ [menu.mealType]: mealTimes }, menu.mealType);
+  const windowOpen =
+    env.bypassMealWindow || isMealWindowOpenNow({ [menu.mealType]: mealTimes }, menu.mealType);
   const isUploader = Boolean(activePhoto && profile && activePhoto.uploadedBy === profile.uid);
   const verdict = computeMealVerdict(
     activePhoto

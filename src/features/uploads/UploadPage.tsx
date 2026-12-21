@@ -12,6 +12,7 @@ import {
 import { Button, Card, Chip, StatusBadge, useToast } from '@/components/ui';
 import { PageMotion } from '@/components/motion/PageMotion';
 import { db } from '@/lib/firebase';
+import { env } from '@/lib/env';
 import { callFreeApi } from '@/lib/apiClient';
 import { ROUTES } from '@/lib/constants';
 import { useAuth } from '@/features/auth/AuthContext';
@@ -88,7 +89,7 @@ export function UploadPage() {
 
   const activeMenuId = buildMenuId(dateKey, hostelId, mealType);
   const times = resolveMealTimes(configs, mealType);
-  const windowOpen = isMealWindowOpenNow(configs, mealType);
+  const windowOpen = env.bypassMealWindow || isMealWindowOpenNow(configs, mealType);
 
   useEffect(() => {
     if (!hostelId) return;
@@ -290,7 +291,11 @@ export function UploadPage() {
         </div>
         <p className="text-xs tabular-nums text-charcoal-muted">
           Allowed window: <strong className="text-charcoal">{formatTimeWindow(times.startTime, times.endTime)} IST</strong>
-          {windowOpen ? ' · Open now' : ' · Closed right now'}
+          {env.bypassMealWindow
+            ? ' · Bypassed for testing'
+            : windowOpen
+              ? ' · Open now'
+              : ' · Closed right now'}
         </p>
       </Card>
 
