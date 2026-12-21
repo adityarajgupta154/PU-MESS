@@ -92,6 +92,7 @@ export interface PhotoComment {
   uid: string;
   authorNickname: string;
   authorVerified: boolean;
+  authorHostelId?: string;
   comment: string;
   status: ReviewStatus;
   createdAtMs: number;

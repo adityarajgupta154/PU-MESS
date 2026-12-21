@@ -5,16 +5,14 @@ import {
   doc,
   getDoc,
   getDocs,
+  limit,
+  onSnapshot,
   orderBy,
   query,
   where,
 } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import {
-  isImageVisibleNow,
-  parseMenuId,
-  resolveMealTimes,
-} from '@/features/menu/istTime';
+import { isImageVisibleNow, parseMenuId, resolveMealTimes } from '@/features/menu/istTime';
 import type {
   DailyMenu,
   MealConfig,
@@ -25,10 +23,35 @@ import type {
   VoteValue,
 } from '@/types/domain';
 
+const COMMENTS_PAGE_SIZE = 20;
+
 function toMillis(val: unknown): number {
   if (val instanceof Timestamp) return val.toMillis();
   if (typeof val === 'number' && Number.isFinite(val)) return val;
   return Date.now();
+}
+
+function parseCommentDoc(
+  id: string,
+  d: Record<string, unknown>,
+  fallbackSlotId: string,
+  fallbackHostelId: string,
+): PhotoComment {
+  return {
+    id,
+    photoId: String(d.photoId ?? ''),
+    slotId: String(d.slotId ?? fallbackSlotId),
+    hostelId: String(d.hostelId ?? fallbackHostelId),
+    uid: String(d.uid ?? ''),
+    authorNickname: String(d.authorNickname ?? 'Student'),
+    authorVerified: d.authorVerified !== false,
+    authorHostelId: typeof d.authorHostelId === 'string' ? d.authorHostelId : undefined,
+    comment: String(d.comment ?? ''),
+    status: (d.status as PhotoComment['status']) ?? 'visible',
+    createdAtMs: toMillis(d.createdAt),
+    updatedAtMs: toMillis(d.updatedAt),
+    editableUntilMs: toMillis(d.editableUntil),
+  };
 }
 
 export function useMealDetail(
@@ -40,11 +63,20 @@ export function useMealDetail(
   const [wrongHostel, setWrongHostel] = useState(false);
   const [activePhoto, setActivePhoto] = useState<MealPhoto | null>(null);
   const [comments, setComments] = useState<PhotoComment[]>([]);
+  const [commentsLoading, setCommentsLoading] = useState(false);
+  const [commentsError, setCommentsError] = useState<string | null>(null);
+  const [commentLimit, setCommentLimit] = useState(COMMENTS_PAGE_SIZE);
+  const [hasMoreComments, setHasMoreComments] = useState(false);
+  const [commentsRetryKey, setCommentsRetryKey] = useState(0);
   const [myComment, setMyComment] = useState<PhotoComment | null>(null);
   const [myVote, setMyVote] = useState<VoteValue | null>(null);
-  const [mealTimes, setMealTimes] = useState<{ startTime: string; endTime: string; enabled: boolean }>({
-    startTime: '12:00',
-    endTime: '14:00',
+  const [mealTimes, setMealTimes] = useState<{
+    startTime: string;
+    endTime: string;
+    enabled: boolean;
+  }>({
+    startTime: '11:00',
+    endTime: '13:30',
     enabled: true,
   });
   const [isBannedFromSlot, setIsBannedFromSlot] = useState(false);
@@ -149,7 +181,11 @@ export function useMealDetail(
           const pd = pSnap.data();
           const expiresAtMs =
             pd.expiresAt instanceof Timestamp ? pd.expiresAt.toMillis() : Number(pd.expiresAt ?? 0);
-          if (pd.status === 'active' && isImageVisibleNow(expiresAtMs) && pd.hostelId === userHostelId) {
+          if (
+            pd.status === 'active' &&
+            isImageVisibleNow(expiresAtMs) &&
+            pd.hostelId === userHostelId
+          ) {
             loadedPhoto = {
               id: pSnap.id,
               slotId: String(pd.slotId ?? mealId),
@@ -177,53 +213,25 @@ export function useMealDetail(
       setActivePhoto(loadedPhoto);
 
       if (loadedPhoto) {
-        const [voteSnap, commentsSnap, ownCommentSnap] = await Promise.all([
+        const [voteSnap, ownCommentSnap] = await Promise.all([
           getDoc(doc(db, 'photoVotes', `${loadedPhoto.id}_${userUid}`)).catch(() => null),
-          getDocs(
-            query(
-              collection(db, 'photoComments'),
-              where('photoId', '==', loadedPhoto.id),
-              where('hostelId', '==', userHostelId),
-              where('status', '==', 'visible'),
-              orderBy('createdAt', 'desc'),
-            ),
-          ).catch(() => null),
           getDoc(doc(db, 'photoComments', `${loadedPhoto.id}_${userUid}`)).catch(() => null),
         ]);
 
         const v = voteSnap?.exists() ? voteSnap.data()?.vote : null;
         setMyVote(v === 'like' || v === 'dislike' ? v : null);
 
-        const parseComment = (id: string, d: Record<string, unknown>): PhotoComment => ({
-          id,
-          photoId: String(d.photoId ?? ''),
-          slotId: String(d.slotId ?? mealId),
-          hostelId: String(d.hostelId ?? userHostelId),
-          uid: String(d.uid ?? ''),
-          authorNickname: String(d.authorNickname ?? 'Student'),
-          authorVerified: d.authorVerified !== false,
-          comment: String(d.comment ?? ''),
-          status: (d.status as PhotoComment['status']) ?? 'visible',
-          createdAtMs: toMillis(d.createdAt),
-          updatedAtMs: toMillis(d.updatedAt),
-          editableUntilMs: toMillis(d.editableUntil),
-        });
-
-        const commentList = commentsSnap
-          ? commentsSnap.docs
-              .map((ds) => parseComment(ds.id, ds.data()))
-              .filter((c) => c.hostelId === userHostelId)
-          : [];
-        setComments(commentList);
-
         if (ownCommentSnap?.exists()) {
-          setMyComment(parseComment(ownCommentSnap.id, ownCommentSnap.data()));
+          setMyComment(
+            parseCommentDoc(ownCommentSnap.id, ownCommentSnap.data(), mealId, userHostelId),
+          );
         } else {
-          setMyComment(commentList.find((c) => c.uid === userUid) ?? null);
+          setMyComment(null);
         }
       } else {
         setMyVote(null);
         setComments([]);
+        setCommentsError(null);
         setMyComment(null);
       }
     } catch {
@@ -237,12 +245,89 @@ export function useMealDetail(
     void load();
   }, [load]);
 
+  // Reset pagination when changing photo
+  const activePhotoId = activePhoto?.id;
+  useEffect(() => {
+    setCommentLimit(COMMENTS_PAGE_SIZE);
+  }, [activePhotoId]);
+
+  // Real-time comments listener (reads ONLY photoComments — zero per-item users/{uid} reads).
+  // Never swallows errors into an empty state.
+  useEffect(() => {
+    if (!activePhotoId || !userUid || !userHostelId || !mealId) {
+      setComments([]);
+      setCommentsLoading(false);
+      setCommentsError(null);
+      setHasMoreComments(false);
+      return;
+    }
+
+    setCommentsLoading(true);
+    setCommentsError(null);
+
+    const commentsQuery = query(
+      collection(db, 'photoComments'),
+      where('photoId', '==', activePhotoId),
+      where('hostelId', '==', userHostelId),
+      where('status', '==', 'visible'),
+      orderBy('createdAt', 'desc'),
+      limit(commentLimit + 1),
+    );
+
+    const unsubscribe = onSnapshot(
+      commentsQuery,
+      (snap) => {
+        const docs = snap.docs;
+        setHasMoreComments(docs.length > commentLimit);
+        const pageDocs = docs.slice(0, commentLimit);
+        const list = pageDocs
+          .map((ds) => parseCommentDoc(ds.id, ds.data(), mealId, userHostelId))
+          .filter((c) => c.hostelId === userHostelId);
+        setComments(list);
+        const ownFromList = list.find((c) => c.uid === userUid);
+        if (ownFromList) {
+          setMyComment(ownFromList);
+        }
+        setCommentsError(null);
+        setCommentsLoading(false);
+      },
+      (err) => {
+        if (import.meta.env.DEV) {
+          console.error('[photoComments listener error]', err);
+        }
+        const msg =
+          err.code === 'failed-precondition'
+            ? 'Comments index is still building. Please retry in a minute.'
+            : err.code === 'permission-denied'
+              ? 'Verify your Parul University account to view comments for your hostel.'
+              : 'Could not load comments right now. Please try again.';
+        setCommentsError(msg);
+        setCommentsLoading(false);
+      },
+    );
+
+    return () => unsubscribe();
+  }, [activePhotoId, userUid, userHostelId, mealId, commentLimit, commentsRetryKey]);
+
+  const showMoreComments = useCallback(() => {
+    setCommentLimit((prev) => prev + COMMENTS_PAGE_SIZE);
+  }, []);
+
+  const retryComments = useCallback(() => {
+    setCommentsRetryKey((k) => k + 1);
+  }, []);
+
   return {
     menu,
     wrongHostel,
     activePhoto,
     setActivePhoto,
     comments,
+    commentsLoading,
+    commentsError,
+    hasMoreComments,
+    showMoreComments,
+    retryComments,
     myComment,
     myVote,
     setMyVote,

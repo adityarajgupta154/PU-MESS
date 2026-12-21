@@ -121,6 +121,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         uid: authResult.caller.uid,
         authorNickname: authResult.caller.nickname,
         authorVerified: true,
+        authorHostelId: authResult.caller.hostelId,
         comment,
         status: 'visible',
         createdAt: FieldValue.serverTimestamp(),

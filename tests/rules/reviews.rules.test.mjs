@@ -120,11 +120,27 @@ test('same-hostel read allowed, cross-hostel read denied, all client writes deni
   await assertFails(getDoc(doc(aliceDb, 'foodImages/photoB')));
   await assertFails(getDoc(doc(aliceDb, 'photoComments/photoB_bob')));
 
-  // All client direct writes denied (server API is authoritative)
+  // All client direct writes denied (server API is authoritative — prevents spoofing authorNickname)
   await assertFails(setDoc(doc(aliceDb, `photoSlots/${SLOT_A}`), { activePhotoId: null }));
   await assertFails(setDoc(doc(aliceDb, 'photoVotes/photoA_alice'), { vote: 'dislike', uid: 'alice' }));
-  await assertFails(setDoc(doc(aliceDb, 'photoComments/photoA_alice'), { comment: 'hack' }));
+  await assertFails(
+    setDoc(doc(aliceDb, 'photoComments/photoA_alice'), {
+      comment: 'hack',
+      authorNickname: 'SpoofedAdmin',
+    }),
+  );
   await assertFails(setDoc(doc(aliceDb, 'photoReports/photoA_alice'), { reason: 'Wrong photo' }));
   await assertFails(setDoc(doc(aliceDb, 'foodImages/photoA'), { likeCount: 999 }));
   await assertFails(setDoc(doc(aliceDb, `foodReviews/alice_${SLOT_A}`), { taste: 5 }));
+
+  // Unverified user denied reading comments
+  const unverifiedDb = testEnv
+    .authenticatedContext('newbie', {
+      email: 'newbie@paruluniversity.ac.in',
+      email_verified: false,
+      accountType: 'email',
+      verificationStatus: 'pending',
+    })
+    .firestore();
+  await assertFails(getDoc(doc(unverifiedDb, 'photoComments/photoA_alice')));
 });

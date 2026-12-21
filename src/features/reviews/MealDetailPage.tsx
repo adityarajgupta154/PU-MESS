@@ -53,6 +53,11 @@ export function MealDetailPage() {
     activePhoto,
     setActivePhoto,
     comments,
+    commentsLoading,
+    commentsError,
+    hasMoreComments,
+    showMoreComments,
+    retryComments,
     myComment,
     myVote,
     setMyVote,
@@ -352,13 +357,23 @@ export function MealDetailPage() {
           </Card>
 
           {/* Optional single comment form */}
-          <ReviewForm photoId={activePhoto.id} existingComment={myComment} onSaved={reload} />
+          <div id="comment-form">
+            <ReviewForm photoId={activePhoto.id} existingComment={myComment} onSaved={reload} />
+          </div>
 
-          {/* Hostel-specific comments list */}
+          {/* Hostel-specific real-time comments list (count & list share the same source) */}
           <section aria-label="Student comments" className="space-y-4">
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-serif text-2xl font-semibold text-charcoal">
-                Comments ({activePhoto.commentCount})
+                Comments (
+                {commentsLoading
+                  ? '…'
+                  : commentsError
+                    ? '—'
+                    : hasMoreComments
+                      ? `${comments.length}+`
+                      : comments.length}
+                )
               </h2>
               <span className="inline-flex items-center gap-1 text-xs text-charcoal-muted">
                 <ShieldAlert className="h-3.5 w-3.5 text-sage" aria-hidden="true" />
@@ -366,7 +381,18 @@ export function MealDetailPage() {
               </span>
             </div>
 
-            {comments.length === 0 ? (
+            {commentsLoading ? (
+              <div className="space-y-3" role="status" aria-label="Loading comments">
+                <ReviewSkeleton />
+                <ReviewSkeleton />
+              </div>
+            ) : commentsError ? (
+              <ErrorState
+                title="Could not load comments"
+                description={commentsError}
+                onRetry={retryComments}
+              />
+            ) : comments.length === 0 ? (
               <EmptyState
                 title="No comments yet"
                 description={`Share a quick note about today’s ${mealLabel.toLowerCase()} for ${hostelName}.`}
@@ -378,8 +404,20 @@ export function MealDetailPage() {
                     key={comment.id}
                     comment={comment}
                     isMine={comment.uid === profile?.uid}
+                    onEdit={() => {
+                      document
+                        .getElementById('comment-form')
+                        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }}
                   />
                 ))}
+                {hasMoreComments && (
+                  <div className="flex justify-center pt-1">
+                    <Button variant="outline" onClick={showMoreComments}>
+                      Show more comments
+                    </Button>
+                  </div>
+                )}
               </div>
             )}
           </section>
