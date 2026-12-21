@@ -118,7 +118,7 @@ test('super_admin reads audit/cleanup logs but cannot write them directly', asyn
   await assertFails(setDoc(doc(superDb, 'foodImages/img_forged'), { hostelId: 'a' }));
 });
 
-test('students cannot tamper foodImages expiresAt', async () => {
+test('students and hostel-less accounts cannot read admin collections', async () => {
   const studentDb = testEnv
     .authenticatedContext('alice', {
       email: 'alice@paruluniversity.ac.in',
@@ -128,6 +128,19 @@ test('students cannot tamper foodImages expiresAt', async () => {
     })
     .firestore();
 
+  const hostellessDb = testEnv
+    .authenticatedContext('nohostel', {
+      email: 'nohostel@paruluniversity.ac.in',
+      email_verified: true,
+      accountType: 'email',
+      verificationStatus: 'verified',
+    })
+    .firestore();
+
+  await assertFails(getDoc(doc(studentDb, 'auditLogs/log1')));
+  await assertFails(getDoc(doc(studentDb, 'cleanupLogs/run1')));
+  await assertFails(getDoc(doc(hostellessDb, 'auditLogs/log1')));
+  await assertFails(getDoc(doc(hostellessDb, 'cleanupLogs/run1')));
   await assertFails(
     updateDoc(doc(studentDb, 'foodImages/img1'), {
       expiresAt: new Date(Date.now() + 365 * 86400_000),

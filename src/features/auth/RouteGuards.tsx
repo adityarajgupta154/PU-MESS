@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
+import { auth } from '@/lib/firebase';
 import { ROUTES } from '@/lib/constants';
 import { Skeleton } from '@/components/ui';
 import { useAuth } from './AuthContext';
@@ -52,18 +53,44 @@ export function RequireHostel({ children }: { children: ReactNode }) {
 }
 
 /**
- * UX-only guard for /admin/* routes.
- * True security is enforced by Firebase custom claims in Firestore rules & Cloud Functions.
+ * UX-side guard for /admin/* routes.
+ * Forces a fresh ID token check via getIdTokenResult(true) and never trusts users/{uid}.role alone.
+ * True security is enforced by the same custom claim in Firestore rules & server API routes.
  */
 export function RequireAdmin({ children }: { children: ReactNode }) {
-  const { loading, isAuthenticated, isVerified, profile } = useAuth();
+  const { loading, isAuthenticated, firebaseUser } = useAuth();
+  const [claimState, setClaimState] = useState<'checking' | 'allowed' | 'denied'>('checking');
 
-  if (loading) return <AuthLoadingFallback />;
-  if (!isAuthenticated) return <Navigate to={ROUTES.login} replace />;
-  if (!isVerified) return <Navigate to={ROUTES.verify} replace />;
-  if (!profile || !['moderator', 'hostel_admin', 'super_admin'].includes(profile.role)) {
-    return <Navigate to={ROUTES.dashboard} replace />;
-  }
+  useEffect(() => {
+    let active = true;
+    async function verifyClaim() {
+      if (loading) return;
+      if (!isAuthenticated || !firebaseUser || !auth.currentUser) {
+        if (active) setClaimState('denied');
+        return;
+      }
+      try {
+        const result = await auth.currentUser.getIdTokenResult(true);
+        const role = String(result.claims.role ?? '');
+        if (!active) return;
+        setClaimState(
+          role === 'super_admin' || role === 'moderator' || role === 'hostel_admin'
+            ? 'allowed'
+            : 'denied',
+        );
+      } catch {
+        if (active) setClaimState('denied');
+      }
+    }
+    void verifyClaim();
+    return () => {
+      active = false;
+    };
+  }, [loading, isAuthenticated, firebaseUser]);
+
+  if (loading || claimState === 'checking') return <AuthLoadingFallback />;
+  if (!isAuthenticated) return <Navigate to={ROUTES.adminLogin} replace />;
+  if (claimState !== 'allowed') return <Navigate to={ROUTES.dashboard} replace />;
   return <>{children}</>;
 }
 

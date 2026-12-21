@@ -35,7 +35,8 @@ export function PrivacyPage() {
             To keep reviews campus-verified, we store your Parul University email address (or
             first-year enrollment number), selected hostel, and public nickname. Your email and
             enrollment number are <strong className="text-charcoal">never</strong> shown publicly or
-            readable by other students.
+            readable by other students. Administrators can see account details and activity to keep
+            the community safe.
           </p>
         </section>
 

@@ -26,10 +26,19 @@ export const GENERIC_ENROLLMENT_ERROR =
 
 /**
  * Blocking function (Identity Platform required in prod):
- * Rejects ALL client-initiated sign-ups whose email does not end with @paruluniversity.ac.in.
+ * Rejects ALL client-initiated sign-ups whose email does not end with @paruluniversity.ac.in,
+ * except an exact email configured via ADMIN_EMAILS (never auto-grants admin role).
  * Also blocks attackers from directly registering synthetic @enroll.pumess.internal accounts.
- * Admin SDK createUser() inside registerFirstYear bypasses this client trigger.
  */
+function isAllowlistedAdminEmail(email: string | undefined): boolean {
+  if (!email) return false;
+  const allowlist = (process.env.ADMIN_EMAILS ?? '')
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  return allowlist.includes(email.trim().toLowerCase());
+}
+
 export const enforceParulEmailOnSignUp = beforeUserCreated(
   {
     region: FUNCTIONS_REGION,
@@ -37,7 +46,8 @@ export const enforceParulEmailOnSignUp = beforeUserCreated(
   },
   async (event) => {
     const email = event.data?.email;
-    if (!isParulEmail(email)) {
+    const isAdminAllowlisted = isAllowlistedAdminEmail(email);
+    if (!isParulEmail(email) && !isAdminAllowlisted) {
       throw new HttpsError(
         'permission-denied',
         'Only @paruluniversity.ac.in email addresses can register here.',
@@ -53,6 +63,7 @@ export const enforceParulEmailOnSignUp = beforeUserCreated(
       salt: process.env.RATE_LIMIT_SALT,
     });
 
+    // Security: NEVER auto-grant super_admin during sign-up. Claim is set only by make-super-admin script.
     return {
       customClaims: {
         role: 'student',

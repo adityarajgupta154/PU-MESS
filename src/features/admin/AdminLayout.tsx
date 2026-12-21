@@ -1,5 +1,7 @@
-import { NavLink, Outlet } from 'react-router-dom';
+import { useEffect, useRef } from 'react';
+import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
+  Activity,
   Building2,
   Flag,
   HardDrive,
@@ -8,7 +10,7 @@ import {
   Users,
   UtensilsCrossed,
 } from 'lucide-react';
-import { StatusBadge } from '@/components/ui';
+import { StatusBadge, useToast } from '@/components/ui';
 import { PageMotion } from '@/components/motion/PageMotion';
 import { cn } from '@/lib/cn';
 import { ROUTES } from '@/lib/constants';
@@ -24,6 +26,12 @@ interface AdminTab {
 
 const ADMIN_TABS: AdminTab[] = [
   {
+    label: 'Activity',
+    to: ROUTES.adminActivity,
+    icon: Activity,
+    roles: ['super_admin'],
+  },
+  {
     label: 'Overview',
     to: ROUTES.adminOverview,
     icon: LayoutDashboard,
@@ -36,7 +44,7 @@ const ADMIN_TABS: AdminTab[] = [
     roles: ['super_admin', 'hostel_admin'],
   },
   {
-    label: 'Reviews',
+    label: 'Photos',
     to: ROUTES.adminReviews,
     icon: MessageSquareText,
     roles: ['super_admin', 'moderator'],
@@ -73,10 +81,41 @@ const ROLE_LABELS: Record<string, string> = {
   moderator: 'Moderator',
 };
 
+const IDLE_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes auto sign-out
+
 export function AdminLayout() {
-  const { profile } = useAuth();
+  const { profile, signOut } = useAuth();
+  const navigate = useNavigate();
+  const { showToast } = useToast();
   const role = profile?.role ?? 'student';
   const visibleTabs = ADMIN_TABS.filter((tab) => tab.roles.includes(role));
+  const timerRef = useRef<number | null>(null);
+
+  // Auto sign-out after 30 minutes of inactivity in the admin console
+  useEffect(() => {
+    const resetTimer = () => {
+      if (timerRef.current) window.clearTimeout(timerRef.current);
+      timerRef.current = window.setTimeout(() => {
+        void signOut().finally(() => {
+          showToast({
+            tone: 'info',
+            title: 'Signed out due to inactivity',
+            description: 'Admin sessions automatically end after 30 minutes idle.',
+          });
+          navigate(ROUTES.adminLogin, { replace: true });
+        });
+      }, IDLE_TIMEOUT_MS);
+    };
+
+    const events = ['mousemove', 'keydown', 'click', 'scroll', 'touchstart'];
+    events.forEach((ev) => window.addEventListener(ev, resetTimer, { passive: true }));
+    resetTimer();
+
+    return () => {
+      if (timerRef.current) window.clearTimeout(timerRef.current);
+      events.forEach((ev) => window.removeEventListener(ev, resetTimer));
+    };
+  }, [signOut, navigate, showToast]);
 
   return (
     <PageMotion className="space-y-6">
@@ -86,7 +125,8 @@ export function AdminLayout() {
             Admin console
           </h1>
           <p className="mt-1 text-sm text-charcoal-muted">
-            Every write action is role-verified by custom claims and logged to auditLogs.
+            Claim-verified session (30-min idle timeout). All reads &amp; writes are logged to
+            auditLogs.
           </p>
         </div>
         <StatusBadge tone="burgundy">{ROLE_LABELS[role] ?? role}</StatusBadge>

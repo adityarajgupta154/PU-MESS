@@ -63,6 +63,17 @@ const DesignSystemPage = lazy(() =>
 const AdminLayout = lazy(() =>
   import('@/features/admin/AdminLayout').then((m) => ({ default: m.AdminLayout })),
 );
+const AdminLoginPage = lazy(() =>
+  import('@/features/admin/AdminLoginPage').then((m) => ({ default: m.AdminLoginPage })),
+);
+const AdminActivityPage = lazy(() =>
+  import('@/features/admin/AdminActivityPage').then((m) => ({ default: m.AdminActivityPage })),
+);
+const AdminStudentDetailPage = lazy(() =>
+  import('@/features/admin/AdminStudentDetailPage').then((m) => ({
+    default: m.AdminStudentDetailPage,
+  })),
+);
 const AdminOverviewPage = lazy(() =>
   import('@/features/admin/AdminOverviewPage').then((m) => ({ default: m.AdminOverviewPage })),
 );
@@ -126,6 +137,16 @@ export const router = createBrowserRouter([
       <main className="min-h-screen bg-cream px-4 sm:px-6">
         <Lazy>
           <AuthActionPage />
+        </Lazy>
+      </main>
+    ),
+  },
+  {
+    path: ROUTES.adminLogin,
+    element: (
+      <main className="min-h-screen bg-cream px-4 sm:px-6">
+        <Lazy>
+          <AdminLoginPage />
         </Lazy>
       </main>
     ),
@@ -227,7 +248,15 @@ export const router = createBrowserRouter([
           </RequireAdmin>
         ),
         children: [
-          { index: true, element: <Navigate to={ROUTES.adminOverview} replace /> },
+          { index: true, element: <Navigate to={ROUTES.adminActivity} replace /> },
+          {
+            path: 'activity',
+            element: (
+              <Lazy>
+                <AdminActivityPage />
+              </Lazy>
+            ),
+          },
           {
             path: 'overview',
             element: (
@@ -265,6 +294,14 @@ export const router = createBrowserRouter([
             element: (
               <Lazy>
                 <AdminStudentsPage />
+              </Lazy>
+            ),
+          },
+          {
+            path: 'students/:uid',
+            element: (
+              <Lazy>
+                <AdminStudentDetailPage />
               </Lazy>
             ),
           },
