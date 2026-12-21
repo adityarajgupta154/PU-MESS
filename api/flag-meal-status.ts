@@ -1,5 +1,5 @@
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
-import { db } from './_lib/firebaseAdmin';
+import { getAdminDb } from './_lib/firebaseAdmin.js';
 import {
   parseBody,
   parseMenuId,
@@ -7,7 +7,7 @@ import {
   verifyStudentRequest,
   type ApiRequest,
   type ApiResponse,
-} from './_lib/auth';
+} from './_lib/auth.js';
 
 const STATUS_FLAG_QUORUM = 3;
 const STATUS_FLAG_WINDOW_MS = 30 * 60 * 1000;
@@ -32,6 +32,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       return sendJson(res, authResult.status, { error: authResult.error });
     }
 
+    const db = getAdminDb();
     const menuRef = db.collection('dailyMenus').doc(menuId);
     const menuSnap = await menuRef.get();
     if (!menuSnap.exists) {

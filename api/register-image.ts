@@ -1,5 +1,5 @@
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
-import { db } from './_lib/firebaseAdmin';
+import { getAdminDb } from './_lib/firebaseAdmin.js';
 import {
   parseBody,
   parseMenuId,
@@ -7,7 +7,7 @@ import {
   verifyStudentRequest,
   type ApiRequest,
   type ApiResponse,
-} from './_lib/auth';
+} from './_lib/auth.js';
 import {
   ALLOWED_IMAGE_FORMATS,
   MAX_IMAGE_BYTES,
@@ -16,7 +16,7 @@ import {
   getImageTtlMinutes,
   tagCloudinaryAsset,
   verifyCloudinaryAsset,
-} from './_lib/cloudinary';
+} from './_lib/cloudinary.js';
 
 export default async function handler(req: ApiRequest, res: ApiResponse) {
   if (req.method !== 'POST') {
@@ -69,6 +69,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       return sendJson(res, 400, { error: 'Only JPG, PNG, or WEBP photos up to 5 MB are allowed.' });
     }
 
+    const db = getAdminDb();
     // Duplicate detection within same meal
     if (sha256 || dHash) {
       const existingSnap = await db

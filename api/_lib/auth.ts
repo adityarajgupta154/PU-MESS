@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Timestamp } from 'firebase-admin/firestore';
-import { adminAuth, db } from './firebaseAdmin';
+import { getAdminAuth, getAdminDb } from './firebaseAdmin.js';
 
 export interface ApiRequest extends IncomingMessage {
   method?: string;
@@ -71,8 +71,12 @@ export async function verifyStudentRequest(
 
   let decoded;
   try {
-    decoded = await adminAuth.verifyIdToken(rawToken);
-  } catch {
+    decoded = await getAdminAuth().verifyIdToken(rawToken);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : '';
+    if (msg.includes('FIREBASE_SERVICE_ACCOUNT_JSON')) {
+      return { ok: false, status: 503, error: msg };
+    }
     return { ok: false, status: 401, error: 'Invalid or expired session. Please sign in again.' };
   }
 
@@ -89,7 +93,7 @@ export async function verifyStudentRequest(
     return { ok: false, status: 403, error: 'Verify your @paruluniversity.ac.in account first.' };
   }
 
-  const userSnap = await db.collection('users').doc(decoded.uid).get();
+  const userSnap = await getAdminDb().collection('users').doc(decoded.uid).get();
   if (!userSnap.exists) {
     return { ok: false, status: 403, error: 'Please select your hostel first.' };
   }
@@ -124,6 +128,7 @@ export async function assertRateLimit(
   windowSeconds: number,
 ): Promise<boolean> {
   const salt = process.env.RATE_LIMIT_SALT || 'pu-mess-default-salt-change-me';
+  const db = getAdminDb();
   const bucket = `${scope}_${createHash('sha256').update(`${salt}:${identifier}`).digest('hex').slice(0, 32)}`;
   const ref = db.collection('rateLimits').doc(bucket);
   const nowMs = Date.now();

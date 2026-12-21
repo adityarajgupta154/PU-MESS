@@ -108,6 +108,9 @@ export function toSafeAuthError(
     return 'This backend service is not deployed yet or could not be reached.';
   }
   if (code === 'functions/internal') {
+    if (message && !/^internal$/i.test(message)) {
+      return message;
+    }
     return 'Backend function failed to respond (it may not be deployed yet or hit a server error).';
   }
   if (

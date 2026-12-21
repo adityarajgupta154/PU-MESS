@@ -1,4 +1,4 @@
-import { db } from './_lib/firebaseAdmin';
+import { getAdminDb } from './_lib/firebaseAdmin.js';
 import {
   assertRateLimit,
   getIstDateKey,
@@ -8,13 +8,13 @@ import {
   verifyStudentRequest,
   type ApiRequest,
   type ApiResponse,
-} from './_lib/auth';
+} from './_lib/auth.js';
 import {
   ALLOWED_IMAGE_FORMATS,
   MAX_IMAGE_BYTES,
   getCloudinaryConfig,
   signCloudinaryParams,
-} from './_lib/cloudinary';
+} from './_lib/cloudinary.js';
 
 const DAILY_UPLOAD_LIMIT = 5;
 
@@ -36,7 +36,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       return sendJson(res, authResult.status, { error: authResult.error });
     }
 
-    const menuSnap = await db.collection('dailyMenus').doc(menuId).get();
+    const menuSnap = await getAdminDb().collection('dailyMenus').doc(menuId).get();
     if (!menuSnap.exists) {
       return sendJson(res, 404, { error: 'This meal has not been published yet.' });
     }

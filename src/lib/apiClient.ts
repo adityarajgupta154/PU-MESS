@@ -22,12 +22,13 @@ export async function callFreeApi<T>(path: string, body: unknown): Promise<T> {
 
   const contentType = res.headers.get('content-type') ?? '';
   if (!contentType.includes('application/json')) {
-    throw Object.assign(
-      new Error(
-        'Serverless API route is unavailable locally. Deploy to Vercel (or run `vercel dev`).',
-      ),
-      { code: 'functions/not-found' },
-    );
+    const msg =
+      res.status >= 500
+        ? `Server error (${res.status}). Check Vercel logs and server environment variables.`
+        : 'Serverless API route is unavailable locally. Open https://pu-mess-today.vercel.app (or run `vercel dev`).';
+    throw Object.assign(new Error(msg), {
+      code: res.status >= 500 ? 'functions/internal' : 'functions/not-found',
+    });
   }
 
   const data = (await res.json()) as T & { error?: string };

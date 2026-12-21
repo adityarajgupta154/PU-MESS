@@ -1,5 +1,5 @@
 import { FieldValue } from 'firebase-admin/firestore';
-import { db } from './_lib/firebaseAdmin';
+import { getAdminDb } from './_lib/firebaseAdmin.js';
 import {
   hasProfanity,
   parseBody,
@@ -8,7 +8,7 @@ import {
   verifyStudentRequest,
   type ApiRequest,
   type ApiResponse,
-} from './_lib/auth';
+} from './_lib/auth.js';
 
 function round2(n: number) {
   return Math.round(n * 100) / 100;
@@ -36,6 +36,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       return sendJson(res, authResult.status, { error: authResult.error });
     }
 
+    const db = getAdminDb();
     // Optional: recompute helpfulCount on a specific review
     let helpfulCount: number | undefined;
     if (typeof body.reviewId === 'string' && body.reviewId.length > 0) {
