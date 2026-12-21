@@ -117,10 +117,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       }
     }
 
+    const dailyLimit = bypass ? 50 : DAILY_UPLOAD_LIMIT;
     const allowed = await assertRateLimit(
       `upload_day_${dateKey}`,
       authResult.caller.uid,
-      DAILY_UPLOAD_LIMIT,
+      dailyLimit,
       86400,
     );
     if (!allowed) {
