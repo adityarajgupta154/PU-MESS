@@ -44,8 +44,9 @@ test('IST date rolls over at 00:00 IST (18:30 UTC)', () => {
 test('sample menu seed creates valid date_hostelId_mealType IDs and shared menuGroupId', () => {
   const { dateKey, configs, menus } = buildSampleMenuPayload('2026-12-21');
   assert.equal(dateKey, '2026-12-21');
-  assert.equal(configs.length, 12);
-  assert.equal(menus.length, 12);
+  assert.equal(configs.length, 9);
+  assert.equal(menus.length, 9);
+  assert.equal(menus.some((m) => m.mealType === 'evening_snacks'), false);
 
   const shastriLunch = menus.find((m) => m.id === '2026-12-21_shastri-bhawan-a_lunch');
   const shastriBLunch = menus.find((m) => m.id === '2026-12-21_shastri-bhawan-b_lunch');

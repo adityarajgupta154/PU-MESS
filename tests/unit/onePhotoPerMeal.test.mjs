@@ -13,10 +13,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 const DEFAULT_WINDOWS = {
-  breakfast: { start: 7 * 60, end: 9 * 60 },
-  lunch: { start: 12 * 60, end: 14 * 60 },
-  evening_snacks: { start: 17 * 60, end: 18 * 60 },
-  dinner: { start: 19 * 60, end: 21 * 60 },
+  breakfast: { start: 7 * 60, end: 8 * 60 },
+  lunch: { start: 11 * 60, end: 13 * 60 + 30 },
+  dinner: { start: 19 * 60, end: 20 * 60 },
 };
 
 function createSlotState() {

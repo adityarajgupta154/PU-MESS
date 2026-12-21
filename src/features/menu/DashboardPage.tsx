@@ -247,7 +247,7 @@ export function DashboardPage() {
 
       {/* All 4 meal slots always render even with zero published menus */}
       {loading ? (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {MEAL_ORDER.map((m) => (
             <MealCardSkeleton key={m} />
           ))}
@@ -259,7 +259,7 @@ export function DashboardPage() {
           variants={cardStaggerContainer}
           initial="initial"
           animate="animate"
-          className="grid gap-4 sm:grid-cols-2"
+          className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
         >
           {MEAL_ORDER.map((mealType) => {
             const menu = menus[mealType];

@@ -1,25 +1,18 @@
 import { TIME_ZONE } from '@/lib/constants';
 import type { MealConfig, MealType } from '@/types/domain';
 
-export const MEAL_ORDER: readonly MealType[] = [
-  'breakfast',
-  'lunch',
-  'evening_snacks',
-  'dinner',
-] as const;
+export const MEAL_ORDER: readonly MealType[] = ['breakfast', 'lunch', 'dinner'] as const;
 
 export const MEAL_LABELS: Record<MealType, string> = {
   breakfast: 'Breakfast',
   lunch: 'Lunch',
-  evening_snacks: 'Evening Snacks',
   dinner: 'Dinner',
 };
 
 export const DEFAULT_MEAL_TIMES: Record<MealType, { startTime: string; endTime: string }> = {
-  breakfast: { startTime: '07:00', endTime: '09:00' },
-  lunch: { startTime: '12:00', endTime: '14:00' },
-  evening_snacks: { startTime: '17:00', endTime: '18:00' },
-  dinner: { startTime: '19:00', endTime: '21:00' },
+  breakfast: { startTime: '07:00', endTime: '08:00' },
+  lunch: { startTime: '11:00', endTime: '13:30' },
+  dinner: { startTime: '19:00', endTime: '20:00' },
 };
 
 /** Returns `YYYY-MM-DD` in Asia/Kolkata (rolls over at 00:00 IST). */
@@ -91,9 +84,7 @@ export function buildMenuId(dateKey: string, hostelId: string, mealType: MealTyp
 export function parseMenuId(
   menuId: string,
 ): { date: string; hostelId: string; mealType: MealType } | null {
-  const match = menuId.match(
-    /^(\d{4}-\d{2}-\d{2})_([a-z0-9-]+)_(breakfast|lunch|evening_snacks|dinner)$/,
-  );
+  const match = menuId.match(/^(\d{4}-\d{2}-\d{2})_([a-z0-9-]+)_(breakfast|lunch|dinner)$/);
   if (!match) return null;
   return {
     date: match[1],

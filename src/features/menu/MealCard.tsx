@@ -28,7 +28,6 @@ interface MealCardProps {
 const MEAL_BG_TINT: Record<MealType, string> = {
   breakfast: 'bg-amber-soft text-amber-text',
   lunch: 'bg-burgundy-soft text-burgundy',
-  evening_snacks: 'bg-cream-deep text-charcoal-muted',
   dinner: 'bg-sage-soft text-sage-text',
 };
 

@@ -24,10 +24,9 @@ function getIstDateKey(date = new Date()) {
 }
 
 const DEFAULT_CONFIGS = [
-  { mealType: 'breakfast', startTime: '07:00', endTime: '09:00', enabled: true },
-  { mealType: 'lunch', startTime: '12:00', endTime: '14:00', enabled: true },
-  { mealType: 'evening_snacks', startTime: '17:00', endTime: '18:00', enabled: true },
-  { mealType: 'dinner', startTime: '19:00', endTime: '21:00', enabled: true },
+  { mealType: 'breakfast', startTime: '07:00', endTime: '08:00', enabled: true },
+  { mealType: 'lunch', startTime: '11:00', endTime: '13:30', enabled: true },
+  { mealType: 'dinner', startTime: '19:00', endTime: '20:00', enabled: true },
 ];
 
 const SAMPLE_HOSTELS = ['shastri-bhawan-a', 'shastri-bhawan-b', 'sarojini-bhawan-a'];
@@ -78,20 +77,6 @@ export function buildSampleMenuPayload(dateKey = getIstDateKey()) {
         tasteAvg: hostelId === 'sarojini-bhawan-a' ? 4.5 : 3.7,
         appearanceAvg: 4.0,
         freshnessAvg: hostelId === 'sarojini-bhawan-a' ? 4.6 : 3.5,
-        createdBy: 'seed-script',
-      },
-      {
-        id: `${dateKey}_${hostelId}_evening_snacks`,
-        hostelId,
-        date: dateKey,
-        mealType: 'evening_snacks',
-        foodItems: ['Veg Cutlet', 'Green Chutney', 'Ginger Tea'],
-        status: 'changed',
-        ratingAvg: 2.7,
-        ratingCount: 6,
-        tasteAvg: 2.8,
-        appearanceAvg: 2.9,
-        freshnessAvg: 2.4,
         createdBy: 'seed-script',
       },
       {

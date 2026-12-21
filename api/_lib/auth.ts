@@ -37,7 +37,7 @@ export interface VerifiedCaller {
   verificationStatus: string;
 }
 
-const MENU_ID_REGEX = /^(\d{4}-\d{2}-\d{2})_([a-z0-9-]+)_(breakfast|lunch|evening_snacks|dinner)$/;
+const MENU_ID_REGEX = /^(\d{4}-\d{2}-\d{2})_([a-z0-9-]+)_(breakfast|lunch|dinner)$/;
 
 export function parseMenuId(menuId: string) {
   const match = menuId.match(MENU_ID_REGEX);

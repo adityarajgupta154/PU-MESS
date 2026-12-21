@@ -1,26 +1,19 @@
 import type { Firestore } from 'firebase-admin/firestore';
 
-export type MealType = 'breakfast' | 'lunch' | 'evening_snacks' | 'dinner';
+export type MealType = 'breakfast' | 'lunch' | 'dinner';
 
-export const MEAL_ORDER: readonly MealType[] = [
-  'breakfast',
-  'lunch',
-  'evening_snacks',
-  'dinner',
-] as const;
+export const MEAL_ORDER: readonly MealType[] = ['breakfast', 'lunch', 'dinner'] as const;
 
 export const MEAL_LABELS: Record<MealType, string> = {
   breakfast: 'Breakfast',
   lunch: 'Lunch',
-  evening_snacks: 'Evening Snacks',
   dinner: 'Dinner',
 };
 
 export const DEFAULT_MEAL_TIMES: Record<MealType, { startTime: string; endTime: string }> = {
-  breakfast: { startTime: '07:00', endTime: '09:00' },
-  lunch: { startTime: '12:00', endTime: '14:00' },
-  evening_snacks: { startTime: '17:00', endTime: '18:00' },
-  dinner: { startTime: '19:00', endTime: '21:00' },
+  breakfast: { startTime: '07:00', endTime: '08:00' },
+  lunch: { startTime: '11:00', endTime: '13:30' },
+  dinner: { startTime: '19:00', endTime: '20:00' },
 };
 
 export interface MealWindowConfig {
@@ -96,7 +89,6 @@ export async function resolveHostelMealConfigs(
   const result: MealConfigsMap = {
     breakfast: { ...DEFAULT_MEAL_TIMES.breakfast, enabled: true },
     lunch: { ...DEFAULT_MEAL_TIMES.lunch, enabled: true },
-    evening_snacks: { ...DEFAULT_MEAL_TIMES.evening_snacks, enabled: true },
     dinner: { ...DEFAULT_MEAL_TIMES.dinner, enabled: true },
   };
 
