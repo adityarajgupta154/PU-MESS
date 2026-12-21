@@ -1,0 +1,370 @@
+rules_version = '2';
+
+// ==============================================================================
+// PU Mess Today — Complete Deny-by-Default Firestore Security Rules (Task 9)
+// Roles are checked exclusively via Firebase Auth custom claims:
+//   role: 'student' | 'moderator' | 'hostel_admin' | 'super_admin'
+//   hostelIds: string[] (required for hostel_admin scope)
+// ==============================================================================
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isSuperAdmin() {
+      return isSignedIn()
+        && 'role' in request.auth.token
+        && request.auth.token.role == 'super_admin';
+    }
+
+    function isModerator() {
+      return isSignedIn()
+        && 'role' in request.auth.token
+        && request.auth.token.role in ['moderator', 'super_admin'];
+    }
+
+    function isAnyAdmin() {
+      return isSignedIn()
+        && 'role' in request.auth.token
+        && request.auth.token.role in ['moderator', 'hostel_admin', 'super_admin'];
+    }
+
+    function isHostelAdminFor(hostelId) {
+      return isSuperAdmin()
+        || (isSignedIn()
+          && 'role' in request.auth.token
+          && request.auth.token.role == 'hostel_admin'
+          && 'hostelIds' in request.auth.token
+          && request.auth.token.hostelIds is list
+          && hostelId in request.auth.token.hostelIds);
+    }
+
+    function isNotSuspended() {
+      return isSignedIn()
+        && (!('verificationStatus' in request.auth.token)
+          || request.auth.token.verificationStatus != 'suspended');
+    }
+
+    function isVerifiedParulEmail() {
+      return isNotSuspended()
+        && 'email_verified' in request.auth.token
+        && request.auth.token.email_verified == true
+        && 'email' in request.auth.token
+        && request.auth.token.email is string
+        && request.auth.token.email.lower().matches('^[^\\s@]+@paruluniversity\\.ac\\.in$');
+    }
+
+    function isApprovedFirstYear() {
+      return isNotSuspended()
+        && 'accountType' in request.auth.token
+        && request.auth.token.accountType == 'first_year'
+        && 'verificationStatus' in request.auth.token
+        && request.auth.token.verificationStatus == 'verified';
+    }
+
+    function isActiveVerified() {
+      return isVerifiedParulEmail() || isApprovedFirstYear();
+    }
+
+    function myUserDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function myHostelId() {
+      return myUserDoc().hostelId;
+    }
+
+    function menuHostelId(menuId) {
+      return get(/databases/$(database)/documents/dailyMenus/$(menuId)).data.hostelId;
+    }
+
+    function reviewHostelId(reviewId) {
+      return get(/databases/$(database)/documents/foodReviews/$(reviewId)).data.hostelId;
+    }
+
+    function validStar(val) {
+      return val is int && val >= 1 && val <= 5;
+    }
+
+    function validOverall(taste, appearance, freshness, overall) {
+      let avg = (taste + appearance + freshness) / 3.0;
+      return overall is number && overall >= avg - 0.02 && overall <= avg + 0.02;
+    }
+
+    function isValidActiveHostel(hostelId, category) {
+      let hostelPath = /databases/$(database)/documents/hostels/$(hostelId);
+      return hostelId is string
+        && category in ['boys', 'girls']
+        && exists(hostelPath)
+        && get(hostelPath).data.active == true
+        && get(hostelPath).data.category == category;
+    }
+
+    function hostelCooldownSatisfied() {
+      return !('hostelChangedAt' in resource.data)
+        || resource.data.hostelChangedAt == null
+        || request.time >= resource.data.hostelChangedAt + duration.value(30, 'd');
+    }
+
+    // --------------------------------------------------------------------------
+    // Private user profiles: owner or admin read only (email & enrollment private)
+    // While on Spark plan, verified Parul-email owners may create their minimal
+    // student-only profile OR update ONLY [hostelId, hostelCategory, hostelChangedAt]
+    // with server-verified hostel validity + 30-day cooldown.
+    // Roles, verificationStatus, accountType, email & enrollment are NEVER client-writable.
+    // --------------------------------------------------------------------------
+    match /users/{uid} {
+      allow read: if isOwner(uid) || isSuperAdmin() || isModerator();
+      allow delete: if false;
+
+      allow create: if isOwner(uid)
+        && isVerifiedParulEmail()
+        && request.resource.data.keys().hasOnly([
+          'uid', 'nickname', 'accountType', 'verificationStatus',
+          'hostelCategory', 'hostelId', 'hostelChangedAt',
+          'role', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.uid == uid
+        && request.resource.data.role == 'student'
+        && request.resource.data.accountType == 'email'
+        && request.resource.data.verificationStatus == 'verified'
+        && request.resource.data.nickname is string
+        && request.resource.data.nickname.size() >= 3
+        && request.resource.data.nickname.size() <= 24
+        && !request.resource.data.nickname.matches('.*@.*')
+        && !request.resource.data.nickname.matches('.*[0-9]{6,}.*')
+        && isValidActiveHostel(request.resource.data.hostelId, request.resource.data.hostelCategory)
+        && request.resource.data.hostelChangedAt == request.time
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if isOwner(uid)
+        && isNotSuspended()
+        && (
+          (
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nickname', 'updatedAt'])
+            && request.resource.data.nickname is string
+            && request.resource.data.nickname.size() >= 3
+            && request.resource.data.nickname.size() <= 24
+            && !request.resource.data.nickname.matches('.*@.*')
+            && !request.resource.data.nickname.matches('.*[0-9]{6,}.*')
+            && request.resource.data.updatedAt == request.time
+          )
+          || (
+            isActiveVerified()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'hostelId', 'hostelCategory', 'hostelChangedAt'
+            ])
+            && request.resource.data.hostelChangedAt == request.time
+            && isValidActiveHostel(request.resource.data.hostelId, request.resource.data.hostelCategory)
+            && hostelCooldownSatisfied()
+          )
+        );
+    }
+
+    // --------------------------------------------------------------------------
+    // Server-only internal collections (never exposed to any client)
+    // --------------------------------------------------------------------------
+    match /enrollmentAllowlist/{enrollment} {
+      allow read, write: if false;
+    }
+
+    match /enrollmentRegistrations/{enrollment} {
+      allow read, write: if false;
+    }
+
+    match /rateLimits/{bucket} {
+      allow read, write: if false;
+    }
+
+    match /mealStatusFlags/{flagId} {
+      allow read, write: if false;
+    }
+
+    // --------------------------------------------------------------------------
+    // Admin observability collections: read-only for authorized roles, server write
+    // --------------------------------------------------------------------------
+    match /auditLogs/{logId} {
+      allow read: if isSuperAdmin();
+      allow write: if false;
+    }
+
+    match /cleanupLogs/{runId} {
+      allow read: if isSuperAdmin();
+      allow write: if false;
+    }
+
+    match /adminAlerts/{alertId} {
+      allow read: if isSuperAdmin() || isModerator();
+      allow write: if false;
+    }
+
+    // --------------------------------------------------------------------------
+    // Hostels: verified read; Super Admin only write
+    // --------------------------------------------------------------------------
+    match /hostels/{hostelId} {
+      allow read: if isActiveVerified() || isAnyAdmin();
+      allow write: if isSuperAdmin();
+    }
+
+    // --------------------------------------------------------------------------
+    // Meal configs: verified read; scoped hostel_admin / super_admin write
+    // --------------------------------------------------------------------------
+    match /mealConfigs/{configId} {
+      allow read: if isActiveVerified() || isAnyAdmin();
+      allow create, update: if isHostelAdminFor(request.resource.data.hostelId);
+      allow delete: if isSuperAdmin();
+    }
+
+    // --------------------------------------------------------------------------
+    // Daily menus: verified read; aggregates NEVER writable by any client.
+    // Assigned hostel_admin / super_admin may edit menu items/status only.
+    // --------------------------------------------------------------------------
+    match /dailyMenus/{menuId} {
+      allow read: if isActiveVerified() || isAnyAdmin();
+      allow create: if isHostelAdminFor(request.resource.data.hostelId)
+        && request.resource.data.ratingAvg == 0
+        && request.resource.data.ratingCount == 0
+        && request.resource.data.tasteAvg == 0
+        && request.resource.data.appearanceAvg == 0
+        && request.resource.data.freshnessAvg == 0;
+      allow update: if isHostelAdminFor(resource.data.hostelId)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+          'hostelId', 'date', 'mealType',
+          'ratingAvg', 'ratingCount', 'tasteAvg', 'appearanceAvg', 'freshnessAvg',
+          'aggregatesUpdatedAt'
+        ]);
+      allow delete: if isHostelAdminFor(resource.data.hostelId);
+    }
+
+    // --------------------------------------------------------------------------
+    // Food reviews: strictly hostel-specific; doc ID = ${uid}_${menuId};
+    // authorNickname matches profile; 30-min edit window; aggregates server-only.
+    // --------------------------------------------------------------------------
+    match /foodReviews/{reviewId} {
+      allow read: if isAnyAdmin()
+        || (isActiveVerified() && (
+          resource.data.uid == request.auth.uid
+          || (resource.data.status == 'visible' && resource.data.hostelId == myHostelId())
+        ));
+
+      allow create: if isActiveVerified()
+        && request.resource.data.keys().hasOnly([
+          'uid', 'hostelId', 'menuId', 'mealType',
+          'taste', 'appearance', 'freshness', 'overall', 'comment',
+          'authorNickname', 'authorVerified',
+          'helpfulCount', 'status', 'createdAt', 'updatedAt', 'editableUntil'
+        ])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.menuId is string
+        && reviewId == request.auth.uid + '_' + request.resource.data.menuId
+        && request.resource.data.hostelId is string
+        && request.resource.data.hostelId == myHostelId()
+        && request.resource.data.hostelId == menuHostelId(request.resource.data.menuId)
+        && request.resource.data.mealType in ['breakfast', 'lunch', 'evening_snacks', 'dinner']
+        && validStar(request.resource.data.taste)
+        && validStar(request.resource.data.appearance)
+        && validStar(request.resource.data.freshness)
+        && validOverall(
+          request.resource.data.taste,
+          request.resource.data.appearance,
+          request.resource.data.freshness,
+          request.resource.data.overall
+        )
+        && request.resource.data.comment is string
+        && request.resource.data.comment.size() <= 500
+        && request.resource.data.authorNickname == myUserDoc().nickname
+        && request.resource.data.authorVerified == true
+        && request.resource.data.helpfulCount == 0
+        && request.resource.data.status == 'visible'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.editableUntil is timestamp
+        && request.resource.data.editableUntil > request.time
+        && request.resource.data.editableUntil <= request.time + duration.value(31, 'm');
+
+      allow update: if isActiveVerified()
+        && isOwner(resource.data.uid)
+        && resource.data.status == 'visible'
+        && request.time <= resource.data.editableUntil
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'taste', 'appearance', 'freshness', 'overall', 'comment', 'updatedAt'
+        ])
+        && validStar(request.resource.data.taste)
+        && validStar(request.resource.data.appearance)
+        && validStar(request.resource.data.freshness)
+        && validOverall(
+          request.resource.data.taste,
+          request.resource.data.appearance,
+          request.resource.data.freshness,
+          request.resource.data.overall
+        )
+        && request.resource.data.comment is string
+        && request.resource.data.comment.size() <= 500
+        && request.resource.data.updatedAt == request.time;
+
+      allow delete: if false;
+    }
+
+    // Helpful votes: one per user per review (`${reviewId}_${uid}`), same hostel only.
+    match /reviewVotes/{voteId} {
+      allow read: if isActiveVerified() && resource.data.uid == request.auth.uid;
+      allow create: if isActiveVerified()
+        && request.resource.data.keys().hasOnly(['reviewId', 'uid', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.reviewId is string
+        && voteId == request.resource.data.reviewId + '_' + request.auth.uid
+        && reviewHostelId(request.resource.data.reviewId) == myHostelId()
+        && request.resource.data.createdAt == request.time;
+      allow delete: if isActiveVerified() && resource.data.uid == request.auth.uid;
+      allow update: if false;
+    }
+
+    // Reports queue: students create only; moderators/super_admin read & update.
+    match /reports/{reportId} {
+      allow read: if isModerator();
+      allow update: if isModerator();
+      allow delete: if isSuperAdmin();
+      allow create: if isActiveVerified()
+        && request.resource.data.keys().hasOnly([
+          'reporterUid', 'hostelId', 'targetType', 'targetId', 'reason', 'note', 'status', 'createdAt'
+        ])
+        && request.resource.data.reporterUid == request.auth.uid
+        && request.resource.data.hostelId == myHostelId()
+        && request.resource.data.targetType in ['review', 'image']
+        && request.resource.data.targetId is string
+        && request.resource.data.reason is string
+        && request.resource.data.reason.size() >= 3
+        && request.resource.data.reason.size() <= 100
+        && request.resource.data.note is string
+        && request.resource.data.note.size() <= 300
+        && request.resource.data.status == 'open'
+        && request.resource.data.createdAt == request.time;
+    }
+
+    // Food images: strictly hostel-specific & active; NEVER client-writable (`expiresAt` server-only).
+    match /foodImages/{imageId} {
+      allow read: if isAnyAdmin()
+        || (isActiveVerified()
+          && resource.data.status == 'active'
+          && resource.data.hostelId == myHostelId());
+      allow write: if false;
+    }
+
+    // Announcements placeholder collection (read-only for verified users; Super Admin writes)
+    match /announcements/{id} {
+      allow read: if isActiveVerified() || isAnyAdmin();
+      allow write: if isSuperAdmin();
+    }
+
+    // Deny everything else by default.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

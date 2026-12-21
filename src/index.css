@@ -1,0 +1,153 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* LOCKED colour tokens — PRD Section 5 */
+  --burgundy: #812f35;
+  --burgundy-hover: #6e262b;
+  --burgundy-pressed: #581d21;
+  --burgundy-soft: #f6ecec;
+  --burgundy-border: #dec4c6;
+
+  --cream: #f8f6f0;
+  --cream-deep: #efece3;
+  --cream-border: #e3ddd0;
+  --white: #ffffff;
+
+  --amber: #d99a55;
+  --amber-soft: #fbf2e6;
+  --amber-border: #e8cba5;
+  --amber-text: #7a4e16;
+
+  --sage: #52745a;
+  --sage-soft: #edf3ee;
+  --sage-border: #c2d4c6;
+  --sage-text: #344e3a;
+
+  --charcoal: #292724;
+  --charcoal-muted: #5f5a52;
+  --charcoal-subtle: #6f695f;
+  --charcoal-border: #dcd6ca;
+
+  --danger: #a62c2b;
+  --danger-soft: #fbeceb;
+  --danger-border: #e8bfbe;
+  --danger-text: #831f1e;
+
+  --warning: #9a5d12;
+  --warning-soft: #fdf3e3;
+  --warning-border: #ead0a8;
+  --warning-text: #72430a;
+}
+
+@layer base {
+  html {
+    font-family:
+      'Inter',
+      system-ui,
+      -apple-system,
+      'Segoe UI',
+      sans-serif;
+    background-color: var(--cream);
+    color: var(--charcoal);
+    -webkit-tap-highlight-color: transparent;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    overflow-x: hidden;
+    caret-color: var(--burgundy);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: 'Fraunces', Georgia, 'Times New Roman', serif;
+    text-wrap: balance;
+  }
+
+  ::selection {
+    background-color: var(--burgundy-soft);
+    color: var(--burgundy-pressed);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--burgundy);
+    outline-offset: 2px;
+  }
+
+  /* Subtle warm scrollbar */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: var(--cream);
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--charcoal-border);
+    border-radius: 9999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--charcoal-subtle);
+  }
+
+  a {
+    text-underline-offset: 3px;
+  }
+}
+
+/* Shimmer keyframes using transform only (respects reduced-motion) */
+@keyframes skeleton-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.skeleton-track {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--cream-deep);
+}
+
+.skeleton-track::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.65) 50%,
+    transparent 100%
+  );
+  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .skeleton-track::after {
+    animation: none;
+  }
+}
+
+/* Hide scrollbars cleanly for horizontal swipe carousels */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

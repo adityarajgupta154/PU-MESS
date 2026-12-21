@@ -1,0 +1,7 @@
+dist
+node_modules
+functions/lib
+functions/node_modules
+coverage
+playwright-report
+*.md

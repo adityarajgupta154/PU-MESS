@@ -1,0 +1,41 @@
+# Dependencies
+node_modules/
+functions/node_modules/
+
+# Build outputs
+dist/
+dist-ssr/
+functions/lib/
+
+# Environment variables & secrets (NEVER commit)
+.env
+.env.local
+.env.*.local
+functions/.env
+functions/.env.*
+functions/.secret.local
+*.pem
+*.key
+*serviceAccount*.json
+*service-account*.json
+firebase-adminsdk-*.json
+
+# Firebase local state & logs
+.firebase/
+firebase-debug.log*
+firestore-debug.log*
+ui-debug.log*
+emulator-data/
+
+# Testing & coverage
+coverage/
+playwright-report/
+test-results/
+
+# Editor / OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+*.log

@@ -1,0 +1,42 @@
+name: 72-Hour Food Image Cleanup Cron
+
+on:
+  schedule:
+    # Runs every hour (100% FREE on GitHub Actions — replaces Firebase Cloud Scheduler / Blaze)
+    - cron: '0 * * * *'
+  workflow_dispatch:
+    inputs:
+      reconcile_orphans:
+        description: 'Force daily orphan reconciliation now'
+        required: false
+        type: boolean
+        default: false
+
+jobs:
+  cleanup-expired-images:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install firebase-admin (scripts dependency)
+        run: npm --prefix functions ci --omit=dev
+
+      - name: Delete expired Cloudinary images & log cleanup run
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
+          CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
+          CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
+          IMAGE_TTL_MINUTES: '4320'
+        run: |
+          if [ "${{ inputs.reconcile_orphans }}" = "true" ]; then
+            node scripts/cleanupExpiredImages.mjs --reconcile-orphans
+          else
+            node scripts/cleanupExpiredImages.mjs
+          fi

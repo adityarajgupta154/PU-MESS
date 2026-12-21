@@ -1,0 +1,51 @@
+import { auth } from './firebase';
+
+/**
+ * Authenticated fetch wrapper for free Vercel Serverless `/api/*` routes.
+ * Sends the real Firebase ID token so the server verifies identity & hostel scope.
+ */
+export async function callFreeApi<T>(path: string, body: unknown): Promise<T> {
+  const user = auth.currentUser;
+  if (!user) {
+    throw Object.assign(new Error('Please sign in first.'), { code: 'functions/unauthenticated' });
+  }
+
+  const idToken = await user.getIdToken();
+  const res = await fetch(path, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${idToken}`,
+    },
+    body: JSON.stringify(body),
+  });
+
+  const contentType = res.headers.get('content-type') ?? '';
+  if (!contentType.includes('application/json')) {
+    throw Object.assign(
+      new Error(
+        'Serverless API route is unavailable locally. Deploy to Vercel (or run `vercel dev`).',
+      ),
+      { code: 'functions/not-found' },
+    );
+  }
+
+  const data = (await res.json()) as T & { error?: string };
+  if (!res.ok) {
+    const code =
+      res.status === 401
+        ? 'functions/unauthenticated'
+        : res.status === 403
+          ? 'functions/permission-denied'
+          : res.status === 404
+            ? 'functions/not-found'
+            : res.status === 409
+              ? 'functions/already-exists'
+              : res.status === 429
+                ? 'functions/resource-exhausted'
+                : 'functions/internal';
+    throw Object.assign(new Error(data.error ?? `Request failed (${res.status})`), { code });
+  }
+
+  return data;
+}
