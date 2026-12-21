@@ -211,13 +211,25 @@ export function UploadPage() {
       );
 
       if (!uploadRes.ok) {
-        const body = await uploadRes.text().catch(() => '');
-        throw new Error(`Upload failed (${uploadRes.status}). ${body.slice(0, 120)}`);
+        const bodyText = await uploadRes.text().catch(() => '');
+        let detail = bodyText.slice(0, 140);
+        try {
+          const parsed = JSON.parse(bodyText) as { error?: { message?: string } };
+          if (parsed?.error?.message) detail = parsed.error.message;
+        } catch {
+          // keep short plain text snippet
+        }
+        throw Object.assign(
+          new Error(`Cloudinary upload failed (${uploadRes.status}): ${detail || 'Rejected'}`),
+          { code: 'functions/failed-precondition' },
+        );
       }
 
       const uploadedJson = (await uploadRes.json()) as { public_id?: string };
       if (!uploadedJson.public_id) {
-        throw new Error('Cloudinary did not return an asset ID.');
+        throw Object.assign(new Error('Cloudinary did not return an asset ID.'), {
+          code: 'functions/internal',
+        });
       }
 
       setStage('registering');
