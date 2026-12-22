@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Camera,
+  CheckCircle2,
   ChevronRight,
   Clock,
   MessageSquare,
   ThumbsDown,
   ThumbsUp,
 } from 'lucide-react';
-import { Card, MealStatusBadge, StatusBadge } from '@/components/ui';
+import { MealStatusBadge } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { buildCloudinarySrcSet, buildCloudinaryUrl } from '@/lib/cloudinaryUrl';
 import { VoteReactionBar } from '@/features/reviews/VoteReactionBar';
@@ -29,10 +30,16 @@ interface MealCardProps {
 }
 
 const MEAL_BG_TINT: Record<MealType, string> = {
-  breakfast: 'bg-amber-soft text-amber-text',
-  lunch: 'bg-burgundy-soft text-burgundy',
-  dinner: 'bg-sage-soft text-sage-text',
+  breakfast: 'bg-[#FBF0E2] text-[#784A1A]',
+  lunch: 'bg-[#F8E8EC] text-[#7D1E28]',
+  dinner: 'bg-[#E6F0EA] text-[#2F5235]',
 };
+
+function badgeStyle(tone: string): string {
+  if (tone === 'sage') return 'border-[#C6DBC9] bg-[#E5F1E7] text-[#2F5235]';
+  if (tone === 'danger') return 'border-[#EAC2C1] bg-[#FBECEB] text-[#831F1E]';
+  return 'border-[#EBD4B4] bg-[#FBEAD6] text-[#7A4E16]';
+}
 
 export function MealCard({
   dateKey,
@@ -64,19 +71,26 @@ export function MealCard({
   const dislikeCount = menu?.dislikeCount ?? 0;
   const commentCount = menu?.commentCount ?? 0;
   const verdict = computeMealVerdict(menu);
+  const isAvailableBadge = menu?.status === 'available';
 
   return (
     <Link
       to={`/menu/${menuId}`}
-      className="group block h-full rounded-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-burgundy"
+      className="group block h-full rounded-[22px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-burgundy"
     >
-      <Card
-        variant={isCurrent ? 'emphasized' : 'elevated'}
-        padding="none"
-        interactive
-        className="flex h-full flex-col overflow-hidden"
+      <div
+        className={cn(
+          'flex h-full flex-col overflow-hidden rounded-[22px] border bg-white hover:border-[#8A1E25]/50',
+          isCurrent ? 'border-2 border-[#8A1E25]' : 'border-[#EDE4D8]',
+        )}
       >
-        <div className="relative aspect-[16/10] w-full overflow-hidden bg-cream-deep">
+        {/* Image / pastel tint header: hidden on mobile when empty so all 3 meals fit cleanly */}
+        <div
+          className={cn(
+            'relative aspect-[16/10] w-full overflow-hidden bg-cream-deep',
+            !hasActivePhoto && !photoUrl && 'hidden sm:block',
+          )}
+        >
           {photoUrl && imgStage !== 'failed' ? (
             <img
               src={resolvedSrc}
@@ -103,64 +117,79 @@ export function MealCard({
                 MEAL_BG_TINT[mealType],
               )}
             >
-              <Camera className="h-7 w-7 opacity-80" aria-hidden="true" />
-              <span className="text-xs font-medium opacity-90">
+              <Camera className="h-7 w-7 opacity-85" aria-hidden="true" />
+              <span className="text-[12.5px] font-medium">
                 No photo yet. Be the first to upload.
               </span>
             </div>
           )}
 
           {isCurrent && (
-            <div className="absolute left-3 top-3">
-              <StatusBadge tone="burgundy" className="bg-burgundy text-white shadow-card">
+            <div className="absolute left-1/2 top-2.5 -translate-x-1/2">
+              <span className="inline-flex items-center rounded-full bg-[#8A1E25] px-3 py-0.5 text-[11.5px] font-semibold text-white">
                 Serving now
-              </StatusBadge>
+              </span>
             </div>
           )}
           {!isCurrent && isNext && (
-            <div className="absolute left-3 top-3">
-              <StatusBadge tone="neutral" className="bg-white/95 text-charcoal shadow-card">
+            <div className="absolute left-1/2 top-2.5 -translate-x-1/2">
+              <span className="inline-flex items-center rounded-full border border-[#E5DDD2] bg-white px-3 py-0.5 text-[11.5px] font-semibold text-[#292724]">
                 Next up
-              </StatusBadge>
+              </span>
             </div>
           )}
         </div>
 
-        <div className="flex flex-1 flex-col justify-between gap-4 p-4 sm:p-5">
-          <div className="space-y-2">
+        {/* Details body */}
+        <div className="flex flex-1 flex-col justify-between gap-2.5 p-4 sm:gap-3.5 sm:p-5">
+          <div className="space-y-1.5">
             <div className="flex items-start justify-between gap-2">
-              <div>
-                <h2 className="font-serif text-xl font-semibold text-charcoal">{label}</h2>
-                <p className="mt-0.5 inline-flex items-center gap-1 text-xs tabular-nums text-charcoal-muted">
-                  <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                  {formatTimeWindow(startTime, endTime)}
-                </p>
-              </div>
-              {menu?.status && menu.status !== 'scheduled' ? (
+              <h2 className="font-sans text-[1.15rem] font-extrabold leading-tight text-[#1F1C19] sm:font-serif sm:text-[1.25rem] sm:font-semibold">
+                {label}
+              </h2>
+              {menu?.status && menu.status !== 'scheduled' && menu.status !== 'available' ? (
                 <MealStatusBadge status={menu.status} />
+              ) : isAvailableBadge ? (
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#C6DBC9] bg-[#E5F1E7] px-2.5 py-0.5 text-[11.5px] font-medium text-[#2F5235]">
+                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Available</span>
+                </span>
               ) : (
-                <StatusBadge tone={verdict.tone}>{verdict.label}</StatusBadge>
+                <span
+                  className={cn(
+                    'inline-flex shrink-0 items-center rounded-full border px-2.5 py-0.5 text-[11.5px] font-medium',
+                    badgeStyle(verdict.tone),
+                  )}
+                >
+                  {verdict.label}
+                </span>
               )}
             </div>
 
+            <p className="inline-flex items-center gap-1 text-[12.5px] tabular-nums text-[#3D3732]">
+              <Clock className="h-3.5 w-3.5 text-[#5E544B]" aria-hidden="true" />
+              {formatTimeWindow(startTime, endTime)}
+            </p>
+
             {menu && menu.foodItems.length > 0 ? (
-              <p className="line-clamp-2 text-sm leading-relaxed text-charcoal-muted">
+              <p className="line-clamp-2 text-[13px] leading-relaxed text-[#575049]">
                 {menu.foodItems.join(' · ')}
               </p>
             ) : hasActivePhoto ? (
-              <p className="text-xs text-charcoal-muted">
-                Uploaded by <strong className="text-charcoal">{menu?.activePhotoUploaderNickname ?? 'Student'}</strong>
+              <p className="text-[12.5px] text-[#575049]">
+                Uploaded by{' '}
+                <strong className="text-[#1F1C19]">
+                  {menu?.activePhotoUploaderNickname ?? 'Student'}
+                </strong>
               </p>
             ) : (
-              <p className="text-xs text-charcoal-subtle">
-                {isCurrent
-                  ? 'Window open — share the plate photo for your hostel.'
-                  : `Upload window: ${formatTimeWindow(startTime, endTime)} IST`}
+              <p className="text-[12px] text-[#575049]">
+                Upload window: {formatTimeWindow(startTime, endTime)} IST
               </p>
             )}
           </div>
 
-          <div className="space-y-2.5 border-t border-cream-border pt-3">
+          <div className="space-y-2 border-t border-[#EFE8DE] pt-2.5">
             {hasActivePhoto && (
               <VoteReactionBar likeCount={likeCount} dislikeCount={dislikeCount} compact />
             )}
@@ -181,17 +210,17 @@ export function MealCard({
                   </span>
                 </div>
               ) : (
-                <span className="text-xs text-charcoal-subtle">No photo yet</span>
+                <span className="text-[12.5px] text-[#6B6259]">No photo yet</span>
               )}
 
-              <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-burgundy">
+              <span className="inline-flex items-center gap-0.5 text-[13px] font-bold text-[#7A1E25]">
                 {hasActivePhoto ? 'Vote' : 'Open'}
-                <ChevronRight className="h-4 w-4" />
+                <ChevronRight className="h-4 w-4" aria-hidden="true" />
               </span>
             </div>
           </div>
         </div>
-      </Card>
+      </div>
     </Link>
   );
 }
