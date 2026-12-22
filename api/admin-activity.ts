@@ -1,6 +1,9 @@
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { getAdminAuth, getAdminDb } from './_lib/firebaseAdmin.js';
 import {
+  assertRateLimit,
+  enforceAllowedOrigin,
+  isSafeDocId,
   parseBody,
   sendJson,
   type ApiRequest,
@@ -57,9 +60,22 @@ async function loadIdentityMap(): Promise<Map<string, IdentityRecord>> {
   const auth = getAdminAuth();
   const map = new Map<string, IdentityRecord>();
 
-  const [usersSnap, authPage] = await Promise.all([
-    db.collection('users').limit(500).get(),
-    auth.listUsers(500).catch(() => ({ users: [] })),
+  const listAllUsers = async () => {
+    const all: Awaited<ReturnType<typeof auth.listUsers>>['users'] = [];
+    let pageToken: string | undefined;
+    let pages = 0;
+    do {
+      const res = await auth.listUsers(1000, pageToken).catch(() => ({ users: [], pageToken: undefined }));
+      all.push(...res.users);
+      pageToken = res.pageToken;
+      pages += 1;
+    } while (pageToken && pages < 10);
+    return all;
+  };
+
+  const [usersSnap, authUsers] = await Promise.all([
+    db.collection('users').limit(1000).get(),
+    listAllUsers(),
   ]);
 
   const userDocs = new Map<string, Record<string, unknown>>();
@@ -67,7 +83,7 @@ async function loadIdentityMap(): Promise<Map<string, IdentityRecord>> {
     userDocs.set(d.id, d.data());
   }
 
-  for (const u of authPage.users) {
+  for (const u of authUsers) {
     const doc = userDocs.get(u.uid) ?? {};
     map.set(u.uid, {
       uid: u.uid,
@@ -111,6 +127,7 @@ async function loadIdentityMap(): Promise<Map<string, IdentityRecord>> {
 
 export default async function handler(req: ApiRequest, res: ApiResponse) {
   res.setHeader('Cache-Control', 'no-store');
+  if (!enforceAllowedOrigin(req, res)) return;
   if (req.method !== 'POST') {
     return sendJson(res, 405, { error: 'Method not allowed' });
   }
@@ -135,6 +152,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     // Strict server-side custom claim enforcement (never trust users/{uid}.role)
     if (decoded.role !== 'super_admin') {
       return sendJson(res, 403, { error: 'Super Admin privileges required.' });
+    }
+
+    const allowed = await assertRateLimit('admin_activity_uid', decoded.uid, 120, 3600);
+    if (!allowed) {
+      return sendJson(res, 429, { error: 'Too many admin requests. Please slow down.' });
     }
 
     const body = parseBody<{
@@ -396,7 +418,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
     if (action === 'student_detail') {
       const targetUid = String(body.uid ?? '').trim();
-      if (!targetUid) return sendJson(res, 400, { error: 'Missing student uid.' });
+      if (!isSafeDocId(targetUid)) return sendJson(res, 400, { error: 'Invalid student uid.' });
 
       const [identityMap, commentsSnap, photosSnap, imageVotesSnap, legacyVotesSnap, reportsSnap] =
         await Promise.all([
@@ -487,7 +509,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     if (action === 'moderate_comment') {
       const commentId = String(body.commentId ?? '').trim();
       const mode = String(body.mode ?? 'hide');
-      if (!commentId || !['hide', 'restore', 'delete'].includes(mode)) {
+      if (!isSafeDocId(commentId) || !['hide', 'restore', 'delete'].includes(mode)) {
         return sendJson(res, 400, { error: 'Invalid comment moderation request.' });
       }
       const ref = db.collection('photoComments').doc(commentId);
@@ -539,7 +561,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     if (action === 'moderate_photo') {
       const photoId = String(body.photoId ?? '').trim();
       const mode = body.mode === 'delete' ? 'delete' : 'hide';
-      if (!photoId) return sendJson(res, 400, { error: 'Missing photoId.' });
+      if (!isSafeDocId(photoId)) return sendJson(res, 400, { error: 'Invalid photoId.' });
 
       const photoRef = db.collection('foodImages').doc(photoId);
       const snap = await photoRef.get();
@@ -608,7 +630,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     if (action === 'update_student_status') {
       const targetUid = String(body.uid ?? '').trim();
       const nextStatus = body.status;
-      if (!targetUid || (nextStatus !== 'suspend' && nextStatus !== 'reactivate')) {
+      if (!isSafeDocId(targetUid) || (nextStatus !== 'suspend' && nextStatus !== 'reactivate')) {
         return sendJson(res, 400, { error: 'Invalid student status update.' });
       }
       const isSuspend = nextStatus === 'suspend';
@@ -646,7 +668,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   } catch (err) {
     console.error('[api/admin-activity]', err);
     return sendJson(res, 500, {
-      error: err instanceof Error ? err.message : 'Admin request failed.',
+      error: 'Admin request failed. Please try again.',
     });
   }
 }

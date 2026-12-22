@@ -2,7 +2,9 @@ import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { getAdminDb } from './_lib/firebaseAdmin.js';
 import {
   assertRateLimit,
+  enforceAllowedOrigin,
   hasProfanity,
+  isSafeDocId,
   parseBody,
   sendJson,
   verifyStudentRequest,
@@ -14,6 +16,7 @@ const COMMENT_EDIT_WINDOW_MS = 30 * 60 * 1000;
 const MAX_COMMENT_LENGTH = 500;
 
 export default async function handler(req: ApiRequest, res: ApiResponse) {
+  if (!enforceAllowedOrigin(req, res)) return;
   if (req.method !== 'POST') {
     return sendJson(res, 405, { error: 'Method not allowed' });
   }
@@ -28,7 +31,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     const photoId = String(body.photoId ?? '').trim();
     const comment = typeof body.comment === 'string' ? body.comment.trim() : '';
 
-    if (!photoId) {
+    if (!isSafeDocId(photoId)) {
       return sendJson(res, 400, { error: 'Invalid photo identifier.' });
     }
     if (comment.length === 0) {

@@ -67,6 +67,13 @@ export function AdminLoginPage() {
   }, [isLocked, lockedUntil]);
 
   function recordFailure() {
+    // Best-effort PII-free audit log (no email, password, or token sent)
+    void fetch('/api/auth-sync', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'log_admin_login_failure' }),
+    }).catch(() => undefined);
+
     const current = readLockout();
     const nextAttempts = current.attempts + 1;
     if (nextAttempts >= MAX_FAILED_ATTEMPTS) {

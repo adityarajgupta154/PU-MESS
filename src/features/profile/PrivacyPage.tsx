@@ -29,11 +29,12 @@ export function PrivacyPage() {
       <Card className="space-y-5 text-sm leading-relaxed text-charcoal-muted">
         <section className="space-y-1.5">
           <h2 className="font-serif text-lg font-semibold text-charcoal">
-            1. What we collect &amp; keep private
+            1. What we collect &amp; who can see it
           </h2>
           <p>
-            To keep reviews campus-verified, we store your Parul University email address (or
-            first-year enrollment number), selected hostel, and public nickname. Your email and
+            To keep feedback campus-verified, we store your full name, Parul University or Google
+            email address, optional first-year enrollment number, selected hostel, public nickname,
+            and meal activity (photos, votes, comments, reports). Your email, full name, and
             enrollment number are <strong className="text-charcoal">never</strong> shown publicly or
             readable by other students. Administrators can see account details and activity to keep
             the community safe.
@@ -42,35 +43,61 @@ export function PrivacyPage() {
 
         <section className="space-y-1.5">
           <h2 className="font-serif text-lg font-semibold text-charcoal">
-            2. Food photos &amp; 72-hour automatic deletion
+            2. Third-party processors
           </h2>
           <p>
-            Before a photo leaves your phone, we resize it and strip all EXIF/GPS location metadata.
-            Every uploaded food photo is permanently deleted from Cloudinary and our database{' '}
-            <strong className="text-charcoal">72 hours</strong> after upload. Text reviews and star
-            ratings remain so historical trends stay useful.
+            We rely on trusted infrastructure providers solely to operate this app:{' '}
+            <strong className="text-charcoal">Google / Firebase</strong> (authentication and
+            database), <strong className="text-charcoal">Cloudinary</strong> (food photo storage and
+            automatic deletion), and <strong className="text-charcoal">Vercel</strong> (web hosting
+            and server APIs).
           </p>
         </section>
 
         <section className="space-y-1.5">
           <h2 className="font-serif text-lg font-semibold text-charcoal">
-            3. Rate limiting &amp; security
+            3. Food photos &amp; 72-hour automatic deletion
           </h2>
           <p>
-            IP addresses used for sign-up and upload rate limiting are stored solely as short-lived
-            salted SHA-256 hashes. No personal data is sent to analytics.
+            Before a photo leaves your phone, we resize it and strip all EXIF/GPS location metadata.
+            Every uploaded food photo is permanently deleted from Cloudinary and our database{' '}
+            <strong className="text-charcoal">72 hours</strong> after upload. Text comments and
+            aggregate vote counts remain so meal trends stay useful.
           </p>
         </section>
 
         <section className="space-y-1.5">
-          <h2 className="font-serif text-lg font-semibold text-charcoal">4. Account deletion</h2>
+          <h2 className="font-serif text-lg font-semibold text-charcoal">
+            4. Rate limiting, security &amp; age note
+          </h2>
+          <p>
+            IP addresses used for sign-up and upload rate limiting are stored solely as short-lived
+            salted SHA-256 hashes. No personal data is sent to analytics or advertising trackers.
+            This app is intended for university hostel residents. Under India’s DPDP Act, users
+            under 18 require verifiable parental consent as rules phase in — please contact us if
+            you have any concern regarding a minor’s account.
+          </p>
+        </section>
+
+        <section className="space-y-1.5">
+          <h2 className="font-serif text-lg font-semibold text-charcoal">
+            5. Account deletion &amp; contact
+          </h2>
           <p>
             You can permanently delete your account anytime from{' '}
             <Link to={ROUTES.settings} className="font-medium text-burgundy underline">
               Settings
             </Link>
-            . Deleting removes your authentication record, private email/enrollment, and votes. Any
-            past public reviews are anonymized to “Former student” so hostel ratings stay accurate.
+            . Deleting removes your login, private email/enrollment, nickname reservation, votes,
+            and uploaded photos from Cloudinary. Past public comments are anonymized to “Former
+            student”. Questions or takedown requests:{' '}
+            <a
+              href="mailto:pumesstoday@gmail.com"
+              className="font-medium text-burgundy underline"
+            >
+              pumesstoday@gmail.com
+            </a>
+            .
           </p>
         </section>
       </Card>

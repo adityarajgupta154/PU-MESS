@@ -1,6 +1,9 @@
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { getAdminDb } from './_lib/firebaseAdmin.js';
 import {
+  assertRateLimit,
+  enforceAllowedOrigin,
+  isSafeDocId,
   parseBody,
   sendJson,
   verifyStudentRequest,
@@ -47,6 +50,7 @@ function normalizeValue(raw: unknown): VoteNumericValue {
 }
 
 export default async function handler(req: ApiRequest, res: ApiResponse) {
+  if (!enforceAllowedOrigin(req, res)) return;
   if (req.method !== 'POST') {
     return sendJson(res, 405, { error: 'Method not allowed' });
   }
@@ -69,8 +73,13 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       requested = 'dislike';
     }
 
-    if (!imageId || !requested) {
+    if (!isSafeDocId(imageId) || !requested) {
       return sendJson(res, 400, { error: 'Provide a valid photo and vote (like, dislike, remove).' });
+    }
+
+    const allowed = await assertRateLimit('vote_uid', authResult.caller.uid, 60, 60);
+    if (!allowed) {
+      return sendJson(res, 429, { error: 'Too many votes in a short time. Please slow down.' });
     }
 
     const db = getAdminDb();

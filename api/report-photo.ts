@@ -1,6 +1,9 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import { getAdminDb } from './_lib/firebaseAdmin.js';
 import {
+  assertRateLimit,
+  enforceAllowedOrigin,
+  isSafeDocId,
   parseBody,
   sendJson,
   verifyStudentRequest,
@@ -12,6 +15,7 @@ import { deleteCloudinaryResources, getCloudinaryConfig } from './_lib/cloudinar
 export const AUTO_HIDE_REPORT_THRESHOLD = 3;
 
 export default async function handler(req: ApiRequest, res: ApiResponse) {
+  if (!enforceAllowedOrigin(req, res)) return;
   if (req.method !== 'POST') {
     return sendJson(res, 405, { error: 'Method not allowed' });
   }
@@ -27,8 +31,13 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     const reason = String(body.reason ?? 'Wrong photo').trim().slice(0, 100);
     const note = typeof body.note === 'string' ? body.note.trim().slice(0, 300) : '';
 
-    if (!photoId) {
+    if (!isSafeDocId(photoId)) {
       return sendJson(res, 400, { error: 'Invalid photo identifier.' });
+    }
+
+    const allowed = await assertRateLimit('report_uid', authResult.caller.uid, 10, 3600);
+    if (!allowed) {
+      return sendJson(res, 429, { error: 'Too many reports submitted. Please wait before trying again.' });
     }
 
     const db = getAdminDb();

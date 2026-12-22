@@ -19,12 +19,16 @@ export function extractClientIp(
   headers: Record<string, string | string[] | undefined> | undefined,
   fallbackIp?: string,
 ): string {
-  const forwarded = headers?.['x-forwarded-for'];
-  if (typeof forwarded === 'string' && forwarded.length > 0) {
-    return forwarded.split(',')[0].trim();
+  const realIp = headers?.['x-real-ip'];
+  if (typeof realIp === 'string' && realIp.trim().length > 0) {
+    return realIp.trim();
   }
-  if (Array.isArray(forwarded) && forwarded.length > 0) {
-    return forwarded[0].split(',')[0].trim();
+  const forwarded = headers?.['x-forwarded-for'];
+  const raw = Array.isArray(forwarded) ? forwarded[forwarded.length - 1] : forwarded;
+  if (typeof raw === 'string' && raw.trim().length > 0) {
+    // Use rightmost proxy-appended IP, never client-spoofable first entry.
+    const parts = raw.split(',').map((s) => s.trim()).filter(Boolean);
+    if (parts.length > 0) return parts[parts.length - 1];
   }
   return fallbackIp || 'unknown';
 }

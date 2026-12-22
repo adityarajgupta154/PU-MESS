@@ -1,6 +1,15 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import { getAdminAuth, getAdminDb } from './_lib/firebaseAdmin.js';
-import { parseBody, sendJson, type ApiRequest, type ApiResponse } from './_lib/auth.js';
+import {
+  assertRateLimit,
+  enforceAllowedOrigin,
+  isPlainObject,
+  isSafeDocId,
+  parseBody,
+  sendJson,
+  type ApiRequest,
+  type ApiResponse,
+} from './_lib/auth.js';
 
 const ENROLLMENT_UPPER_REGEX = /^26UG\d{6}$/;
 
@@ -35,6 +44,7 @@ async function logAudit(
  */
 export default async function handler(req: ApiRequest, res: ApiResponse) {
   res.setHeader('Cache-Control', 'no-store');
+  if (!enforceAllowedOrigin(req, res)) return;
   if (req.method !== 'POST') {
     return sendJson(res, 405, { error: 'Method not allowed' });
   }
@@ -56,6 +66,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     }
     if (decoded.role !== 'super_admin') {
       return sendJson(res, 403, { error: 'Super Admin privileges required.' });
+    }
+
+    const allowed = await assertRateLimit('admin_approvals_uid', decoded.uid, 60, 3600);
+    if (!allowed) {
+      return sendJson(res, 429, { error: 'Too many admin requests. Please slow down.' });
     }
 
     const db = getAdminDb();
@@ -120,9 +135,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
     if (action === 'approve' || action === 'bulk_approve') {
       const targetUids = Array.isArray(body.uids)
-        ? body.uids.map(String).filter(Boolean).slice(0, 100)
-        : body.uid
-          ? [String(body.uid)]
+        ? body.uids.map(String).filter((id) => isSafeDocId(id)).slice(0, 100)
+        : isSafeDocId(body.uid)
+          ? [body.uid]
           : [];
       if (targetUids.length === 0) return sendJson(res, 400, { error: 'No students selected.' });
 
@@ -162,7 +177,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     if (action === 'reject') {
       const targetUid = String(body.uid ?? '').trim();
       const reason = String(body.reason ?? '').trim().slice(0, 200);
-      if (!targetUid) return sendJson(res, 400, { error: 'Missing student uid.' });
+      if (!isSafeDocId(targetUid)) return sendJson(res, 400, { error: 'Invalid student uid.' });
 
       const uRec = await auth.getUser(targetUid).catch(() => null);
       if (uRec) {
@@ -197,7 +212,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       const nextEnroll = String(body.enrollmentNumber ?? '').trim().toUpperCase();
       const reason = String(body.reason ?? '').trim().slice(0, 200);
 
-      if (!targetUid || !ENROLLMENT_UPPER_REGEX.test(nextEnroll) || reason.length < 3) {
+      if (!isSafeDocId(targetUid) || !ENROLLMENT_UPPER_REGEX.test(nextEnroll) || reason.length < 3) {
         return sendJson(res, 400, {
           error: 'Provide valid UID, enrollment (^26UG\\d{6}$), and reason.',
         });
@@ -275,6 +290,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       let added = 0;
       const batch = db.batch();
       for (const row of rows) {
+        if (!isPlainObject(row)) continue;
         const enroll = String(row.enrollmentNumber ?? '').trim().toUpperCase();
         if (!ENROLLMENT_UPPER_REGEX.test(enroll)) continue;
         batch.set(

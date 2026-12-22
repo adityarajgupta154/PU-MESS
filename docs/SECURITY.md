@@ -44,3 +44,19 @@
 | **Admin MFA (TOTP)** | Medium | Firebase Spark does not include TOTP MFA without Identity Platform (Blaze). Strongly recommended once upgrading to Blaze; until then `/admin/login` enforces 5-attempt lockout, `getIdTokenResult(true)`, and 30-min idle auto sign-out. |
 | **Google Sign-In `auto_approve` (`self_declared`) mode** | Medium (if enabled) | In `auto_approve` mode, valid unique `26UG` numbers bypass manual approval but are marked `verificationLevel: "self_declared"` and throttled to **3 photos/day and 3 comments/day**. Default remains `allowlist_or_manual` (safer). |
 | **Legacy `registerFirstYear` function** | Low | Kept unreferenced in `functions/src/auth/index.ts` until owner confirms `scripts/migrateOldEnrollmentUsers.mjs` ran cleanly; remove once migration finishes. Blocking trigger already rejects direct `@enroll.pumess.internal` self-registration. |
+
+
+---
+
+## 4. Pre-Launch Audit Fix Round (2026-12-22)
+
+- **Role escalation fix (`3.2`):** `api/auth-sync.ts` now reads `role` **exclusively** from Firebase Auth custom claims (`userRecord.customClaims?.role`), never from Firestore `users/{uid}.role`.
+- **Origin / CORS allow-list (`6.2`):** Added `enforceAllowedOrigin(req, res)` in `api/_lib/auth.ts` allowing only `https://pu-mess-today.vercel.app` (plus optional `ALLOWED_ORIGINS` env var; localhost only outside production). No wildcard `*`.
+- **Trusted proxy IP + full rate limiting (`2.4`, `6.1`):** Added `getTrustedClientIp(req)` reading `x-vercel-forwarded-for` (never client-spoofable first entry of `X-Forwarded-For`); updated `functions/src/lib/rateLimit.ts`; added Firestore-backed `assertRateLimit()` to `vote-photo`, `report-photo`, `delete-photo`, `flag-meal-status`, `auth-sync`, `admin-activity`, and `admin-approvals`.
+- **Safe error responses (`1.4`, `5.6`):** Removed raw `err.message` leaks from `api/admin-activity.ts`, `api/register-image.ts`, `api/sign-upload.ts`, and `api/_lib/auth.ts`.
+- **ID path-traversal checks (`4.1`, `5.1`):** Added `isSafeDocId()` (`/^[A-Za-z0-9_-]{1,128}$/`) and `isPlainObject()` across all API handlers, plus explicit `..`/`/` suffix checks on `publicId` in `api/register-image.ts`.
+- **Complete self-service account deletion (`12.3`):** Added `action: 'delete_account'` in `api/auth-sync.ts` (wired in `SettingsPage.tsx`) and updated `functions/src/admin/accountDeletion.ts` to cover `users`, `enrollmentLinks`, `nicknames`, `imageVotes`, `photoVotes`, `reviewVotes`, anonymize `photoComments` & `foodReviews`, delete uploaded `foodImages` from Cloudinary, reopen slots, log PII-free `auditLogs`, and delete Firebase Auth user.
+- **Failed admin login audit (`10.5`):** Added rate-limited PII-free `action: 'log_admin_login_failure'` (salted IP hash only, no email/password/token).
+- **Admin pagination past 500 users (`6.4`):** `api/admin-activity.ts` now paginates `auth.listUsers(1000, pageToken)` (up to 10 pages / 10k users).
+- **Daily orphan cleanup cron (`11.2`):** Added `0 3 * * *` daily schedule to `.github/workflows/cleanup-cron.yml` running `--reconcile-orphans` automatically.
+- **Privacy, `security.txt` & rules cleanup (`12.1`, `11.3`):** Updated `PrivacyPage.tsx` (processors: Google/Firebase, Cloudinary, Vercel; contact `pumesstoday@gmail.com`; DPDP Act under-18 note; removed stale `"star ratings"` wording); added `public/.well-known/security.txt`; removed unused `menuHostelId` helper from `firestore.rules`.

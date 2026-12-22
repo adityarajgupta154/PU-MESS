@@ -4,6 +4,8 @@ on:
   schedule:
     # Runs every hour (100% FREE on GitHub Actions — replaces Firebase Cloud Scheduler / Blaze)
     - cron: '0 * * * *'
+    # Daily orphan reconciliation at 03:00 UTC (08:30 IST) for assets older than 80 hours
+    - cron: '0 3 * * *'
   workflow_dispatch:
     inputs:
       reconcile_orphans:
@@ -35,7 +37,7 @@ jobs:
           CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
           IMAGE_TTL_MINUTES: '4320'
         run: |
-          if [ "${{ inputs.reconcile_orphans }}" = "true" ]; then
+          if [ "${{ inputs.reconcile_orphans }}" = "true" ] || [ "${{ github.event.schedule }}" = "0 3 * * *" ]; then
             node scripts/cleanupExpiredImages.mjs --reconcile-orphans
           else
             node scripts/cleanupExpiredImages.mjs

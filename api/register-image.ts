@@ -1,6 +1,7 @@
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { getAdminDb } from './_lib/firebaseAdmin.js';
 import {
+  enforceAllowedOrigin,
   parseBody,
   sendJson,
   verifyStudentRequest,
@@ -33,6 +34,7 @@ import {
 const SLOT_TAKEN_MESSAGE = 'A photo for this meal was just uploaded. You can vote on it.';
 
 export default async function handler(req: ApiRequest, res: ApiResponse) {
+  if (!enforceAllowedOrigin(req, res)) return;
   if (req.method !== 'POST') {
     return sendJson(res, 405, { error: 'Method not allowed' });
   }
@@ -62,8 +64,16 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     const hostelId = authResult.caller.hostelId;
     const dateKey = getIstDateKey();
     const expectedPrefix = `pu-mess/${hostelId}/${dateKey}/`;
+    const publicIdSuffix = publicId.startsWith(expectedPrefix)
+      ? publicId.slice(expectedPrefix.length)
+      : '';
 
-    if (!publicId || !publicId.startsWith(expectedPrefix)) {
+    if (
+      !publicIdSuffix ||
+      publicIdSuffix.includes('..') ||
+      publicIdSuffix.includes('/') ||
+      !/^[A-Za-z0-9_-]{1,128}$/.test(publicIdSuffix)
+    ) {
       return sendJson(res, 403, { error: 'Invalid image path for this hostel and date.' });
     }
 
@@ -283,7 +293,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       await deleteCloudinaryResources(cloudinaryConfig, [uploadedPublicId]).catch(() => undefined);
     }
     return sendJson(res, 500, {
-      error: err instanceof Error ? err.message : 'Could not register uploaded photo.',
+      error: 'Could not register uploaded photo. Please try again later.',
     });
   }
 }

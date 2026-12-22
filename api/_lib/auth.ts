@@ -14,6 +14,77 @@ export interface ApiResponse extends ServerResponse {
   json: (data: unknown) => void;
 }
 
+const DEFAULT_ALLOWED_ORIGINS = ['https://pu-mess-today.vercel.app'];
+const DOC_ID_REGEX = /^[A-Za-z0-9_-]{1,128}$/;
+
+function getAllowedOrigins(): Set<string> {
+  const allowed = new Set<string>(DEFAULT_ALLOWED_ORIGINS);
+  const extra = process.env.ALLOWED_ORIGINS ?? '';
+  for (const item of extra.split(',')) {
+    const trimmed = item.trim().replace(/\/+$/, '');
+    if (trimmed) allowed.add(trimmed);
+  }
+  if (process.env.VERCEL_ENV !== 'production') {
+    allowed.add('http://localhost:5173');
+    allowed.add('http://127.0.0.1:5173');
+  }
+  return allowed;
+}
+
+/**
+ * Enforces an exact Origin allow-list (never wildcard `*`).
+ * Handles OPTIONS preflight and blocks disallowed cross-origin browser requests.
+ * Returns `false` when the response has already been sent.
+ */
+export function enforceAllowedOrigin(req: ApiRequest, res: ApiResponse): boolean {
+  res.setHeader('Vary', 'Origin');
+  const rawOrigin = req.headers.origin;
+  const origin = typeof rawOrigin === 'string' ? rawOrigin.trim().replace(/\/+$/, '') : '';
+  const allowed = getAllowedOrigins();
+
+  if (origin) {
+    if (!allowed.has(origin)) {
+      sendJson(res, 403, { error: 'Origin not allowed.' });
+      return false;
+    }
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+  }
+
+  if (req.method === 'OPTIONS') {
+    res.statusCode = 204;
+    res.end();
+    return false;
+  }
+
+  return true;
+}
+
+/**
+ * Reads client IP strictly from Vercel's trusted proxy header (never client-spoofable
+ * first entry of X-Forwarded-For). Falls back to socket address only when absent.
+ */
+export function getTrustedClientIp(req: ApiRequest): string {
+  const vercelIp = req.headers['x-vercel-forwarded-for'];
+  if (typeof vercelIp === 'string' && vercelIp.trim()) {
+    const parts = vercelIp.split(',').map((s) => s.trim()).filter(Boolean);
+    if (parts.length > 0) return parts[parts.length - 1];
+  }
+  const realIp = req.headers['x-real-ip'];
+  if (typeof realIp === 'string' && realIp.trim()) return realIp.trim();
+  const socketIp = (req.socket as { remoteAddress?: string } | undefined)?.remoteAddress;
+  return socketIp?.trim() || 'unknown';
+}
+
+export function isSafeDocId(value: unknown): value is string {
+  return typeof value === 'string' && DOC_ID_REGEX.test(value);
+}
+
+export function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 export function sendJson(res: ApiResponse, statusCode: number, payload: unknown): void {
   if (typeof res.status === 'function' && typeof res.json === 'function') {
     res.status(statusCode).json(payload);
@@ -25,8 +96,15 @@ export function sendJson(res: ApiResponse, statusCode: number, payload: unknown)
 }
 
 export function parseBody<T>(req: ApiRequest): T {
-  if (req.body && typeof req.body === 'object') return req.body as T;
-  if (typeof req.body === 'string' && req.body.length > 0) return JSON.parse(req.body) as T;
+  if (isPlainObject(req.body)) return req.body as T;
+  if (typeof req.body === 'string' && req.body.length > 0 && req.body.length <= 100_000) {
+    try {
+      const parsed: unknown = JSON.parse(req.body);
+      return isPlainObject(parsed) ? (parsed as T) : ({} as T);
+    } catch {
+      return {} as T;
+    }
+  }
   return {} as T;
 }
 
@@ -74,10 +152,7 @@ export async function verifyStudentRequest(
   try {
     decoded = await getAdminAuth().verifyIdToken(rawToken);
   } catch (err) {
-    const msg = err instanceof Error ? err.message : '';
-    if (msg.includes('FIREBASE_SERVICE_ACCOUNT_JSON')) {
-      return { ok: false, status: 503, error: msg };
-    }
+    console.error('[verifyStudentRequest] verifyIdToken failed:', err instanceof Error ? err.name : 'unknown');
     return { ok: false, status: 401, error: 'Invalid or expired session. Please sign in again.' };
   }
 

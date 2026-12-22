@@ -1,6 +1,9 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import { getAdminAuth, getAdminDb } from './_lib/firebaseAdmin.js';
 import {
+  assertRateLimit,
+  enforceAllowedOrigin,
+  isSafeDocId,
   parseBody,
   sendJson,
   type ApiRequest,
@@ -17,6 +20,7 @@ import {
 } from './_lib/mealWindow.js';
 
 export default async function handler(req: ApiRequest, res: ApiResponse) {
+  if (!enforceAllowedOrigin(req, res)) return;
   if (req.method !== 'POST') {
     return sendJson(res, 405, { error: 'Method not allowed' });
   }
@@ -44,8 +48,13 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
     const body = parseBody<{ photoId?: string; mode?: 'self' | 'hide' | 'delete' }>(req);
     const photoId = String(body.photoId ?? '').trim();
-    if (!photoId) {
+    if (!isSafeDocId(photoId)) {
       return sendJson(res, 400, { error: 'Invalid photo identifier.' });
+    }
+
+    const allowed = await assertRateLimit('delete_photo_uid', decoded.uid, 10, 3600);
+    if (!allowed) {
+      return sendJson(res, 429, { error: 'Too many delete requests. Please wait a bit.' });
     }
 
     const db = getAdminDb();

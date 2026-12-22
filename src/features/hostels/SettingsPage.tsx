@@ -2,7 +2,6 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Building2, Clock, LogOut, Save, ShieldCheck, Trash2 } from 'lucide-react';
 import { doc, serverTimestamp, updateDoc } from 'firebase/firestore';
-import { httpsCallable } from 'firebase/functions';
 import {
   Button,
   Card,
@@ -13,14 +12,13 @@ import {
   useToast,
 } from '@/components/ui';
 import { PageMotion } from '@/components/motion/PageMotion';
-import { db, functions } from '@/lib/firebase';
+import { callFreeApi } from '@/lib/apiClient';
+import { db } from '@/lib/firebase';
 import { ROUTES } from '@/lib/constants';
 import { useAuth } from '@/features/auth/AuthContext';
 import { toSafeAuthError, validateNickname } from '@/features/auth/validators';
 import { getHostelCooldownStatus, HOSTEL_CHANGE_COOLDOWN_DAYS } from './hostelData';
 import { resolveHostelName } from './useHostels';
-
-const deleteMyAccountFn = httpsCallable<void, { deleted: boolean }>(functions, 'deleteMyAccount');
 
 export function SettingsPage() {
   const { profile, reloadProfile, signOut } = useAuth();
@@ -89,7 +87,7 @@ export function SettingsPage() {
   async function handleDeleteAccount() {
     setDeletingAccount(true);
     try {
-      await deleteMyAccountFn();
+      await callFreeApi<{ deleted: boolean }>('/api/auth-sync', { action: 'delete_account' });
       await signOut().catch(() => undefined);
       showToast({
         tone: 'success',

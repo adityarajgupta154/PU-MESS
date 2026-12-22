@@ -1,6 +1,8 @@
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { getAdminDb } from './_lib/firebaseAdmin.js';
 import {
+  assertRateLimit,
+  enforceAllowedOrigin,
   parseBody,
   parseMenuId,
   sendJson,
@@ -13,6 +15,7 @@ const STATUS_FLAG_QUORUM = 3;
 const STATUS_FLAG_WINDOW_MS = 30 * 60 * 1000;
 
 export default async function handler(req: ApiRequest, res: ApiResponse) {
+  if (!enforceAllowedOrigin(req, res)) return;
   if (req.method !== 'POST') {
     return sendJson(res, 405, { error: 'Method not allowed' });
   }
@@ -30,6 +33,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     const authResult = await verifyStudentRequest(req, parsed.hostelId);
     if (!authResult.ok) {
       return sendJson(res, authResult.status, { error: authResult.error });
+    }
+
+    const allowed = await assertRateLimit('flag_status_uid', authResult.caller.uid, 10, 3600);
+    if (!allowed) {
+      return sendJson(res, 429, { error: 'Too many status flags. Please wait before trying again.' });
     }
 
     const db = getAdminDb();

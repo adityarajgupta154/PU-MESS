@@ -2,6 +2,8 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { getAdminAuth, getAdminDb } from './_lib/firebaseAdmin.js';
 import {
   assertRateLimit,
+  enforceAllowedOrigin,
+  getTrustedClientIp,
   hasProfanity,
   parseBody,
   sendJson,
@@ -11,14 +13,9 @@ import {
 
 const ENROLLMENT_UPPER_REGEX = /^26UG\d{6}$/;
 
-function getClientIp(req: ApiRequest): string {
-  const fwd = req.headers['x-forwarded-for'];
-  if (typeof fwd === 'string' && fwd.trim()) return fwd.split(',')[0].trim();
-  return 'unknown';
-}
-
 export default async function handler(req: ApiRequest, res: ApiResponse) {
   res.setHeader('Cache-Control', 'no-store');
+  if (!enforceAllowedOrigin(req, res)) return;
   if (req.method !== 'POST') {
     return sendJson(res, 405, { error: 'Method not allowed' });
   }
@@ -71,7 +68,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       return sendJson(res, 400, { error: 'Please choose a respectful name and nickname.' });
     }
 
-    const ip = getClientIp(req);
+    const ip = getTrustedClientIp(req);
     const [uidOk, ipOk] = await Promise.all([
       assertRateLimit('submit_enroll_uid', decoded.uid, 5, 3600),
       assertRateLimit('submit_enroll_ip', ip, 10, 3600),

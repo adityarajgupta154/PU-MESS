@@ -1,6 +1,7 @@
 import { getAdminDb } from './_lib/firebaseAdmin.js';
 import {
   assertRateLimit,
+  enforceAllowedOrigin,
   parseBody,
   sendJson,
   verifyStudentRequest,
@@ -31,6 +32,7 @@ const DAILY_UPLOAD_LIMIT = 5;
 export const SLOT_TAKEN_MESSAGE = 'A photo for this meal was just uploaded. You can vote on it.';
 
 export default async function handler(req: ApiRequest, res: ApiResponse) {
+  if (!enforceAllowedOrigin(req, res)) return;
   if (req.method !== 'POST') {
     return sendJson(res, 405, { error: 'Method not allowed' });
   }
@@ -163,7 +165,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   } catch (err) {
     console.error('[api/sign-upload]', err);
     return sendJson(res, 500, {
-      error: err instanceof Error ? err.message : 'Could not authorize photo upload.',
+      error: 'Could not authorize photo upload. Please try again later.',
     });
   }
 }

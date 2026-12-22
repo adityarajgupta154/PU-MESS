@@ -1,6 +1,8 @@
 import { getAdminAuth } from './_lib/firebaseAdmin.js';
 import {
   assertRateLimit,
+  enforceAllowedOrigin,
+  getTrustedClientIp,
   sendJson,
   type ApiRequest,
   type ApiResponse,
@@ -65,13 +67,8 @@ export function buildVerificationEmailText(actionLink: string): string {
   ].join('\n');
 }
 
-function getClientIp(req: ApiRequest): string {
-  const fwd = req.headers['x-forwarded-for'];
-  if (typeof fwd === 'string' && fwd.trim()) return fwd.split(',')[0].trim();
-  return 'unknown';
-}
-
 export default async function handler(req: ApiRequest, res: ApiResponse) {
+  if (!enforceAllowedOrigin(req, res)) return;
   if (req.method !== 'POST') {
     return sendJson(res, 405, { error: 'Method not allowed' });
   }
@@ -108,7 +105,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     }
 
     // Rate limit per user AND per IP
-    const ip = getClientIp(req);
+    const ip = getTrustedClientIp(req);
     const [userOk, ipOk] = await Promise.all([
       assertRateLimit('verify_email_uid', decoded.uid, 3, 3600),
       assertRateLimit('verify_email_ip', ip, 10, 3600),
