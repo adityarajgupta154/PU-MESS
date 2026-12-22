@@ -14,6 +14,7 @@ window.addEventListener('vite:preloadError', (event) => {
 if ('caches' in window) {
   void window.caches.delete('cloudinary-food-images-24h').catch(() => undefined);
   void window.caches.delete('cloudinary-food-images-v2-24h').catch(() => undefined);
+  void window.caches.delete('cloudinary-food-images-v3-24h').catch(() => undefined);
   void window.caches.delete('daily-menus-cache').catch(() => undefined);
   void window.caches.delete('local-branding-images').catch(() => undefined);
   void window.caches.delete('google-fonts-cache').catch(() => undefined);

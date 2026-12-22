@@ -275,7 +275,10 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       });
     }
 
-    await tagCloudinaryAsset(config, publicId, expiryTag).catch(() => undefined);
+    await Promise.race([
+      tagCloudinaryAsset(config, publicId, expiryTag),
+      new Promise<void>((resolve) => setTimeout(resolve, 1500)),
+    ]).catch(() => undefined);
 
     return sendJson(res, 200, {
       imageId: newPhotoRef.id,

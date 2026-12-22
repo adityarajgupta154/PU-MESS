@@ -87,21 +87,11 @@ export default defineConfig({
               url.hostname.includes('cloudfunctions.net'),
             handler: 'NetworkOnly',
           },
-          // Cloudinary food images: StaleWhileRevalidate with HTTP 200 ONLY (never opaque status-0 errors),
-          // max 24 hours, max 60 entries.
+          // Let Cloudinary's Cloudflare CDN + browser HTTP cache serve food images directly.
+          // Avoids SW fetch/CSP traps and prevents caching broken opaque error responses.
           {
             urlPattern: ({ url }) => url.hostname === 'res.cloudinary.com',
-            handler: 'StaleWhileRevalidate',
-            options: {
-              cacheName: 'cloudinary-food-images-v3-24h',
-              expiration: {
-                maxEntries: 60,
-                maxAgeSeconds: 24 * 60 * 60, // 24 hours max (well under 72h deletion!)
-              },
-              cacheableResponse: {
-                statuses: [200],
-              },
-            },
+            handler: 'NetworkOnly',
           },
         ],
       },

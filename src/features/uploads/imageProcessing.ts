@@ -1,7 +1,7 @@
 export const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'] as const;
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB max uploaded (compressed) JPEG
 export const MAX_RAW_INPUT_BYTES = 20 * 1024 * 1024; // 20 MB max raw phone camera photo before compression
-export const MAX_LONG_SIDE_PX = 1600;
+export const MAX_LONG_SIDE_PX = 1200;
 
 export interface ProcessedImage {
   blob: Blob;
@@ -71,8 +71,8 @@ function computeDHash(sourceCanvas: HTMLCanvasElement): string {
 }
 
 /**
- * Compresses an image client-side to <= 1600 px on the long side and re-encodes via canvas,
- * which strips ALL EXIF/GPS location metadata before uploading to Cloudinary.
+ * Compresses an image client-side to <= 1200 px on the long side and re-encodes via canvas,
+ * which strips ALL EXIF/GPS location metadata and cuts upload size/time on campus networks.
  */
 export async function compressAndHashImage(file: File): Promise<ProcessedImage> {
   const validationError = validateImageFile(file);
@@ -104,7 +104,7 @@ export async function compressAndHashImage(file: File): Promise<ProcessedImage> 
         else reject(new Error('Image compression failed.'));
       },
       'image/jpeg',
-      0.82,
+      0.76,
     );
   });
 
