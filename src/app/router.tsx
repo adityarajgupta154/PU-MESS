@@ -119,7 +119,7 @@ export const router = createBrowserRouter([
   {
     path: ROUTES.login,
     element: (
-      <main className="min-h-[100dvh] bg-cream px-4 sm:px-6">
+      <main className="min-h-[100dvh] w-full overflow-x-hidden bg-cream">
         <PublicEntryGuard>
           <Lazy>
             <LoginPage />
