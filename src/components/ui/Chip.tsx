@@ -145,7 +145,7 @@ export function Chip({
       type={type}
       aria-pressed={selected}
       className={cn(
-        'inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border px-4 text-sm font-medium transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-burgundy disabled:cursor-not-allowed disabled:opacity-50',
+        'inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border px-4 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-burgundy disabled:cursor-not-allowed disabled:opacity-50',
         selected
           ? 'border-burgundy bg-burgundy text-white'
           : 'border-charcoal-border bg-white text-charcoal hover:border-burgundy/60 hover:bg-burgundy-soft/50',

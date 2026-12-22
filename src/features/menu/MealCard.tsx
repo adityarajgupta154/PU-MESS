@@ -83,6 +83,8 @@ export function MealCard({
               srcSet={resolvedSrcSet}
               sizes={resolvedSrcSet ? '(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw' : undefined}
               alt={`${label} at your hostel`}
+              width={800}
+              height={500}
               loading={isCurrent ? 'eager' : 'lazy'}
               decoding="async"
               onError={() => {
@@ -92,7 +94,7 @@ export function MealCard({
                   setImgStage('failed');
                 }
               }}
-              className="h-full w-full object-cover transition-transform duration-300 ease-editorial group-hover:scale-[1.03]"
+              className="h-full w-full object-cover"
             />
           ) : (
             <div
@@ -184,7 +186,7 @@ export function MealCard({
 
               <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-burgundy">
                 {hasActivePhoto ? 'Vote' : 'Open'}
-                <ChevronRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" />
+                <ChevronRight className="h-4 w-4" />
               </span>
             </div>
           </div>

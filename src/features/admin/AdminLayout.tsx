@@ -157,7 +157,7 @@ export function AdminLayout() {
               to={to}
               className={({ isActive }) =>
                 cn(
-                  'inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl px-3.5 text-sm font-medium transition-colors',
+                  'inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl px-3.5 text-sm font-medium',
                   isActive
                     ? 'bg-burgundy text-white'
                     : 'bg-white text-charcoal-muted hover:bg-cream-deep hover:text-charcoal',

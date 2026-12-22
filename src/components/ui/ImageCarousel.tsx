@@ -131,7 +131,7 @@ export function ImageCarousel({
 
   return (
     <>
-      <div className={cn('overflow-hidden rounded-card bg-white shadow-card', className)}>
+      <div className={cn('overflow-hidden rounded-card border border-cream-border bg-white', className)}>
         <div className="relative bg-cream-deep">
           <div
             ref={scrollerRef}
@@ -188,7 +188,7 @@ export function ImageCarousel({
                           }));
                           setStages((prev) => ({ ...prev, [image.id]: 'raw' }));
                         }}
-                        className="mt-1 inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-cream-border bg-white px-3.5 text-xs font-semibold text-burgundy shadow-card transition-colors hover:bg-burgundy-soft"
+                        className="mt-1 inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-cream-border bg-white px-3.5 text-xs font-semibold text-burgundy shadow-card hover:bg-burgundy-soft"
                       >
                         <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Tap to retry</span>
@@ -211,6 +211,8 @@ export function ImageCarousel({
                         srcSet={resolvedSrcSet}
                         sizes={resolvedSrcSet ? '(max-width: 768px) 100vw, 768px' : undefined}
                         alt={image.alt}
+                        width={800}
+                        height={500}
                         loading={idx === 0 ? 'eager' : 'lazy'}
                         decoding="async"
                         onError={() => {
@@ -222,11 +224,11 @@ export function ImageCarousel({
                             return { ...prev, [image.id]: 'failed' };
                           });
                         }}
-                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                        className="h-full w-full object-cover"
                       />
                       <span
                         aria-hidden="true"
-                        className="absolute bottom-2.5 right-2.5 flex h-9 w-9 items-center justify-center rounded-full bg-charcoal/70 text-white backdrop-blur"
+                        className="absolute bottom-2.5 right-2.5 flex h-9 w-9 items-center justify-center rounded-full bg-charcoal/80 text-white"
                       >
                         <Maximize2 className="h-4 w-4" />
                       </span>
@@ -253,7 +255,7 @@ export function ImageCarousel({
                 disabled={activeIndex === 0}
                 onClick={() => scrollToSlide(activeIndex - 1)}
                 aria-label="Previous photo"
-                className="absolute left-2 top-1/2 hidden h-[44px] w-[44px] -translate-y-1/2 items-center justify-center rounded-full bg-white/95 text-charcoal shadow-card transition-opacity hover:bg-white disabled:pointer-events-none disabled:opacity-0 sm:flex"
+                className="absolute left-2 top-1/2 hidden h-[44px] w-[44px] -translate-y-1/2 items-center justify-center rounded-full bg-white/95 text-charcoal shadow-card hover:bg-white disabled:pointer-events-none disabled:opacity-0 sm:flex"
               >
                 <ChevronLeft className="h-5 w-5" />
               </button>
@@ -262,7 +264,7 @@ export function ImageCarousel({
                 disabled={activeIndex === images.length - 1}
                 onClick={() => scrollToSlide(activeIndex + 1)}
                 aria-label="Next photo"
-                className="absolute right-2 top-1/2 hidden h-[44px] w-[44px] -translate-y-1/2 items-center justify-center rounded-full bg-white/95 text-charcoal shadow-card transition-opacity hover:bg-white disabled:pointer-events-none disabled:opacity-0 sm:flex"
+                className="absolute right-2 top-1/2 hidden h-[44px] w-[44px] -translate-y-1/2 items-center justify-center rounded-full bg-white/95 text-charcoal shadow-card hover:bg-white disabled:pointer-events-none disabled:opacity-0 sm:flex"
               >
                 <ChevronRight className="h-5 w-5" />
               </button>
@@ -302,7 +304,7 @@ export function ImageCarousel({
                   >
                     <span
                       className={cn(
-                        'h-2 rounded-full transition-transform duration-150',
+                        'h-2 rounded-full',
                         idx === activeIndex ? 'w-5 bg-burgundy' : 'w-2 bg-charcoal-border',
                       )}
                     />
@@ -365,7 +367,7 @@ export function ImageCarousel({
               }}
               onClick={() => setZoomed((z) => !z)}
               className={cn(
-                'max-h-full max-w-full select-none rounded-lg object-contain transition-transform duration-200',
+                'max-h-full max-w-full select-none rounded-lg object-contain',
                 zoomed ? 'scale-150 cursor-zoom-out' : 'scale-100 cursor-zoom-in',
               )}
             />

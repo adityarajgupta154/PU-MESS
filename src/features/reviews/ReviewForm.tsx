@@ -115,7 +115,7 @@ export function ReviewForm({ photoId, existingComment, onSaved }: ReviewFormProp
           </div>
         )}
 
-        <div className="sticky bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-10 -mx-1 rounded-xl bg-white/95 p-1 backdrop-blur lg:static lg:mx-0 lg:bg-transparent lg:p-0">
+        <div className="sticky bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-10 -mx-1 rounded-xl bg-white p-1 lg:static lg:mx-0 lg:bg-transparent lg:p-0">
           <Button
             type="submit"
             size="lg"

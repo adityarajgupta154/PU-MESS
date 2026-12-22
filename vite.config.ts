@@ -59,10 +59,10 @@ export default defineConfig({
         navigateFallback: '/index.html',
         // NEVER intercept Auth handlers, serverless APIs, hashed JS/CSS chunks, or admin routes
         navigateFallbackDenylist: [
+          /^\/__\//,
           /^\/api\//,
           /^\/admin/,
           /^\/auth\/action/,
-          /^\/__/,
           /^\/assets\//,
         ],
         cleanupOutdatedCaches: true,
@@ -79,30 +79,32 @@ export default defineConfig({
                 maxAgeSeconds: 14 * 24 * 60 * 60,
               },
               cacheableResponse: {
-                statuses: [0, 200],
+                statuses: [200],
               },
             },
           },
-          // Never cache Firebase Auth, serverless APIs, or private user/admin endpoints
+          // Never cache Firestore, Firebase Auth, Cloud Functions, App Check, /__/* or admin endpoints
           {
             urlPattern: ({ url }) =>
               url.pathname.startsWith('/api/') ||
               url.pathname.startsWith('/admin') ||
+              url.pathname.startsWith('/__/') ||
+              url.hostname.includes('firestore.googleapis.com') ||
               url.hostname.includes('identitytoolkit.googleapis.com') ||
               url.hostname.includes('securetoken.googleapis.com') ||
-              url.hostname.includes('firebaseappcheck.googleapis.com'),
+              url.hostname.includes('firebaseappcheck.googleapis.com') ||
+              url.hostname.includes('cloudfunctions.net'),
             handler: 'NetworkOnly',
           },
-          // Cloudinary food images: NetworkFirst with HTTP 200 only (never cache opaque status-0 errors!).
-          // Renamed cache drops any previously poisoned opaque entries on installed PWAs.
+          // Cloudinary food images: StaleWhileRevalidate with HTTP 200 ONLY (never opaque status-0 errors),
+          // max 24 hours, max 60 entries.
           {
             urlPattern: ({ url }) => url.hostname === 'res.cloudinary.com',
-            handler: 'NetworkFirst',
+            handler: 'StaleWhileRevalidate',
             options: {
-              cacheName: 'cloudinary-food-images-v2-24h',
-              networkTimeoutSeconds: 6,
+              cacheName: 'cloudinary-food-images-v3-24h',
               expiration: {
-                maxEntries: 40,
+                maxEntries: 60,
                 maxAgeSeconds: 24 * 60 * 60, // 24 hours max (well under 72h deletion!)
               },
               cacheableResponse: {
@@ -120,25 +122,6 @@ export default defineConfig({
               expiration: {
                 maxEntries: 20,
                 maxAgeSeconds: 30 * 24 * 60 * 60,
-              },
-              cacheableResponse: {
-                statuses: [0, 200],
-              },
-            },
-          },
-          // Public dailyMenus reads: NetworkFirst (skip private users/audit/reports)
-          {
-            urlPattern: ({ url }) =>
-              url.hostname.includes('firestore.googleapis.com') &&
-              url.pathname.includes('dailyMenus') &&
-              !url.pathname.includes('users'),
-            handler: 'NetworkFirst',
-            options: {
-              cacheName: 'daily-menus-cache',
-              networkTimeoutSeconds: 4,
-              expiration: {
-                maxEntries: 20,
-                maxAgeSeconds: 12 * 60 * 60,
               },
               cacheableResponse: {
                 statuses: [200],
@@ -166,7 +149,6 @@ export default defineConfig({
       output: {
         manualChunks: {
           'vendor-react': ['react', 'react-dom', 'react-router-dom'],
-          'vendor-motion': ['framer-motion'],
           'vendor-firebase': [
             'firebase/app',
             'firebase/auth',

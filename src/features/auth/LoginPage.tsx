@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, Eye, EyeOff, Lock, Mail } from 'lucide-react';
 import { useToast } from '@/components/ui';
 import { APP_NAME, ROUTES } from '@/lib/constants';
@@ -312,7 +311,7 @@ export function LoginPage() {
 
           <Link
             to={ROUTES.welcome}
-            className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full px-2 text-xs font-semibold text-[#64191E] transition-colors hover:bg-burgundy-soft sm:text-sm lg:mr-20 lg:mt-2"
+            className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full px-2 text-xs font-semibold text-[#64191E] hover:bg-burgundy-soft sm:text-sm lg:mr-20 lg:mt-2"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             <span className="lg:hidden">Back to PU Mess</span>
@@ -347,25 +346,19 @@ export function LoginPage() {
                 transform="rotate(12 12 40)"
               />
             </svg>
-            <motion.img
+            <img
               src="/images/auth/panda-peeking.png"
               alt="Friendly winking panda mascot peeking over the sign in card"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.4, ease: 'easeOut' }}
-              className="mb-[-23.2%] block h-auto w-full object-contain drop-shadow-[0_10px_18px_rgba(65,18,22,0.16)]"
+              className="mb-[-23.2%] block h-auto w-full object-contain"
             />
           </div>
 
           {/* DESKTOP Full-body Standing Panda (matches Image 3: shoes clearly above slim bottom wave) */}
           <div className="pointer-events-none relative z-10 hidden select-none lg:mb-4 lg:block lg:w-[390px] lg:shrink-0 lg:self-end xl:mb-5 xl:w-[440px]">
-            <motion.img
+            <img
               src="/images/auth/panda-thumbs-up.png"
               alt="Friendly winking panda mascot giving a thumbs up"
-              initial={{ opacity: 0, x: -16 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.45, ease: 'easeOut' }}
-              className="block h-auto w-full object-contain drop-shadow-[0_14px_24px_rgba(65,18,22,0.16)]"
+              className="block h-auto w-full object-contain"
             />
           </div>
 
@@ -415,7 +408,7 @@ export function LoginPage() {
                   type="button"
                   disabled={googleBusy || finishingRedirect || submitting}
                   onClick={() => void handleGoogleSignIn()}
-                  className="flex min-h-[48px] w-full items-center justify-center gap-3 rounded-full border border-[#D9CFC2] bg-white px-5 text-[14.5px] font-semibold text-[#2E2A26] shadow-[0_2px_8px_rgba(41,39,36,0.06)] transition-colors hover:border-[#812F35]/40 hover:bg-[#FAF8F4] active:bg-[#F3EFE8] disabled:cursor-not-allowed disabled:opacity-60"
+                  className="flex min-h-[48px] w-full items-center justify-center gap-3 rounded-full border border-[#D9CFC2] bg-white px-5 text-[14.5px] font-semibold text-[#2E2A26] shadow-[0_2px_8px_rgba(41,39,36,0.06)] hover:border-[#812F35]/40 hover:bg-[#FAF8F4] active:bg-[#F3EFE8] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <GoogleLogo />
                   <span>
@@ -533,7 +526,7 @@ export function LoginPage() {
                       type="button"
                       onClick={() => setShowPassword((prev) => !prev)}
                       aria-label={showPassword ? 'Hide password' : 'Show password'}
-                      className="absolute right-1.5 flex h-10 w-10 items-center justify-center rounded-full text-[#7A7168] transition-colors hover:bg-[#EFE9DF] hover:text-[#292724]"
+                      className="absolute right-1.5 flex h-10 w-10 items-center justify-center rounded-full text-[#7A7168] hover:bg-[#EFE9DF] hover:text-[#292724]"
                     >
                       {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>
@@ -561,7 +554,7 @@ export function LoginPage() {
                 <button
                   type="submit"
                   disabled={submitting || googleBusy}
-                  className="mt-1 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-[#7A1E25] px-6 text-[15px] font-semibold text-white shadow-[0_8px_20px_-6px_rgba(122,30,37,0.45)] transition-transform duration-150 hover:bg-[#62171D] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none"
+                  className="mt-1 inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-[#7A1E25] px-6 text-[15px] font-semibold text-white shadow-[0_8px_20px_-6px_rgba(122,30,37,0.45)] hover:bg-[#62171D] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <span>
                     {submitting

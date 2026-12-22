@@ -1,13 +1,11 @@
-import { forwardRef, type ReactNode } from 'react';
-import { motion, type HTMLMotionProps } from 'framer-motion';
+import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { Loader2 } from 'lucide-react';
 import { cn } from '@/lib/cn';
-import { EDITORIAL_EASE } from '@/components/motion/presets';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
-export interface ButtonProps extends Omit<HTMLMotionProps<'button'>, 'children'> {
+export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   size?: ButtonSize;
   loading?: boolean;
@@ -55,15 +53,13 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   const isDisabled = disabled || loading;
 
   return (
-    <motion.button
+    <button
       ref={ref}
       type={type}
       disabled={isDisabled}
       aria-busy={loading || undefined}
-      whileTap={isDisabled ? undefined : { scale: 0.98 }}
-      transition={{ duration: 0.12, ease: EDITORIAL_EASE }}
       className={cn(
-        'inline-flex select-none items-center justify-center rounded-xl font-medium transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-burgundy disabled:cursor-not-allowed',
+        'inline-flex select-none items-center justify-center rounded-xl font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-burgundy disabled:cursor-not-allowed',
         variantClasses[variant],
         sizeClasses[size],
         fullWidth && 'w-full',
@@ -72,12 +68,12 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       {...props}
     >
       {loading ? (
-        <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
+        <Loader2 className="h-4 w-4 shrink-0" aria-hidden="true" />
       ) : (
         leftIcon && <span className="inline-flex shrink-0">{leftIcon}</span>
       )}
       <span>{children}</span>
       {!loading && rightIcon && <span className="inline-flex shrink-0">{rightIcon}</span>}
-    </motion.button>
+    </button>
   );
 });

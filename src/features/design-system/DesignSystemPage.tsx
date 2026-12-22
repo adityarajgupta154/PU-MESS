@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { motion } from 'framer-motion';
 import {
   Bell,
   Camera,
@@ -33,7 +32,6 @@ import {
   type CarouselPhoto,
 } from '@/components/ui';
 import { PageMotion } from '@/components/motion/PageMotion';
-import { cardStaggerContainer, cardStaggerItem } from '@/components/motion/presets';
 
 const COLOR_SWATCHES = [
   {
@@ -149,17 +147,11 @@ export function DesignSystemPage() {
           title="Colour tokens"
           description="Locked brand swatches from PRD Section 5 paired with WCAG AA–verified derived and semantic shades."
         />
-        <motion.div
-          variants={cardStaggerContainer}
-          initial="initial"
-          animate="animate"
-          className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6"
-        >
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           {COLOR_SWATCHES.map((swatch) => (
-            <motion.div
+            <div
               key={swatch.token}
-              variants={cardStaggerItem}
-              className="overflow-hidden rounded-card bg-white shadow-card"
+              className="overflow-hidden rounded-card border border-cream-border bg-white"
             >
               <div className={`flex h-20 items-end p-3 ${swatch.bg}`}>
                 <span className={`text-xs font-semibold tabular-nums ${swatch.onText}`}>
@@ -170,9 +162,9 @@ export function DesignSystemPage() {
                 <p className="text-sm font-semibold text-charcoal">{swatch.name}</p>
                 <p className="text-xs text-charcoal-subtle">{swatch.token}</p>
               </div>
-            </motion.div>
+            </div>
           ))}
-        </motion.div>
+        </div>
 
         <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-8">
           {DERIVED_SWATCHES.map((swatch) => (

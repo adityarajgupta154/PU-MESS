@@ -120,11 +120,11 @@ export function VoteStatsSheet({
         type="button"
         aria-label="Close reaction stats"
         onClick={onClose}
-        className="fixed inset-0 bg-charcoal/40 backdrop-blur-[1px]"
+        className="fixed inset-0 bg-charcoal/50"
       />
 
       {/* Bottom sheet (mobile) / Side panel (desktop) */}
-      <div className="relative z-10 flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-3xl bg-cream shadow-elevated lg:h-full lg:max-h-none lg:w-[400px] lg:rounded-none lg:rounded-l-3xl">
+      <div className="relative z-10 flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-3xl border border-cream-border bg-cream lg:h-full lg:max-h-none lg:w-[400px] lg:rounded-none lg:rounded-l-3xl">
         <div className="mx-auto mt-2.5 h-1.5 w-12 rounded-full bg-cream-border lg:hidden" />
 
         <header className="flex items-center justify-between border-b border-cream-border px-5 py-4">
@@ -140,7 +140,7 @@ export function VoteStatsSheet({
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="flex h-[44px] w-[44px] items-center justify-center rounded-xl text-charcoal-muted transition-colors hover:bg-cream-deep hover:text-charcoal"
+            className="flex h-[44px] w-[44px] items-center justify-center rounded-xl text-charcoal-muted hover:bg-cream-deep hover:text-charcoal"
           >
             <X className="h-5 w-5" />
           </button>
@@ -148,7 +148,7 @@ export function VoteStatsSheet({
 
         <div className="flex-1 space-y-6 overflow-y-auto px-5 py-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
           {/* Donut summary */}
-          <section className="rounded-card bg-white p-5 shadow-card">
+          <section className="rounded-card border border-cream-border bg-white p-5">
             <h3 className="text-xs font-semibold uppercase tracking-wide text-charcoal-muted">
               Likes vs Dislikes
             </h3>
@@ -189,7 +189,6 @@ export function VoteStatsSheet({
                     strokeDasharray={`${dislikeStroke} ${circumference}`}
                     strokeDashoffset={-likeStroke}
                     transform="rotate(-90 74 74)"
-                    className="transition-all duration-300 motion-reduce:transition-none"
                   />
                   {/* Likes segment (#52745A) */}
                   <circle
@@ -201,7 +200,6 @@ export function VoteStatsSheet({
                     strokeWidth="18"
                     strokeDasharray={`${likeStroke} ${circumference}`}
                     transform="rotate(-90 74 74)"
-                    className="transition-all duration-300 motion-reduce:transition-none"
                   />
                   <text
                     x="74"
@@ -242,7 +240,7 @@ export function VoteStatsSheet({
           </section>
 
           {/* Votes over time (hourly buckets) */}
-          <section className="rounded-card bg-white p-5 shadow-card">
+          <section className="rounded-card border border-cream-border bg-white p-5">
             <h3 className="text-xs font-semibold uppercase tracking-wide text-charcoal-muted">
               Votes over time (per hour)
             </h3>
@@ -279,7 +277,7 @@ export function VoteStatsSheet({
                       </span>
                       <div className="flex h-28 w-7 flex-col justify-end overflow-hidden rounded-t-lg bg-cream-deep">
                         <div
-                          className="flex w-full flex-col overflow-hidden rounded-t-lg transition-all duration-300 motion-reduce:transition-none"
+                          className="flex w-full flex-col overflow-hidden rounded-t-lg"
                           style={{ height: `${heightPct}%` }}
                         >
                           {b.dislikes > 0 && (

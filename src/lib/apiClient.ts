@@ -1,4 +1,5 @@
 import { auth } from './firebase';
+import { syncServerTimeFromHeader } from './serverTime';
 
 /**
  * Authenticated fetch wrapper for free Vercel Serverless `/api/*` routes.
@@ -24,6 +25,7 @@ export async function callFreeApi<T>(path: string, body: unknown): Promise<T> {
       body: JSON.stringify(body),
       signal: controller.signal,
     });
+    syncServerTimeFromHeader(res.headers.get('date'));
   } catch (err) {
     if ((err as { name?: string })?.name === 'AbortError') {
       throw Object.assign(new Error('Request timed out. Check your connection and try again.'), {

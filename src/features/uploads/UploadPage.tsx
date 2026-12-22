@@ -421,7 +421,7 @@ export function UploadPage() {
 
           {!processed ? (
             <div
-              className={`flex min-h-[210px] flex-col items-center justify-center rounded-card border-2 border-dashed px-5 py-8 text-center transition-colors ${
+              className={`flex min-h-[210px] flex-col items-center justify-center rounded-card border-2 border-dashed px-5 py-8 text-center ${
                 windowOpen
                   ? 'border-charcoal-border bg-cream/60'
                   : 'border-cream-border bg-cream-deep/60 opacity-70'

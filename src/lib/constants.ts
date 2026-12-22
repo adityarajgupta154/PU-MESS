@@ -1,6 +1,7 @@
 export const APP_NAME = 'PU Mess Today';
 export const APP_TAGLINE = 'See today’s food. Know before you eat.';
 export const APP_DISCLAIMER = 'Independent student project — not affiliated with Parul University.';
+export const APP_VERSION = '1.2.0';
 export const TIME_ZONE = 'Asia/Kolkata';
 
 /** LOCKED routes from PRD Section 11 plus required legal pages (DECISIONS.md D-25). */

@@ -7,7 +7,13 @@ import {
   setPersistence,
   type Auth,
 } from 'firebase/auth';
-import { connectFirestoreEmulator, getFirestore, type Firestore } from 'firebase/firestore';
+import {
+  connectFirestoreEmulator,
+  initializeFirestore,
+  persistentLocalCache,
+  persistentSingleTabManager,
+  type Firestore,
+} from 'firebase/firestore';
 import { connectFunctionsEmulator, getFunctions, type Functions } from 'firebase/functions';
 import { env } from './env';
 
@@ -17,7 +23,14 @@ export const firebaseApp: FirebaseApp =
   getApps().length > 0 ? getApp() : initializeApp(env.firebase);
 
 export const auth: Auth = getAuth(firebaseApp);
-export const db: Firestore = getFirestore(firebaseApp);
+// Use auto-detected long polling + persistent local cache so Firestore never stalls
+// indefinitely on mobile WebChannel/5G/campus Wi-Fi or inside installed Android PWAs.
+export const db: Firestore = initializeFirestore(firebaseApp, {
+  experimentalAutoDetectLongPolling: true,
+  localCache: persistentLocalCache({
+    tabManager: persistentSingleTabManager({}),
+  }),
+});
 export const functions: Functions = getFunctions(firebaseApp, env.functionsRegion);
 
 // Keep sessions signed in inside installed standalone PWAs (Android Chrome / iOS Safari).

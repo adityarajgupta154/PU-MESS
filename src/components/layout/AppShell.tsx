@@ -20,7 +20,7 @@ export function AppShell() {
       <SideNav />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 border-b border-cream-border bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur lg:hidden">
+        <header className="sticky top-0 z-20 border-b border-cream-border bg-white pt-[env(safe-area-inset-top)] lg:hidden">
           <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 px-4">
             <Link to={ROUTES.welcome} className="flex min-w-0 items-center gap-2.5">
               <span
@@ -38,7 +38,7 @@ export function AppShell() {
               type="button"
               onClick={() => setNotifOpen(true)}
               aria-label="Announcements"
-              className="flex h-[44px] w-[44px] items-center justify-center rounded-xl text-charcoal-muted transition-colors hover:bg-cream hover:text-charcoal"
+              className="flex h-[44px] w-[44px] items-center justify-center rounded-xl text-charcoal-muted hover:bg-cream hover:text-charcoal"
             >
               <Bell className="h-5 w-5" />
             </button>

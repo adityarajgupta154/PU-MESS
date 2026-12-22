@@ -16,7 +16,7 @@ export function BottomNav({ className }: { className?: string }) {
     <nav
       aria-label="Mobile navigation"
       className={cn(
-        'fixed inset-x-0 bottom-0 z-30 border-t border-cream-border bg-white shadow-nav lg:hidden',
+        'fixed inset-x-0 bottom-0 z-30 border-t border-cream-border bg-white lg:hidden',
         className,
       )}
     >
@@ -27,7 +27,7 @@ export function BottomNav({ className }: { className?: string }) {
               to={to}
               className={({ isActive }) =>
                 cn(
-                  'relative flex min-h-[56px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1.5 text-[11px] font-medium transition-colors duration-150',
+                  'relative flex min-h-[56px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1.5 text-[11px] font-medium',
                   isActive ? 'text-burgundy' : 'text-charcoal-muted hover:text-charcoal',
                 )
               }

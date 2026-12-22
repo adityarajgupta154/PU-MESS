@@ -110,3 +110,16 @@
   - Verified: `npm run typecheck`, `npm run typecheck:api`, `npm run functions:build`, `npm run lint`, `npm run test:unit` (34/34 PASS), `npm run build` (`64` precached entries). Vercel API count stays **12**.
   - Still open (owner/console or planned): `1.2`/`2.2` (revoke/rotate leaked keys & delete `service-account.local.json.json`), `3.6` (remove `BYPASS_MEAL_WINDOW` & `VITE_BYPASS_MEAL_WINDOW` on Vercel Production), `4.5`/`6.3` (enable App Check reCAPTCHA site key), `9.1` (planned upgrade of `firebase` & `react-router-dom` — no forced major bump), `2.6` (report-only Firebase persistence).
 - Waiting for owner to say **"Next"** for Task 14 (README runbook & beta checklist).
+
+
+## PWA Stability, Zero-Animation & Smooth Scroll Pass (2026-12-22)
+- Diagnosed and fixed Symptoms A, B, C, and D (full root causes recorded in `docs/DECISIONS.md` D-43).
+- Verified `typecheck`, `typecheck:api`, `lint`, `test:unit` (34/34 pass), and `build`.
+- **Bundle before → after:**
+  - `framer-motion` chunk: `122.86 kB` (`40.76 kB` gzip) → **removed (0 kB)**
+  - `MealDetailPage`: `31.53 kB` → `26.09 kB` (`VoteStatsSheet` lazy-loaded)
+  - CSS: `58.93 kB` → `53.57 kB`
+  - Modules transformed: `2050` → `1694` (-356)
+  - Precache size: `1216.24 KiB` → `1172.85 KiB` (even with Firestore persistent local cache added)
+- **Zero-animation proof:** `document.getAnimations({ subtree: true }).length === 0` on `/` and `/login` (390×844 mobile viewport, zero overflow, zero broken images).
+- Note: `npm run test:rules` requires Java JDK 17+ (not installed locally); Firestore rules were untouched. Real Android phone `chrome://inspect`, Slow 4G Lighthouse mobile run, and 5-try median Google login timing require owner verification on device.

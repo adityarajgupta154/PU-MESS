@@ -189,7 +189,7 @@ export function SelectHostelPage() {
                     aria-selected={isSelected}
                     onClick={() => setSelectedId(hostel.id)}
                     className={cn(
-                      'flex min-h-[56px] w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors',
+                      'flex min-h-[56px] w-full items-center justify-between gap-3 px-4 py-3 text-left',
                       isSelected
                         ? 'bg-burgundy-soft text-burgundy-text'
                         : 'bg-white text-charcoal hover:bg-cream',
@@ -204,7 +204,7 @@ export function SelectHostelPage() {
 
                     <span
                       className={cn(
-                        'flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition-colors',
+                        'flex h-6 w-6 shrink-0 items-center justify-center rounded-full border',
                         isSelected
                           ? 'border-burgundy bg-burgundy text-white'
                           : 'border-charcoal-border bg-white',
@@ -222,7 +222,7 @@ export function SelectHostelPage() {
       )}
 
       {/* Sticky confirm bar */}
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-cream-border bg-white/95 px-4 py-3 backdrop-blur pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-cream-border bg-white px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <div className="mx-auto flex max-w-2xl items-center justify-between gap-3">
           <p className="truncate text-sm text-charcoal-muted">
             {selectedId

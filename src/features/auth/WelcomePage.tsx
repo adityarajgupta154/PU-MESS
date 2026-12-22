@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import {
   ArrowRight,
   Camera,
@@ -12,7 +11,6 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { cardStaggerContainer, cardStaggerItem } from '@/components/motion/presets';
 import { APP_DISCLAIMER, APP_NAME, ROUTES } from '@/lib/constants';
 
 function ClocheWatermark({ className }: { className?: string }) {
@@ -182,7 +180,7 @@ export function WelcomePage() {
           <div className="flex shrink-0 items-center gap-1.5">
             <Link
               to={ROUTES.login}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-burgundy px-4 text-sm font-semibold text-white shadow-card transition-colors hover:bg-burgundy-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-burgundy sm:min-h-[44px] sm:gap-2 sm:px-6"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-burgundy px-4 text-sm font-semibold text-white shadow-card hover:bg-burgundy-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-burgundy sm:min-h-[44px] sm:gap-2 sm:px-6"
             >
               <LogIn className="h-4 w-4" aria-hidden="true" />
               <span>Login</span>
@@ -193,7 +191,7 @@ export function WelcomePage() {
               onClick={() => setMenuOpen((prev) => !prev)}
               aria-label="Open menu"
               aria-expanded={menuOpen}
-              className="flex h-[44px] w-[44px] items-center justify-center rounded-full text-[#64191E] transition-colors hover:bg-burgundy-soft sm:hidden"
+              className="flex h-[44px] w-[44px] items-center justify-center rounded-full text-[#64191E] hover:bg-burgundy-soft sm:hidden"
             >
               {menuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
             </button>
@@ -291,7 +289,7 @@ export function WelcomePage() {
               <div className="flex flex-col gap-2.5 pt-1 sm:mx-auto sm:max-w-md lg:mx-0 lg:max-w-none lg:flex-row lg:flex-wrap lg:items-center lg:gap-3 lg:pt-1.5">
                 <Link
                   to={ROUTES.login}
-                  className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-[#7A1E25] px-7 text-[15px] font-semibold text-white shadow-[0_8px_20px_-6px_rgba(122,30,37,0.45)] transition-transform duration-150 hover:bg-[#62171D] active:scale-[0.98] motion-reduce:transition-none lg:w-auto"
+                  className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-[#7A1E25] px-7 text-[15px] font-semibold text-white shadow-[0_8px_20px_-6px_rgba(122,30,37,0.45)] hover:bg-[#62171D] lg:w-auto"
                 >
                   <span>Continue</span>
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -299,7 +297,7 @@ export function WelcomePage() {
 
                 <Link
                   to={ROUTES.login}
-                  className="inline-flex min-h-[48px] w-full items-center justify-center rounded-full border border-[#7A1E25]/45 bg-white px-6 text-[15px] font-semibold text-[#64191E] transition-colors hover:border-[#7A1E25] hover:bg-cream lg:w-auto"
+                  className="inline-flex min-h-[48px] w-full items-center justify-center rounded-full border border-[#7A1E25]/45 bg-white px-6 text-[15px] font-semibold text-[#64191E] hover:border-[#7A1E25] hover:bg-cream lg:w-auto"
                 >
                   First-year student login
                 </Link>
@@ -370,13 +368,10 @@ export function WelcomePage() {
 
               {/* Soft bottom crop keeps the panda's lower waist tucked inside the blob & behind Card 3 */}
               <div className="relative z-10 overflow-hidden rounded-b-[46%]">
-                <motion.img
+                <img
                   src="/images/home/panda-mascot.png"
                   alt="Friendly panda mascot holding a fork and hostel mess thali"
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.45, ease: 'easeOut' }}
-                  className="-mb-[10%] h-auto w-full select-none object-contain drop-shadow-[0_14px_26px_rgba(65,18,22,0.18)] lg:-mb-[12%]"
+                  className="-mb-[10%] h-auto w-full select-none object-contain lg:-mb-[12%]"
                 />
               </div>
             </div>
@@ -384,15 +379,10 @@ export function WelcomePage() {
         </section>
 
         {/* 3 Feature Highlight Cards (100% solid white, clean watermarks) */}
-        <motion.div
-          variants={cardStaggerContainer}
-          initial="initial"
-          animate="animate"
-          className="relative z-20 mt-5 grid gap-3.5 sm:grid-cols-3 lg:-mt-7 lg:max-w-[1090px] lg:gap-5 lg:pl-20 xl:max-w-[1140px] xl:pl-28"
-        >
+        <div className="relative z-20 mt-5 grid gap-3.5 sm:grid-cols-3 lg:-mt-7 lg:max-w-[1090px] lg:gap-5 lg:pl-20 xl:max-w-[1140px] xl:pl-28">
           {HIGHLIGHTS.map(({ icon: Icon, watermark, title, description }) => (
-            <motion.div key={title} variants={cardStaggerItem} className="h-full">
-              <div className="relative flex h-full flex-col overflow-hidden rounded-2xl border border-[#E9E0D4] bg-[#FFFFFF] p-5 shadow-[0_12px_28px_-14px_rgba(41,39,36,0.22)] transition-transform duration-200 hover:-translate-y-0.5 motion-reduce:transition-none lg:min-h-[178px]">
+            <div key={title} className="h-full">
+              <div className="relative flex h-full flex-col overflow-hidden rounded-2xl border border-[#E9E0D4] bg-[#FFFFFF] p-5 lg:min-h-[178px]">
                 <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-burgundy text-white shadow-sm">
                   <Icon className="h-5 w-5" aria-hidden="true" />
                 </div>
@@ -425,9 +415,9 @@ export function WelcomePage() {
                   style={{ clipPath: 'polygon(100% 0, 100% 100%, 0 100%)' }}
                 />
               </div>
-            </motion.div>
+            </div>
           ))}
-        </motion.div>
+        </div>
 
         {/* Disclaimer footer */}
         <footer className="relative z-20 mt-6 flex flex-col gap-3 sm:mt-8 lg:pl-20 xl:pl-28">

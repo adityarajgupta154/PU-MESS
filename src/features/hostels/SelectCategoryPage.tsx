@@ -1,9 +1,7 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, Building2 } from 'lucide-react';
 import { Card } from '@/components/ui';
 import { PageMotion } from '@/components/motion/PageMotion';
-import { cardStaggerContainer, cardStaggerItem } from '@/components/motion/presets';
 import { ROUTES } from '@/lib/constants';
 import { useAuth } from '@/features/auth/AuthContext';
 import type { HostelCategory } from '@/types/domain';
@@ -59,14 +57,9 @@ export function SelectCategoryPage() {
         </p>
       </header>
 
-      <motion.div
-        variants={cardStaggerContainer}
-        initial="initial"
-        animate="animate"
-        className="grid gap-4 sm:grid-cols-2"
-      >
+      <div className="grid gap-4 sm:grid-cols-2">
         {CATEGORIES.map((item) => (
-          <motion.div key={item.id} variants={cardStaggerItem}>
+          <div key={item.id}>
             <button
               type="button"
               onClick={() => choose(item.id)}
@@ -76,7 +69,7 @@ export function SelectCategoryPage() {
                 variant="elevated"
                 interactive
                 padding="lg"
-                className="flex h-full flex-col justify-between transition-colors group-hover:bg-white"
+                className="flex h-full flex-col justify-between group-hover:bg-white"
               >
                 <div>
                   <div className="mb-4 flex items-center justify-between">
@@ -99,15 +92,15 @@ export function SelectCategoryPage() {
                 <div className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-burgundy">
                   <span>View hostels</span>
                   <ArrowRight
-                    className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5"
+                    className="h-4 w-4"
                     aria-hidden="true"
                   />
                 </div>
               </Card>
             </button>
-          </motion.div>
+          </div>
         ))}
-      </motion.div>
+      </div>
     </PageMotion>
   );
 }

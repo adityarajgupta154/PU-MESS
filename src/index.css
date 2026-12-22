@@ -52,13 +52,19 @@
     background-color: var(--cream);
     color: var(--charcoal);
     -webkit-tap-highlight-color: transparent;
-    scroll-behavior: smooth;
+    scroll-behavior: auto;
   }
 
   body {
     overflow-x: clip;
     caret-color: var(--burgundy);
     min-height: 100dvh;
+  }
+
+  button,
+  a,
+  [role='button'] {
+    touch-action: manipulation;
   }
 
   /* Prevent iOS Safari auto-zoom on form focus (primary controls also use text-base sm:text-sm) */
@@ -112,44 +118,24 @@
   }
 }
 
-/* Shimmer keyframes using transform only (respects reduced-motion) */
-@keyframes skeleton-shimmer {
-  0% {
-    transform: translateX(-100%);
-  }
-  100% {
-    transform: translateX(100%);
-  }
+/* Owner decision (DECISIONS.md): ALL animations and transitions disabled globally */
+*,
+*::before,
+*::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
 }
 
+/* Static grey skeleton placeholder (no shimmer animation) */
 .skeleton-track {
-  position: relative;
-  overflow: hidden;
   background-color: var(--cream-deep);
 }
 
-.skeleton-track::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  transform: translateX(-100%);
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(255, 255, 255, 0.65) 50%,
-    transparent 100%
-  );
-  animation: skeleton-shimmer 1.4s ease-in-out infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-
-  .skeleton-track::after {
-    animation: none;
-  }
+/* Smooth paint skipping for long lists (reviews, comments, admin rows) */
+.long-list > * {
+  content-visibility: auto;
+  contain-intrinsic-size: 0 110px;
 }
 
 /* Hide scrollbars cleanly for horizontal swipe carousels */

@@ -126,7 +126,7 @@ export function AdminSettingsPage() {
           {MODE_OPTIONS.map((opt) => (
             <label
               key={opt.value}
-              className="flex cursor-pointer items-start gap-3 rounded-xl border border-cream-border bg-cream/60 p-3.5 transition-colors hover:border-burgundy/50"
+              className="flex cursor-pointer items-start gap-3 rounded-xl border border-cream-border bg-cream/60 p-3.5 hover:border-burgundy/50"
             >
               <input
                 type="radio"

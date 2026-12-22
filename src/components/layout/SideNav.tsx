@@ -70,7 +70,7 @@ export function SideNav({ className }: { className?: string }) {
               to={to}
               className={({ isActive }) =>
                 cn(
-                  'flex min-h-[44px] items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors duration-150',
+                  'flex min-h-[44px] items-center gap-3 rounded-xl px-3 text-sm font-medium',
                   isActive
                     ? 'bg-burgundy-soft text-burgundy'
                     : 'text-charcoal-muted hover:bg-cream hover:text-charcoal',
@@ -90,7 +90,7 @@ export function SideNav({ className }: { className?: string }) {
               to={to}
               className={({ isActive }) =>
                 cn(
-                  'flex min-h-[44px] items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors duration-150',
+                  'flex min-h-[44px] items-center gap-3 rounded-xl px-3 text-sm font-medium',
                   isActive
                     ? 'bg-burgundy-soft text-burgundy'
                     : 'text-charcoal-muted hover:bg-cream hover:text-charcoal',

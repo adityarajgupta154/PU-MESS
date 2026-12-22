@@ -13,10 +13,10 @@ export interface CardProps extends HTMLAttributes<HTMLDivElement> {
  * Single-layer elevation discipline: elevated uses shadow only; flat uses hairline border only.
  */
 const variantClasses: Record<CardVariant, string> = {
-  elevated: 'bg-white shadow-card',
+  elevated: 'bg-white border border-cream-border',
   flat: 'bg-white border border-cream-border',
   tinted: 'bg-cream-deep',
-  emphasized: 'bg-white shadow-elevated ring-2 ring-burgundy/80',
+  emphasized: 'bg-white border-2 border-burgundy/80',
 };
 
 const paddingClasses = {
@@ -37,8 +37,7 @@ export const Card = forwardRef<HTMLDivElement, CardProps>(function Card(
         'rounded-card',
         variantClasses[variant],
         paddingClasses[padding],
-        interactive &&
-          'transition-transform duration-150 ease-editorial hover:-translate-y-0.5 active:translate-y-0',
+        interactive && 'hover:border-burgundy/50 active:bg-cream/60',
         className,
       )}
       {...props}

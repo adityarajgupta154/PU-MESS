@@ -60,7 +60,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
           aria-invalid={Boolean(error) || undefined}
           aria-describedby={error ? errorId : helperText ? helperId : undefined}
           className={cn(
-            'min-h-[44px] w-full rounded-xl border bg-white px-3.5 py-2.5 text-base text-charcoal lg:text-sm placeholder:text-charcoal-subtle transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-0 disabled:cursor-not-allowed disabled:bg-cream-deep disabled:text-charcoal-subtle',
+            'min-h-[44px] w-full rounded-xl border bg-white px-3.5 py-2.5 text-base text-charcoal lg:text-sm placeholder:text-charcoal-subtle focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-0 disabled:cursor-not-allowed disabled:bg-cream-deep disabled:text-charcoal-subtle',
             error
               ? 'border-danger focus-visible:outline-danger'
               : 'border-charcoal-border hover:border-charcoal-subtle focus-visible:border-burgundy focus-visible:outline-burgundy/40',
@@ -76,7 +76,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
             type="button"
             onClick={() => setShowPassword((prev) => !prev)}
             aria-label={showPassword ? 'Hide password' : 'Show password'}
-            className="absolute right-0.5 flex h-[44px] w-[44px] items-center justify-center rounded-xl text-charcoal-muted transition-colors hover:text-charcoal"
+            className="absolute right-0.5 flex h-[44px] w-[44px] items-center justify-center rounded-xl text-charcoal-muted hover:text-charcoal"
           >
             {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
           </button>
@@ -140,7 +140,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function 
         aria-invalid={Boolean(error) || undefined}
         aria-describedby={error ? errorId : helperText ? helperId : undefined}
         className={cn(
-          'min-h-[104px] w-full resize-y rounded-xl border bg-white px-3.5 py-2.5 text-base text-charcoal lg:text-sm placeholder:text-charcoal-subtle transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-0 disabled:cursor-not-allowed disabled:bg-cream-deep',
+          'min-h-[104px] w-full resize-y rounded-xl border bg-white px-3.5 py-2.5 text-base text-charcoal lg:text-sm placeholder:text-charcoal-subtle focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-0 disabled:cursor-not-allowed disabled:bg-cream-deep',
           error
             ? 'border-danger focus-visible:outline-danger'
             : 'border-charcoal-border hover:border-charcoal-subtle focus-visible:border-burgundy focus-visible:outline-burgundy/40',

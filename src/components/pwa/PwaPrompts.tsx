@@ -10,6 +10,12 @@ interface BeforeInstallPromptEvent extends Event {
 
 const VISITS_KEY = 'pu_mess_visits_v1';
 const DISMISS_KEY = 'pu_mess_install_dismissed_v1';
+const AUTH_BLOCKED_PATHS = ['/login', '/verify', '/complete-profile', '/admin/login', '/auth/action'];
+
+function isAuthFlowPath(): boolean {
+  if (typeof window === 'undefined') return false;
+  return AUTH_BLOCKED_PATHS.some((prefix) => window.location.pathname.startsWith(prefix));
+}
 
 function isStandaloneMode(): boolean {
   if (typeof window === 'undefined') return false;
@@ -125,11 +131,11 @@ export function PwaPrompts() {
         </div>
       )}
 
-      {/* New version available toast */}
-      {needRefresh && (
+      {/* New version available toast (never shown mid-auth or during onboarding forms) */}
+      {needRefresh && !isAuthFlowPath() && (
         <div
           role="status"
-          className="fixed inset-x-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-50 mx-auto flex max-w-sm items-center justify-between gap-3 rounded-2xl border border-burgundy-border bg-white px-4 py-3 shadow-elevated lg:bottom-6 lg:right-6 lg:left-auto"
+          className="fixed inset-x-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-50 mx-auto flex max-w-sm items-center justify-between gap-3 rounded-2xl border border-burgundy-border bg-white px-4 py-3 lg:bottom-6 lg:right-6 lg:left-auto"
         >
           <span className="text-xs font-medium text-charcoal">New version available</span>
           <div className="flex items-center gap-1.5">
@@ -154,8 +160,8 @@ export function PwaPrompts() {
       )}
 
       {/* Android / Chrome custom install banner */}
-      {showInstallBanner && !needRefresh && (
-        <div className="fixed inset-x-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl border border-cream-border bg-white px-4 py-3 shadow-elevated lg:bottom-6 lg:left-6 lg:right-auto">
+      {showInstallBanner && !needRefresh && !isAuthFlowPath() && (
+        <div className="fixed inset-x-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl border border-cream-border bg-white px-4 py-3 lg:bottom-6 lg:left-6 lg:right-auto">
           <div className="min-w-0">
             <p className="font-serif text-sm font-semibold text-charcoal">Install PU Mess Today</p>
             <p className="truncate text-xs text-charcoal-muted">Quick home-screen access on campus</p>
@@ -182,8 +188,8 @@ export function PwaPrompts() {
       )}
 
       {/* iPhone Safari Add to Home Screen sheet */}
-      {showIosSheet && !needRefresh && (
-        <div className="fixed inset-x-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-md rounded-2xl border border-cream-border bg-white p-4 shadow-elevated">
+      {showIosSheet && !needRefresh && !isAuthFlowPath() && (
+        <div className="fixed inset-x-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-md rounded-2xl border border-cream-border bg-white p-4">
           <div className="flex items-start justify-between gap-2">
             <div className="space-y-1">
               <p className="font-serif text-sm font-semibold text-charcoal">

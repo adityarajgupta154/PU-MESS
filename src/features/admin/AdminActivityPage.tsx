@@ -494,7 +494,7 @@ export function AdminActivityPage() {
               type="button"
               onClick={() => setTab(t)}
               className={cn(
-                'min-h-[44px] rounded-xl px-4 text-sm font-medium capitalize transition-colors',
+                'min-h-[44px] rounded-xl px-4 text-sm font-medium capitalize',
                 tab === t
                   ? 'bg-burgundy text-white'
                   : 'border border-cream-border bg-white text-charcoal-muted hover:text-charcoal',

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { Camera, Flag, Pencil } from 'lucide-react';
 import { Card, StatusBadge, VerificationBadge } from '@/components/ui';
 import { buildCloudinaryUrl } from '@/lib/cloudinaryUrl';
@@ -20,7 +20,7 @@ interface ReviewCardProps {
  * Author nickname & verified badge come from server-set snapshot fields — zero users/{uid} reads.
  * When pinned (active uploader review within 72h), shows "Photo by [nickname]" badge & thumbnail.
  */
-export function ReviewCard({
+export const ReviewCard = memo(function ReviewCard({
   comment,
   isMine,
   isPinned = false,
@@ -44,6 +44,8 @@ export function ReviewCard({
             <img
               src={buildCloudinaryUrl(thumbnailUrl, 160)}
               alt={`Photo by ${comment.authorNickname}`}
+              width={40}
+              height={40}
               loading="lazy"
               decoding="async"
               onError={() => setThumbFailed(true)}
@@ -78,7 +80,7 @@ export function ReviewCard({
             <button
               type="button"
               onClick={onEdit}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3 text-xs font-medium text-burgundy transition-colors hover:bg-burgundy-soft"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3 text-xs font-medium text-burgundy hover:bg-burgundy-soft"
             >
               <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Edit</span>
@@ -88,7 +90,7 @@ export function ReviewCard({
             <button
               type="button"
               onClick={() => onReport(comment.id)}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3 text-xs font-medium text-charcoal-muted transition-colors hover:bg-danger-soft hover:text-danger-text"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3 text-xs font-medium text-charcoal-muted hover:bg-danger-soft hover:text-danger-text"
             >
               <Flag className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Report</span>
@@ -98,4 +100,4 @@ export function ReviewCard({
       )}
     </Card>
   );
-}
+});

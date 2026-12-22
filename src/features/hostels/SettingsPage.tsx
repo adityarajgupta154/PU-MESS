@@ -14,7 +14,7 @@ import {
 import { PageMotion } from '@/components/motion/PageMotion';
 import { callFreeApi } from '@/lib/apiClient';
 import { db } from '@/lib/firebase';
-import { ROUTES } from '@/lib/constants';
+import { APP_VERSION, ROUTES } from '@/lib/constants';
 import { useAuth } from '@/features/auth/AuthContext';
 import { toSafeAuthError, validateNickname } from '@/features/auth/validators';
 import { getHostelCooldownStatus, HOSTEL_CHANGE_COOLDOWN_DAYS } from './hostelData';
@@ -30,6 +30,24 @@ export function SettingsPage() {
   const [savingNickname, setSavingNickname] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
+  const [clearingCache, setClearingCache] = useState(false);
+
+  async function handleClearAppCache() {
+    setClearingCache(true);
+    try {
+      if ('caches' in window) {
+        const keys = await window.caches.keys();
+        await Promise.all(keys.map((key) => window.caches.delete(key)));
+      }
+      if ('serviceWorker' in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((reg) => reg.unregister()));
+      }
+    } catch {
+      // Reload even if a browser restricts cache clearing APIs.
+    }
+    window.location.reload();
+  }
 
   const cooldown = getHostelCooldownStatus(
     profile?.hostelChangedAt ?? null,
@@ -209,6 +227,18 @@ export function SettingsPage() {
           <Link to={ROUTES.rules} className="font-medium text-burgundy underline hover:opacity-80">
             Community Rules
           </Link>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-cream-border pt-4 text-xs text-charcoal-muted">
+          <span className="tabular-nums">App version v{APP_VERSION}</span>
+          <Button
+            variant="ghost"
+            size="sm"
+            loading={clearingCache}
+            onClick={() => void handleClearAppCache()}
+          >
+            Clear app cache and reload
+          </Button>
         </div>
 
         <div className="flex flex-wrap items-center gap-3 border-t border-cream-border pt-4">

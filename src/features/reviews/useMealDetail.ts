@@ -25,6 +25,25 @@ import type {
 
 const COMMENTS_PAGE_SIZE = 20;
 const MAX_PINNED_REVIEWS = 3;
+const MEAL_LOAD_TIMEOUT_MS = 8000;
+
+function withTimeout<T>(promise: Promise<T>, ms = MEAL_LOAD_TIMEOUT_MS): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const id = window.setTimeout(() => {
+      reject(Object.assign(new Error('Request timed out'), { code: 'deadline-exceeded' }));
+    }, ms);
+    promise.then(
+      (val) => {
+        window.clearTimeout(id);
+        resolve(val);
+      },
+      (err) => {
+        window.clearTimeout(id);
+        reject(err);
+      },
+    );
+  });
+}
 
 function toMillis(val: unknown): number {
   if (val instanceof Timestamp) return val.toMillis();
@@ -133,13 +152,15 @@ export function useMealDetail(
     setWrongHostel(false);
 
     try {
-      const [menuSnap, slotSnap, configSnap] = await Promise.all([
-        getDoc(doc(db, 'dailyMenus', mealId)).catch(() => null),
-        getDoc(doc(db, 'photoSlots', mealId)).catch(() => null),
-        getDocs(query(collection(db, 'mealConfigs'), where('hostelId', '==', userHostelId))).catch(
-          () => null,
-        ),
-      ]);
+      const [menuSnap, slotSnap, configSnap] = await withTimeout(
+        Promise.all([
+          getDoc(doc(db, 'dailyMenus', mealId)).catch(() => null),
+          getDoc(doc(db, 'photoSlots', mealId)).catch(() => null),
+          getDocs(query(collection(db, 'mealConfigs'), where('hostelId', '==', userHostelId))).catch(
+            () => null,
+          ),
+        ]),
+      );
 
       const configsMap: Partial<Record<MealType, MealConfig>> = {};
       if (configSnap) {
@@ -198,7 +219,7 @@ export function useMealDetail(
 
       let loadedPhoto: MealPhoto | null = null;
       if (activePhotoId) {
-        const pSnap = await getDoc(doc(db, 'foodImages', activePhotoId)).catch(() => null);
+        const pSnap = await withTimeout(getDoc(doc(db, 'foodImages', activePhotoId))).catch(() => null);
         if (pSnap?.exists()) {
           const pd = pSnap.data();
           const expiresAtMs =
@@ -265,8 +286,18 @@ export function useMealDetail(
         setCommentsError(null);
         setMyComment(null);
       }
-    } catch {
-      setError('Could not load meal details right now. Check your connection and retry.');
+    } catch (err) {
+      const code = (err as { code?: string })?.code ?? '';
+      if (import.meta.env.DEV) {
+        console.error('[useMealDetail load error]', { code, err });
+      }
+      setError(
+        code === 'deadline-exceeded'
+          ? 'Loading took too long. Check your connection and tap Retry.'
+          : code === 'permission-denied'
+            ? 'You do not have permission to view this hostel meal.'
+            : 'Could not load meal details right now. Check your connection and retry.',
+      );
     } finally {
       setLoading(false);
     }
@@ -373,6 +404,14 @@ export function useMealDetail(
     setCommentsLoading(true);
     setCommentsError(null);
 
+    let receivedSnapshot = false;
+    const timeoutId = window.setTimeout(() => {
+      if (!receivedSnapshot) {
+        setCommentsError('Comments are taking too long to load. Check your connection and tap Retry.');
+        setCommentsLoading(false);
+      }
+    }, MEAL_LOAD_TIMEOUT_MS);
+
     const commentsQuery = query(
       collection(db, 'photoComments'),
       where('photoId', '==', activePhotoId),
@@ -385,6 +424,8 @@ export function useMealDetail(
     const unsubscribe = onSnapshot(
       commentsQuery,
       (snap) => {
+        receivedSnapshot = true;
+        window.clearTimeout(timeoutId);
         const docs = snap.docs;
         setHasMoreComments(docs.length > commentLimit);
         const pageDocs = docs.slice(0, commentLimit);
@@ -400,6 +441,8 @@ export function useMealDetail(
         setCommentsLoading(false);
       },
       (err) => {
+        receivedSnapshot = true;
+        window.clearTimeout(timeoutId);
         if (import.meta.env.DEV) {
           console.error('[photoComments listener error]', err);
         }
@@ -414,7 +457,10 @@ export function useMealDetail(
       },
     );
 
-    return () => unsubscribe();
+    return () => {
+      window.clearTimeout(timeoutId);
+      unsubscribe();
+    };
   }, [activePhotoId, userUid, userHostelId, mealId, commentLimit, commentsRetryKey]);
 
   // Split into pinned active uploader reviews (up to 3, dropped after 72h expiry) and rest

@@ -1,6 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import {
   ArrowRight,
   IdCard,
@@ -216,13 +215,10 @@ export function CompleteProfilePage() {
 
             {/* Half-body Chef Panda with Wooden Spoon */}
             <div className="relative z-10 mx-auto w-[235px] max-w-[66vw] select-none sm:w-[260px]">
-              <motion.img
+              <img
                 src="/images/auth/chef-panda-mobile.png"
                 alt="Friendly winking chef panda mascot holding a wooden spoon"
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.4, ease: 'easeOut' }}
-                className="mb-[-18%] block h-auto w-full object-contain drop-shadow-[0_10px_18px_rgba(65,18,22,0.16)]"
+                className="mb-[-18%] block h-auto w-full object-contain"
               />
             </div>
 
@@ -257,13 +253,10 @@ export function CompleteProfilePage() {
               <path d="M22,38 L44,24 L48,32 Z" fill="currentColor" />
             </svg>
 
-            <motion.img
+            <img
               src="/images/auth/chef-panda-desktop.png"
               alt="Friendly winking chef panda mascot wearing a chef hat and holding a wooden spoon"
-              initial={{ opacity: 0, x: -16 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.45, ease: 'easeOut' }}
-              className="block h-auto w-full object-contain drop-shadow-[0_14px_24px_rgba(65,18,22,0.16)]"
+              className="block h-auto w-full object-contain"
             />
           </div>
 
@@ -405,7 +398,7 @@ export function CompleteProfilePage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="mt-1 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-b from-[#981F28] to-[#7B1820] px-6 text-[15px] font-semibold text-white shadow-[0_8px_20px_-8px_rgba(129,47,53,0.65)] transition-all hover:from-[#8C1B23] hover:to-[#6D141B] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-65"
+                  className="mt-1 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-b from-[#981F28] to-[#7B1820] px-6 text-[15px] font-semibold text-white shadow-[0_8px_20px_-8px_rgba(129,47,53,0.65)] hover:from-[#8C1B23] hover:to-[#6D141B] disabled:cursor-not-allowed disabled:opacity-65"
                 >
                   <span>{submitting ? 'Submitting…' : 'Submit & continue'}</span>
                   {!submitting && <ArrowRight className="h-4 w-4" aria-hidden="true" />}
@@ -422,7 +415,7 @@ export function CompleteProfilePage() {
               <button
                 type="button"
                 onClick={() => void signOut().then(() => navigate(ROUTES.login, { replace: true }))}
-                className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full border border-[#DDD3C6] bg-[#FCFBF9] px-6 text-[14.5px] font-semibold text-[#8A1E25] transition-colors hover:border-[#8A1E25]/40 hover:bg-[#FAF2F2] active:bg-[#F3E7E7]"
+                className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full border border-[#DDD3C6] bg-[#FCFBF9] px-6 text-[14.5px] font-semibold text-[#8A1E25] hover:border-[#8A1E25]/40 hover:bg-[#FAF2F2] active:bg-[#F3E7E7]"
               >
                 <LogOut className="h-4 w-4" aria-hidden="true" />
                 <span>Sign out</span>

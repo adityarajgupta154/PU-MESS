@@ -5,15 +5,15 @@ import { ROUTES } from '@/lib/constants';
 import { Skeleton } from '@/components/ui';
 import { useAuth } from './AuthContext';
 
-function AuthLoadingFallback() {
+function AuthLoadingFallback({ label = 'Signing you in…' }: { label?: string }) {
   return (
     <div
       role="status"
-      aria-label="Checking session"
-      className="mx-auto flex min-h-[50vh] max-w-md flex-col items-center justify-center gap-3 px-4"
+      aria-label={label}
+      className="mx-auto flex min-h-[50dvh] max-w-md flex-col items-center justify-center gap-3 px-4 text-center"
     >
-      <Skeleton className="h-6 w-40" />
-      <Skeleton className="h-4 w-64" />
+      <p className="font-serif text-lg font-semibold text-charcoal">{label}</p>
+      <Skeleton className="h-4 w-56" />
       <Skeleton className="mt-2 h-11 w-full rounded-xl" />
     </div>
   );
@@ -21,10 +21,10 @@ function AuthLoadingFallback() {
 
 /** Requires signed-in user (allows pending users, e.g., on /verify). */
 export function RequireAuth({ children }: { children: ReactNode }) {
-  const { loading, isAuthenticated } = useAuth();
+  const { authReady, isAuthenticated } = useAuth();
   const location = useLocation();
 
-  if (loading) return <AuthLoadingFallback />;
+  if (!authReady) return <AuthLoadingFallback />;
   if (!isAuthenticated) {
     return <Navigate to={ROUTES.login} state={{ from: location.pathname }} replace />;
   }
@@ -33,9 +33,9 @@ export function RequireAuth({ children }: { children: ReactNode }) {
 
 /** Requires signed-in + verified OR pending first-year (after completing enrollment). */
 export function RequireVerified({ children }: { children: ReactNode }) {
-  const { loading, isAuthenticated, isVerified, isPending, isIncomplete, profile } = useAuth();
+  const { authReady, isAuthenticated, isVerified, isPending, isIncomplete, profile } = useAuth();
 
-  if (loading) return <AuthLoadingFallback />;
+  if (!authReady) return <AuthLoadingFallback />;
   if (!isAuthenticated) return <Navigate to={ROUTES.login} replace />;
   if (isIncomplete) return <Navigate to={ROUTES.completeProfile} replace />;
   if (!isVerified && !(isPending && profile?.accountType === 'first_year')) {
@@ -46,10 +46,10 @@ export function RequireVerified({ children }: { children: ReactNode }) {
 
 /** Requires signed-in + hostel selected. Pending first-year users may browse read-only. */
 export function RequireHostel({ children }: { children: ReactNode }) {
-  const { loading, isAuthenticated, isVerified, isPending, isIncomplete, needsHostel, profile } =
+  const { authReady, isAuthenticated, isVerified, isPending, isIncomplete, needsHostel, profile } =
     useAuth();
 
-  if (loading) return <AuthLoadingFallback />;
+  if (!authReady) return <AuthLoadingFallback label="Loading your hostel…" />;
   if (!isAuthenticated) return <Navigate to={ROUTES.login} replace />;
   if (isIncomplete) return <Navigate to={ROUTES.completeProfile} replace />;
   if (!isVerified && !(isPending && profile?.accountType === 'first_year')) {
@@ -103,10 +103,13 @@ export function RequireAdmin({ children }: { children: ReactNode }) {
 
 /** Returning verified users skip onboarding and land directly on /dashboard (PRD §3.8). */
 export function PublicEntryGuard({ children }: { children: ReactNode }) {
-  const { loading, isAuthenticated, isVerified, isPending, isIncomplete, needsHostel, profile } =
+  const { authReady, finishingRedirect, isAuthenticated, isVerified, isPending, isIncomplete, needsHostel, profile } =
     useAuth();
 
-  if (!loading && isAuthenticated) {
+  if (finishingRedirect) {
+    return <AuthLoadingFallback label="Signing you in…" />;
+  }
+  if (authReady && isAuthenticated) {
     if (isIncomplete) return <Navigate to={ROUTES.completeProfile} replace />;
     if (isVerified || (isPending && profile?.accountType === 'first_year')) {
       return <Navigate to={needsHostel ? ROUTES.selectCategory : ROUTES.dashboard} replace />;

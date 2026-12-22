@@ -1,4 +1,5 @@
 import { TIME_ZONE } from '@/lib/constants';
+import { getServerNowMs, isServerTimeSynced } from '@/lib/serverTime';
 import type { MealConfig, MealType } from '@/types/domain';
 
 export const MEAL_ORDER: readonly MealType[] = ['breakfast', 'lunch', 'dinner'] as const;
@@ -144,13 +145,22 @@ export function isMealWindowOpenNow(
   return nowMinutes >= parseTimeToMinutes(startTime) && nowMinutes < parseTimeToMinutes(endTime);
 }
 
-/** Client-side 72h expiry guard with 5-minute grace margin (PRD Section 8). */
+/** Client-side 72h expiry guard with 5-minute grace margin (PRD Section 8).
+ * Compares against server time when calibrated so skewed phone clocks never hide valid photos.
+ */
 export const IMAGE_EXPIRY_GRACE_MS = 5 * 60 * 1000;
 
 export function isImageVisibleNow(
   expiresAtMs: number | null | undefined,
-  nowMs = Date.now(),
+  nowMs?: number,
 ): boolean {
   if (!expiresAtMs || !Number.isFinite(expiresAtMs)) return false;
-  return expiresAtMs > nowMs + IMAGE_EXPIRY_GRACE_MS;
+  if (typeof nowMs === 'number') {
+    return expiresAtMs > nowMs + IMAGE_EXPIRY_GRACE_MS;
+  }
+  // Never hide a photo solely from an uncalibrated device clock — trust server status until synced.
+  if (!isServerTimeSynced()) {
+    return true;
+  }
+  return expiresAtMs > getServerNowMs() + IMAGE_EXPIRY_GRACE_MS;
 }

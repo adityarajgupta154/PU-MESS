@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useCallback, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -45,8 +45,11 @@ import { ReportModal } from './ReportModal';
 import { ReviewCard } from './ReviewCard';
 import { ReviewForm } from './ReviewForm';
 import { VoteReactionBar } from './VoteReactionBar';
-import { VoteStatsSheet } from './VoteStatsSheet';
 import { useMealDetail } from './useMealDetail';
+
+const VoteStatsSheet = lazy(() =>
+  import('./VoteStatsSheet').then((m) => ({ default: m.VoteStatsSheet })),
+);
 
 const USE_DIRECT_IMAGE_VOTES = import.meta.env.VITE_USE_DIRECT_IMAGE_VOTES === 'true';
 
@@ -90,6 +93,10 @@ export function MealDetailPage() {
     likes: 0,
     dislikes: 0,
   });
+
+  const scrollToCommentForm = useCallback(() => {
+    document.getElementById('comment-form')?.scrollIntoView({ behavior: 'auto', block: 'center' });
+  }, []);
 
   if (loading) {
     return (
@@ -258,7 +265,7 @@ export function MealDetailPage() {
       <div className="flex items-center justify-between gap-2">
         <Link
           to={ROUTES.dashboard}
-          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-2 text-sm font-medium text-charcoal-muted transition-colors hover:text-burgundy"
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-2 text-sm font-medium text-charcoal-muted hover:text-burgundy"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           Back to dashboard
@@ -389,7 +396,7 @@ export function MealDetailPage() {
                     <button
                       type="button"
                       onClick={() => setReportOpen(true)}
-                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3 text-xs font-medium text-charcoal-muted transition-colors hover:bg-danger-soft hover:text-danger-text"
+                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3 text-xs font-medium text-charcoal-muted hover:bg-danger-soft hover:text-danger-text"
                     >
                       <Flag className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Report wrong photo</span>
@@ -424,7 +431,7 @@ export function MealDetailPage() {
                       aria-pressed={myVote === 'like'}
                       onClick={() => void handleVote('like')}
                       className={cn(
-                        'inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-4 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60',
+                        'inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-4 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60',
                         myVote === 'like'
                           ? 'border-sage bg-sage text-white'
                           : 'border-cream-border bg-cream text-charcoal hover:border-sage hover:text-sage-text',
@@ -441,7 +448,7 @@ export function MealDetailPage() {
                       aria-pressed={myVote === 'dislike'}
                       onClick={() => void handleVote('dislike')}
                       className={cn(
-                        'inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-4 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60',
+                        'inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-4 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60',
                         myVote === 'dislike'
                           ? 'border-burgundy bg-burgundy text-white'
                           : 'border-cream-border bg-cream text-charcoal hover:border-burgundy hover:text-burgundy',
@@ -509,7 +516,7 @@ export function MealDetailPage() {
                 description={`Share a quick note about today’s ${mealLabel.toLowerCase()} for ${hostelName}.`}
               />
             ) : (
-              <div className="space-y-3">
+              <div className="long-list space-y-3">
                 {pinnedComments.map((comment) => (
                   <ReviewCard
                     key={comment.id}
@@ -520,11 +527,7 @@ export function MealDetailPage() {
                       comment.photoThumbnailUrl ??
                       (comment.photoId === activePhoto.id ? activePhoto.imageUrl : null)
                     }
-                    onEdit={() => {
-                      document
-                        .getElementById('comment-form')
-                        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                    }}
+                    onEdit={scrollToCommentForm}
                   />
                 ))}
                 {regularComments.map((comment) => (
@@ -532,11 +535,7 @@ export function MealDetailPage() {
                     key={comment.id}
                     comment={comment}
                     isMine={comment.uid === profile?.uid}
-                    onEdit={() => {
-                      document
-                        .getElementById('comment-form')
-                        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                    }}
+                    onEdit={scrollToCommentForm}
                   />
                 ))}
                 {hasMoreComments && (
@@ -550,14 +549,18 @@ export function MealDetailPage() {
             )}
           </section>
 
-          <VoteStatsSheet
-            open={statsOpen}
-            onClose={() => setStatsOpen(false)}
-            imageId={activePhoto.id}
-            likeCount={liveLikes}
-            dislikeCount={liveDislikes}
-            uploadedAtMs={activePhoto.uploadedAtMs}
-          />
+          {statsOpen && (
+            <Suspense fallback={null}>
+              <VoteStatsSheet
+                open={statsOpen}
+                onClose={() => setStatsOpen(false)}
+                imageId={activePhoto.id}
+                likeCount={liveLikes}
+                dislikeCount={liveDislikes}
+                uploadedAtMs={activePhoto.uploadedAtMs}
+              />
+            </Suspense>
+          )}
 
           <ReportModal
             open={reportOpen}

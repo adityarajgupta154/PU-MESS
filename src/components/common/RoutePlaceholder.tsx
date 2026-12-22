@@ -1,5 +1,4 @@
 import { Link, useParams } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import { ROUTES } from '@/lib/constants';
 
 interface RoutePlaceholderProps {
@@ -44,12 +43,7 @@ export function RoutePlaceholder({
   const params = useParams();
 
   return (
-    <motion.section
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.2, ease: 'easeOut' }}
-      className="rounded-card border border-charcoal/10 bg-white p-6 shadow-sm"
-    >
+    <section className="rounded-card border border-charcoal/10 bg-white p-6">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <span className="rounded-full bg-burgundy/10 px-2.5 py-0.5 text-xs font-semibold text-burgundy">
           {taskLabel}
@@ -77,7 +71,7 @@ export function RoutePlaceholder({
               <Link
                 key={item.to}
                 to={item.to}
-                className="rounded-lg border border-charcoal/15 bg-cream px-3 py-1.5 text-xs font-medium text-charcoal transition-colors hover:border-burgundy hover:text-burgundy"
+                className="rounded-lg border border-charcoal/15 bg-cream px-3 py-1.5 text-xs font-medium text-charcoal hover:border-burgundy hover:text-burgundy"
               >
                 {item.label}
               </Link>
@@ -85,6 +79,6 @@ export function RoutePlaceholder({
           </div>
         </div>
       )}
-    </motion.section>
+    </section>
   );
 }

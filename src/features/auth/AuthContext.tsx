@@ -59,6 +59,7 @@ interface AuthContextValue {
   firebaseUser: User | null;
   profile: SafeUserProfile | null;
   loading: boolean;
+  authReady: boolean;
   isAuthenticated: boolean;
   isVerified: boolean;
   isPending: boolean;
@@ -509,6 +510,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         firebaseUser,
         profile,
         loading,
+        authReady: !loading,
         isAuthenticated,
         isVerified,
         isPending,

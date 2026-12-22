@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import {
   Bell,
   Building2,
@@ -14,7 +13,6 @@ import {
 import { Button, Card, ErrorState, MealCardSkeleton, StatusBadge } from '@/components/ui';
 import { AnnouncementsModal } from '@/features/notifications/AnnouncementsModal';
 import { PageMotion } from '@/components/motion/PageMotion';
-import { cardStaggerContainer, cardStaggerItem } from '@/components/motion/presets';
 import { ROUTES } from '@/lib/constants';
 import { useAuth } from '@/features/auth/AuthContext';
 import { resolveHostelName } from '@/features/hostels/useHostels';
@@ -81,7 +79,7 @@ export function DashboardPage() {
             <span className="font-medium text-charcoal">{displayDate}</span>
             <Link
               to={ROUTES.settings}
-              className="inline-flex items-center gap-1 rounded-full bg-cream-deep px-2.5 py-0.5 text-xs font-medium text-charcoal transition-colors hover:text-burgundy"
+              className="inline-flex items-center gap-1 rounded-full bg-cream-deep px-2.5 py-0.5 text-xs font-medium text-charcoal hover:text-burgundy"
             >
               <Building2 className="h-3.5 w-3.5 text-burgundy" aria-hidden="true" />
               <span className="truncate">{hostelName}</span>
@@ -95,16 +93,16 @@ export function DashboardPage() {
             onClick={() => void reload()}
             aria-label="Refresh today’s meals"
             disabled={refreshing}
-            className="flex h-[44px] w-[44px] items-center justify-center rounded-xl text-charcoal-muted transition-colors hover:bg-white hover:text-burgundy disabled:opacity-50"
+            className="flex h-[44px] w-[44px] items-center justify-center rounded-xl text-charcoal-muted hover:bg-white hover:text-burgundy disabled:opacity-50"
           >
-            <RefreshCw className={`h-5 w-5 ${refreshing ? 'animate-spin' : ''}`} />
+            <RefreshCw className="h-5 w-5" aria-hidden="true" />
           </button>
 
           <button
             type="button"
             onClick={() => setNotifOpen(true)}
             aria-label="Announcements"
-            className="hidden h-[44px] w-[44px] items-center justify-center rounded-xl text-charcoal-muted transition-colors hover:bg-white hover:text-burgundy lg:flex"
+            className="hidden h-[44px] w-[44px] items-center justify-center rounded-xl text-charcoal-muted hover:bg-white hover:text-burgundy lg:flex"
           >
             <Bell className="h-5 w-5" />
           </button>
@@ -115,7 +113,7 @@ export function DashboardPage() {
               onClick={() => setProfileMenuOpen((prev) => !prev)}
               aria-label="Profile menu"
               aria-expanded={profileMenuOpen}
-              className="flex h-[44px] items-center gap-2 rounded-xl border border-cream-border bg-white px-3 text-sm font-medium text-charcoal transition-colors hover:border-burgundy/60"
+              className="flex h-[44px] items-center gap-2 rounded-xl border border-cream-border bg-white px-3 text-sm font-medium text-charcoal hover:border-burgundy/60"
             >
               <User className="h-4 w-4 text-burgundy" aria-hidden="true" />
               <span className="hidden max-w-[110px] truncate sm:inline">
@@ -266,17 +264,12 @@ export function DashboardPage() {
       ) : error ? (
         <ErrorState description={error} onRetry={() => void reload()} />
       ) : (
-        <motion.div
-          variants={cardStaggerContainer}
-          initial="initial"
-          animate="animate"
-          className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
-        >
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {MEAL_ORDER.map((mealType) => {
             const menu = menus[mealType];
             const times = resolveMealTimes(configs, mealType);
             return (
-              <motion.div key={mealType} variants={cardStaggerItem} className="h-full">
+              <div key={mealType} className="h-full">
                 <MealCard
                   dateKey={dateKey}
                   hostelId={hostelId ?? 'unknown'}
@@ -288,10 +281,10 @@ export function DashboardPage() {
                   isCurrent={currentMeal === mealType}
                   isNext={nextMeal === mealType}
                 />
-              </motion.div>
+              </div>
             );
           })}
-        </motion.div>
+        </div>
       )}
 
       <AnnouncementsModal

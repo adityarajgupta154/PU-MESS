@@ -96,3 +96,37 @@
 3. **Hostel list verification (D-10):** Confirm the 40-hostel allocation (notably `Ratan Tata Bhawan-A` in Girls vs `B`/`C (PG)` in Boys, and `Abraham Lincoln-B`) with Parul hostel administration before public launch.
 4. **Official menu photos (D-23):** Should admin-uploaded reference menu photos also auto-delete at 72 hours, or persist longer? *(Current safe default: 72-hour deletion for all uploaded food photos.)*
 5. **Firebase Identity Platform & Blaze Plan:** Confirm billing account + budget alert (e.g., ₹500 / \$5) and Identity Platform upgrade are acceptable before Task 3/8 deployment.
+
+
+---
+
+## D-43: PWA stability fixes, zero-animation policy, and Firestore mobile transport (2026-12-22)
+
+**Owner decision (overrides earlier animation guidance):** ALL animations and transitions are removed across the entire app for instant, lag-free scrolling on phone and laptop.
+
+### Confirmed Root Causes
+- **Symptom A (Phone PWA shows "Photo unavailable or expired" while desktop works):**
+  1. Legacy Workbox cache `cloudinary-food-images-24h` used `cacheableResponse: { statuses: [0, 200] }`, trapping opaque status-0 errors/truncated responses for 24h on Android PWA.
+  2. `ImageCarousel.tsx` locked failed images in `failedIds` permanently with no raw-URL fallback and no Retry button.
+  3. `isImageVisibleNow()` compared `expiresAt` against raw device `Date.now()` instead of calibrated server time.
+- **Symptom B (Reviews & Profile skeletons hanging forever on PWA):**
+  1. `firebase.ts` used default `getFirestore()` without `experimentalAutoDetectLongPolling: true` or `persistentLocalCache`, causing WebChannel stalls on mobile networks.
+  2. `ProfilePage.tsx` stayed `loading: true` if `profile?.uid` wasn't hydrated yet, silently swallowed errors into `[]`, and had no timeout/Retry.
+  3. `useMealDetail.ts` lacked an 8-second timeout on `getDoc`/`onSnapshot`.
+- **Symptom C (Slow sign-in & unexpected page refresh):**
+  1. Cross-origin `signInWithRedirect` on standalone PWAs without `/__/auth/*` proxy suffered storage partitioning.
+  2. `vite-plugin-pwa` `autoUpdate` + `skipWaiting` + `clientsClaim` force-reloaded active login tabs after deploys.
+  3. Missing `authReady` gating and silent `getRedirectResult` error swallowing.
+- **Symptom D (Animations & scrolling lag):**
+  1. `framer-motion` (~122.86 kB / 40.76 kB gzip), shimmer keyframes, `backdrop-blur`, heavy shadows, and CSS transitions degraded low/mid-tier Android scrolling.
+
+### Changes Applied
+- `src/lib/firebase.ts`: `initializeFirestore` with `experimentalAutoDetectLongPolling: true` + `persistentLocalCache({ tabManager: persistentSingleTabManager({}) })`.
+- `src/lib/serverTime.ts` + `src/lib/apiClient.ts` + `src/features/menu/istTime.ts`: server-clock offset calibration via HTTP `Date` headers; uncalibrated device clocks never hide valid photos.
+- `vite.config.ts`: `registerType: 'prompt'`, `NetworkOnly` for Firestore/Auth/Functions/AppCheck/`/__/`, `StaleWhileRevalidate` status-200-only (max 24h, max 60 entries) on renamed `cloudinary-food-images-v3-24h` cache.
+- `src/main.tsx`: purges legacy opaque caches (`cloudinary-food-images-24h`, `cloudinary-food-images-v2-24h`, `daily-menus-cache`).
+- `src/features/auth/AuthContext.tsx` & `RouteGuards.tsx`: added `authReady` flag + static `"Signing you in…"` guard; `PwaPrompts.tsx` suppresses update/install banners during auth routes.
+- `src/features/profile/ProfilePage.tsx` & `src/features/reviews/useMealDetail.ts`: 8s timeout, real error messaging (permission/index/network), Retry button, `limit(10)` on Profile comments.
+- `src/features/hostels/SettingsPage.tsx`: shows app version (`v1.2.0`) and **Clear app cache and reload** action.
+- Removed `framer-motion` from `package.json` & all 14 importing files, deleted `src/components/motion/presets.ts`, stripped all `animate-*` / `transition-*` / `backdrop-blur` classes, added global `animation/transition/scroll-behavior: none/auto !important` safety net, static skeletons, `touch-action: manipulation`, `content-visibility: auto` on `.long-list`, `React.memo` on `ReviewCard`, explicit `width`/`height` on images, and lazy-loaded `VoteStatsSheet`.
+- `npm run test:rules` requires local Java JDK 17+ (runs in `.github/workflows/ci.yml`); not modified or weakened.

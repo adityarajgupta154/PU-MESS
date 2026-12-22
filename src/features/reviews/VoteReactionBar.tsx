@@ -84,11 +84,11 @@ export function VoteReactionBar({
       {total > 0 && (
         <>
           <div
-            className="absolute inset-y-0 left-0 w-full origin-left bg-sage transition-transform duration-300 ease-editorial motion-reduce:transition-none"
+            className="absolute inset-y-0 left-0 w-full origin-left bg-sage"
             style={{ transform: `scaleX(${likeRatio})` }}
           />
           <div
-            className="absolute inset-y-0 right-0 w-full origin-right bg-burgundy transition-transform duration-300 ease-editorial motion-reduce:transition-none"
+            className="absolute inset-y-0 right-0 w-full origin-right bg-burgundy"
             style={{ transform: `scaleX(${dislikeRatio})` }}
           />
         </>
@@ -130,7 +130,7 @@ export function VoteReactionBar({
           <button
             type="button"
             onClick={onOpenStats}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-cream-border bg-white px-3 text-xs font-semibold text-charcoal transition-colors hover:border-burgundy/60 hover:text-burgundy"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-cream-border bg-white px-3 text-xs font-semibold text-charcoal hover:border-burgundy/60 hover:text-burgundy"
           >
             <BarChart3 className="h-4 w-4 text-burgundy" aria-hidden="true" />
             <span>See stats</span>
