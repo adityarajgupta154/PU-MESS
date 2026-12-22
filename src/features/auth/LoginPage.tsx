@@ -197,18 +197,18 @@ export function LoginPage() {
           <path d="M0,0 L340,0 C250,18 175,58 85,54 C42,52 15,70 0,88 Z" fill="#631F24" opacity="0.45" />
         </svg>
 
-        {/* Bottom-left sweeping burgundy layered wave (desktop) */}
+        {/* Bottom-left slim sweeping burgundy wave (desktop — hugs corner below panda sneakers) */}
         <svg
-          viewBox="0 0 1100 220"
+          viewBox="0 0 1100 120"
           preserveAspectRatio="none"
-          className="absolute bottom-0 left-0 hidden h-[175px] w-[72%] lg:block"
+          className="absolute bottom-0 left-0 hidden h-[86px] w-[56%] lg:block"
         >
           <path
-            d="M0,22 C130,8 225,84 360,82 C510,80 620,148 770,152 C905,156 985,188 1060,220 L0,220 Z"
+            d="M0,18 C110,6 205,58 345,56 C495,54 635,96 790,94 C925,92 1015,108 1090,120 L0,120 Z"
             fill="#812F35"
           />
           <path
-            d="M0,90 C150,74 260,128 415,126 C570,124 685,175 840,186 C935,192 995,208 1040,220 L0,220 Z"
+            d="M0,56 C135,44 250,82 400,80 C550,78 690,108 860,108 C955,108 1030,115 1085,120 L0,120 Z"
             fill="#631F24"
             opacity="0.42"
           />
@@ -254,8 +254,8 @@ export function LoginPage() {
           </Link>
         </header>
 
-        {/* Layout: Mobile stacked peeking panda -> card; Desktop side-by-side thumbs-up panda -> card */}
-        <div className="relative mt-2 flex flex-1 flex-col items-center justify-start lg:mt-0 lg:flex-row lg:items-center lg:justify-center lg:pr-28 xl:pr-36">
+        {/* Layout: Mobile stacked peeking panda -> card; Desktop side-by-side full-body panda -> card */}
+        <div className="relative mt-2 flex flex-1 flex-col items-center justify-start lg:mt-0 lg:flex-row lg:items-center lg:justify-center lg:gap-10 xl:gap-14">
           {/* MOBILE Peeking Panda (paws hang right over top edge of white card!) */}
           <div className="relative z-20 mx-auto -mb-[52px] w-[265px] max-w-[82vw] select-none sm:w-[295px] lg:hidden">
             {/* Two cute hand-drawn hearts floating to right of head */}
@@ -291,15 +291,15 @@ export function LoginPage() {
             />
           </div>
 
-          {/* DESKTOP Thumbs-up Panda positioned snugly beside left edge of Sign in card, resting on wave */}
-          <div className="pointer-events-none relative z-10 hidden select-none lg:-mb-[26px] lg:-mr-16 lg:block lg:w-[490px] lg:shrink-0 lg:self-end xl:-mb-[22px] xl:-mr-20 xl:w-[540px]">
+          {/* DESKTOP Full-body Standing Panda (matches Image 3: shoes clearly above slim bottom wave) */}
+          <div className="pointer-events-none relative z-10 hidden select-none lg:mb-4 lg:block lg:w-[390px] lg:shrink-0 lg:self-end xl:mb-5 xl:w-[440px]">
             <motion.img
               src="/images/auth/panda-thumbs-up.png"
               alt="Friendly winking panda mascot giving a thumbs up"
               initial={{ opacity: 0, x: -16 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ duration: 0.45, ease: 'easeOut' }}
-              className="block h-auto w-full object-contain drop-shadow-[0_16px_28px_rgba(65,18,22,0.16)]"
+              className="block h-auto w-full object-contain drop-shadow-[0_14px_24px_rgba(65,18,22,0.16)]"
             />
           </div>
 
