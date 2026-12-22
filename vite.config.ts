@@ -67,21 +67,12 @@ export default defineConfig({
         ],
         cleanupOutdatedCaches: true,
         runtimeCaching: [
-          // Local branding images: fast runtime cache without bloating every SW precache update
+          // Never cache local /images/* in Workbox — let Vercel CDN + browser HTTP cache serve
+          // pandas, logo, and campus background reliably with zero risk of poisoned SW entries.
           {
             urlPattern: ({ url, sameOrigin }) =>
               sameOrigin && url.pathname.startsWith('/images/'),
-            handler: 'StaleWhileRevalidate',
-            options: {
-              cacheName: 'local-branding-images',
-              expiration: {
-                maxEntries: 20,
-                maxAgeSeconds: 14 * 24 * 60 * 60,
-              },
-              cacheableResponse: {
-                statuses: [200],
-              },
-            },
+            handler: 'NetworkOnly',
           },
           // Never cache Firestore, Firebase Auth, Cloud Functions, App Check, /__/* or admin endpoints
           {
@@ -106,22 +97,6 @@ export default defineConfig({
               expiration: {
                 maxEntries: 60,
                 maxAgeSeconds: 24 * 60 * 60, // 24 hours max (well under 72h deletion!)
-              },
-              cacheableResponse: {
-                statuses: [200],
-              },
-            },
-          },
-          // Static Google Fonts assets
-          {
-            urlPattern: ({ url }) =>
-              url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com',
-            handler: 'StaleWhileRevalidate',
-            options: {
-              cacheName: 'google-fonts-cache',
-              expiration: {
-                maxEntries: 20,
-                maxAgeSeconds: 30 * 24 * 60 * 60,
               },
               cacheableResponse: {
                 statuses: [200],

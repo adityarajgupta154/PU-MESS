@@ -10,11 +10,13 @@ window.addEventListener('vite:preloadError', (event) => {
   tryRecoverFromStaleChunk();
 });
 
-// Purge legacy opaque Cloudinary runtime caches that could trap failed mobile/PWA loads.
+// Purge legacy opaque/stale Workbox caches that could trap failed mobile/PWA loads.
 if ('caches' in window) {
   void window.caches.delete('cloudinary-food-images-24h').catch(() => undefined);
   void window.caches.delete('cloudinary-food-images-v2-24h').catch(() => undefined);
   void window.caches.delete('daily-menus-cache').catch(() => undefined);
+  void window.caches.delete('local-branding-images').catch(() => undefined);
+  void window.caches.delete('google-fonts-cache').catch(() => undefined);
 }
 
 const rootElement = document.getElementById('root');
