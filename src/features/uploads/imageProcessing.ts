@@ -1,5 +1,6 @@
-export const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
-export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB
+export const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'] as const;
+export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB max uploaded (compressed) JPEG
+export const MAX_RAW_INPUT_BYTES = 20 * 1024 * 1024; // 20 MB max raw phone camera photo before compression
 export const MAX_LONG_SIDE_PX = 1600;
 
 export interface ProcessedImage {
@@ -14,11 +15,19 @@ export interface ProcessedImage {
 }
 
 export function validateImageFile(file: File): string | null {
-  if (!ALLOWED_MIME_TYPES.includes(file.type as (typeof ALLOWED_MIME_TYPES)[number])) {
+  const mime = (file.type || '').toLowerCase();
+  const hasAllowedExt = /\.(jpe?g|png|webp)$/i.test(file.name || '');
+  // Some mobile camera intents return an empty MIME type; canvas decoding still
+  // validates that the file is a real image and re-encodes it cleanly to JPEG.
+  if (mime) {
+    if (!ALLOWED_MIME_TYPES.includes(mime as (typeof ALLOWED_MIME_TYPES)[number])) {
+      return 'Choose a JPG, PNG, or WEBP photo.';
+    }
+  } else if (!hasAllowedExt) {
     return 'Choose a JPG, PNG, or WEBP photo.';
   }
-  if (file.size > MAX_UPLOAD_BYTES) {
-    return 'Photo must be 5 MB or smaller.';
+  if (file.size > MAX_RAW_INPUT_BYTES) {
+    return 'Photo must be 20 MB or smaller before compression.';
   }
   return null;
 }

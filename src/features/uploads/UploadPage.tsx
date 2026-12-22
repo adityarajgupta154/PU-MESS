@@ -5,6 +5,7 @@ import {
   Camera,
   CheckCircle2,
   Clock,
+  ImagePlus,
   ShieldCheck,
   Trash2,
   Upload as UploadIcon,
@@ -60,7 +61,8 @@ export function UploadPage() {
   const [searchParams] = useSearchParams();
   const { profile, isPending } = useAuth();
   const { showToast } = useToast();
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const galleryInputRef = useRef<HTMLInputElement>(null);
 
   const dateKey = getIstDateKey();
   const hostelId = profile?.hostelId ?? '';
@@ -164,6 +166,8 @@ export function UploadPage() {
 
   async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
+    // Reset input immediately so retaking a photo with the same filename always triggers onChange.
+    event.target.value = '';
     if (!file) return;
 
     setError(null);
@@ -184,7 +188,8 @@ export function UploadPage() {
     setProcessed(null);
     setError(null);
     setStage('idle');
-    if (fileInputRef.current) fileInputRef.current.value = '';
+    if (cameraInputRef.current) cameraInputRef.current.value = '';
+    if (galleryInputRef.current) galleryInputRef.current.value = '';
   }
 
   async function handleUpload() {
@@ -391,23 +396,35 @@ export function UploadPage() {
             </div>
           )}
 
+          {/* Rear camera capture input (opens camera directly on Android & iOS) */}
           <input
-            ref={fileInputRef}
+            ref={cameraInputRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            onChange={(e) => void handleFileChange(e)}
+            disabled={!windowOpen || isBusy}
+            className="sr-only"
+            id="food-photo-camera-input"
+          />
+
+          {/* Gallery / file picker input */}
+          <input
+            ref={galleryInputRef}
             type="file"
             accept="image/jpeg,image/png,image/webp"
             onChange={(e) => void handleFileChange(e)}
-            disabled={!windowOpen}
+            disabled={!windowOpen || isBusy}
             className="sr-only"
-            id="food-photo-input"
+            id="food-photo-gallery-input"
           />
 
           {!processed ? (
-            <label
-              htmlFor="food-photo-input"
-              className={`flex min-h-[200px] flex-col items-center justify-center rounded-card border-2 border-dashed px-6 py-10 text-center transition-colors ${
+            <div
+              className={`flex min-h-[210px] flex-col items-center justify-center rounded-card border-2 border-dashed px-5 py-8 text-center transition-colors ${
                 windowOpen
-                  ? 'cursor-pointer border-charcoal-border bg-cream/60 hover:border-burgundy/60 hover:bg-burgundy-soft/30'
-                  : 'cursor-not-allowed border-cream-border bg-cream-deep/60 opacity-70'
+                  ? 'border-charcoal-border bg-cream/60'
+                  : 'border-cream-border bg-cream-deep/60 opacity-70'
               }`}
             >
               <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-burgundy-soft text-burgundy">
@@ -416,8 +433,35 @@ export function UploadPage() {
               <span className="font-serif text-lg font-semibold text-charcoal">
                 {stage === 'compressing' ? 'Preparing photo…' : 'Take or choose a photo'}
               </span>
-              <span className="mt-1 text-xs text-charcoal-muted">JPG, PNG, or WEBP · Max 5 MB</span>
-            </label>
+              <span className="mt-1 text-xs text-charcoal-muted">
+                JPG, PNG, or WEBP · Auto-compressed under 5 MB
+              </span>
+
+              <div className="mt-5 flex w-full max-w-sm flex-col gap-2.5 sm:flex-row sm:justify-center">
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="md"
+                  className="min-h-[44px] flex-1"
+                  disabled={!windowOpen || isBusy}
+                  leftIcon={<Camera className="h-4 w-4" />}
+                  onClick={() => cameraInputRef.current?.click()}
+                >
+                  Take photo
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="md"
+                  className="min-h-[44px] flex-1"
+                  disabled={!windowOpen || isBusy}
+                  leftIcon={<ImagePlus className="h-4 w-4" />}
+                  onClick={() => galleryInputRef.current?.click()}
+                >
+                  From gallery
+                </Button>
+              </div>
+            </div>
           ) : (
             <div className="space-y-3">
               <div className="overflow-hidden rounded-card bg-cream-deep">
@@ -444,15 +488,28 @@ export function UploadPage() {
                   </span>
                 </div>
 
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={isBusy}
-                  leftIcon={<Trash2 className="h-4 w-4" />}
-                  onClick={clearPhoto}
-                >
-                  Remove
-                </Button>
+                <div className="flex items-center gap-1">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={isBusy || !windowOpen}
+                    leftIcon={<Camera className="h-4 w-4" />}
+                    onClick={() => cameraInputRef.current?.click()}
+                  >
+                    Retake
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={isBusy}
+                    leftIcon={<Trash2 className="h-4 w-4" />}
+                    onClick={clearPhoto}
+                  >
+                    Remove
+                  </Button>
+                </div>
               </div>
             </div>
           )}
