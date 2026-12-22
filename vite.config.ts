@@ -7,7 +7,9 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // Never force-reload an open mobile tab or PWA mid-login when a new build deploys.
+      // New versions wait safely until the student taps "Refresh" or reopens the app.
+      registerType: 'prompt',
       includeAssets: [
         'favicon.ico',
         'offline.html',
@@ -49,16 +51,38 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // Keep precache small (code shell + fonts) so mobile updates don't drag 4+ MB of PNGs.
+        // Local marketing images are cached smoothly at runtime via StaleWhileRevalidate below.
+        globPatterns: ['**/*.{js,css,html,ico,woff2}'],
         // Must be /index.html for SPAs — /offline.html causes Workbox to serve
         // the offline page on EVERY online route refresh!
         navigateFallback: '/index.html',
-        // NEVER intercept Auth handlers, serverless APIs, or admin routes
-        navigateFallbackDenylist: [/^\/api\//, /^\/admin/, /^\/auth\/action/, /^\/__/],
+        // NEVER intercept Auth handlers, serverless APIs, hashed JS/CSS chunks, or admin routes
+        navigateFallbackDenylist: [
+          /^\/api\//,
+          /^\/admin/,
+          /^\/auth\/action/,
+          /^\/__/,
+          /^\/assets\//,
+        ],
         cleanupOutdatedCaches: true,
-        clientsClaim: true,
-        skipWaiting: true,
         runtimeCaching: [
+          // Local branding images: fast runtime cache without bloating every SW precache update
+          {
+            urlPattern: ({ url, sameOrigin }) =>
+              sameOrigin && url.pathname.startsWith('/images/'),
+            handler: 'StaleWhileRevalidate',
+            options: {
+              cacheName: 'local-branding-images',
+              expiration: {
+                maxEntries: 20,
+                maxAgeSeconds: 14 * 24 * 60 * 60,
+              },
+              cacheableResponse: {
+                statuses: [0, 200],
+              },
+            },
+          },
           // Never cache Firebase Auth, serverless APIs, or private user/admin endpoints
           {
             urlPattern: ({ url }) =>

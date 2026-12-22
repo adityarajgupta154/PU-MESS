@@ -9,7 +9,7 @@
       "destination": "https://studio-8058186239-31b1b.firebaseapp.com/__/firebase/:path*"
     },
     {
-      "source": "/((?!api/|__/).*)",
+      "source": "/((?!api/|__/|assets/).*)",
       "destination": "/index.html"
     }
   ],
@@ -44,6 +44,24 @@
         {
           "key": "Permissions-Policy",
           "value": "camera=(self), microphone=(), geolocation=(), payment=()"
+        }
+      ]
+    },
+    {
+      "source": "/assets/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/(sw\\.js|manifest\\.webmanifest)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
         }
       ]
     },
