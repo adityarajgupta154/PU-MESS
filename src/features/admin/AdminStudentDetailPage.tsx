@@ -15,6 +15,7 @@ import { callFreeApi } from '@/lib/apiClient';
 import { ROUTES } from '@/lib/constants';
 import { toSafeAuthError } from '@/features/auth/validators';
 import { resolveHostelName } from '@/features/hostels/useHostels';
+import { AdminPhotoThumb } from './AdminPhotoThumb';
 
 interface StudentProfile {
   uid: string;
@@ -262,10 +263,13 @@ export function AdminStudentDetailPage() {
             {timeline.map((item) => (
               <Card key={`${item.type}_${item.id}`} variant="flat" className="flex gap-3">
                 {item.imageUrl && (
-                  <img
-                    src={item.imageUrl}
+                  <AdminPhotoThumb
+                    url={item.imageUrl}
+                    status={item.status}
                     alt="Activity thumbnail"
-                    className="h-16 w-20 shrink-0 rounded-lg bg-cream-deep object-cover"
+                    width={240}
+                    compact
+                    className="h-16 w-20 rounded-lg"
                   />
                 )}
                 <div className="min-w-0 flex-1 space-y-1">

@@ -20,8 +20,8 @@ import {
   useToast,
 } from '@/components/ui';
 import { callFreeApi } from '@/lib/apiClient';
-import { buildCloudinaryUrl } from '@/lib/cloudinaryUrl';
 import { cn } from '@/lib/cn';
+import { AdminPhotoThumb } from './AdminPhotoThumb';
 import { toSafeAuthError } from '@/features/auth/validators';
 import { resolveHostelName } from '@/features/hostels/useHostels';
 import { MEAL_LABELS, MEAL_ORDER } from '@/features/menu/istTime';
@@ -674,12 +674,12 @@ export function AdminActivityPage() {
           {tab === 'photos' &&
             filteredPhotos.slice(sliceStart, sliceStart + PAGE_SIZE).map((p) => (
               <Card key={p.id} variant="flat" className="flex flex-col gap-4 sm:flex-row">
-                <img
-                  src={buildCloudinaryUrl(p.imageUrl, 480)}
+                <AdminPhotoThumb
+                  url={p.imageUrl}
+                  status={p.status}
                   alt={`Uploaded ${p.mealType} photo`}
-                  loading="lazy"
-                  decoding="async"
-                  className="aspect-[16/10] w-full shrink-0 rounded-xl bg-cream-deep object-cover sm:aspect-auto sm:h-28 sm:w-40"
+                  width={480}
+                  className="aspect-[16/10] w-full sm:aspect-auto sm:h-28 sm:w-40"
                 />
                 <div className="min-w-0 flex-1 space-y-2">
                   <div className="flex flex-wrap items-start justify-between gap-2">
@@ -743,10 +743,12 @@ export function AdminActivityPage() {
               <Card key={v.id} variant="flat" className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-3">
                   {v.imageUrl && (
-                    <img
-                      src={v.imageUrl}
+                    <AdminPhotoThumb
+                      url={v.imageUrl}
                       alt="Voted photo"
-                      className="h-12 w-12 shrink-0 rounded-lg bg-cream-deep object-cover"
+                      width={240}
+                      compact
+                      className="h-12 w-12 rounded-lg"
                     />
                   )}
                   <div className="min-w-0">
