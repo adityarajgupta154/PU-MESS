@@ -7,7 +7,7 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      registerType: 'prompt',
+      registerType: 'autoUpdate',
       includeAssets: [
         'offline.html',
         'icons/logo.svg',
@@ -50,10 +50,14 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
-        navigateFallback: '/offline.html',
+        // Must be /index.html for SPAs — /offline.html causes Workbox to serve
+        // the offline page on EVERY online route refresh!
+        navigateFallback: '/index.html',
         // NEVER intercept Auth handlers, serverless APIs, or admin routes
         navigateFallbackDenylist: [/^\/api\//, /^\/admin/, /^\/auth\/action/, /^\/__/],
         cleanupOutdatedCaches: true,
+        clientsClaim: true,
+        skipWaiting: true,
         runtimeCaching: [
           // Never cache Firebase Auth, serverless APIs, or private user/admin endpoints
           {
