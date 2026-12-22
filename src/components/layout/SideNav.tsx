@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { APP_DISCLAIMER, APP_NAME, ROUTES } from '@/lib/constants';
+import { useAuth } from '@/features/auth/AuthContext';
 
 const PRIMARY_ITEMS = [
   { label: 'Home', to: ROUTES.dashboard, icon: Home },
@@ -21,7 +22,6 @@ const PRIMARY_ITEMS = [
 
 const SECONDARY_ITEMS = [
   { label: 'Settings', to: ROUTES.settings, icon: Settings },
-  { label: 'Admin', to: ROUTES.adminOverview, icon: ShieldCheck },
   ...(import.meta.env.DEV
     ? [{ label: 'Design System', to: ROUTES.designSystem, icon: Palette }]
     : []),
@@ -29,6 +29,16 @@ const SECONDARY_ITEMS = [
 
 /** Desktop sidebar navigation (>= 1024px) per PRD Section 5. */
 export function SideNav({ className }: { className?: string }) {
+  const { profile } = useAuth();
+  const isAdmin = Boolean(
+    profile && ['super_admin', 'hostel_admin', 'moderator'].includes(profile.role),
+  );
+  const secondaryItems = isAdmin
+    ? [
+        ...SECONDARY_ITEMS,
+        { label: 'Admin', to: ROUTES.adminActivity, icon: ShieldCheck } as const,
+      ]
+    : SECONDARY_ITEMS;
   return (
     <aside
       aria-label="Desktop navigation"
@@ -74,7 +84,7 @@ export function SideNav({ className }: { className?: string }) {
 
           <div className="my-4 border-t border-cream-border" />
 
-          {SECONDARY_ITEMS.map(({ label, to, icon: Icon }) => (
+          {secondaryItems.map(({ label, to, icon: Icon }) => (
             <NavLink
               key={to}
               to={to}
