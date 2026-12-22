@@ -296,17 +296,13 @@ export function LoginPage() {
         <header className="flex items-start justify-between gap-4 pt-[env(safe-area-inset-top)]">
           <Link
             to={ROUTES.welcome}
-            className="flex items-center gap-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-burgundy lg:ml-4 lg:mt-4"
+            className="flex shrink-0 items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-burgundy lg:ml-4 lg:mt-6"
           >
             <img
               src="/images/home/pu-mess-logo.png"
               alt={APP_NAME}
-              className="h-11 w-auto shrink-0 object-contain drop-shadow-sm sm:h-12 lg:h-14"
+              className="h-14 w-auto shrink-0 object-contain sm:h-16 lg:h-[76px]"
             />
-            <span className="hidden h-7 w-px bg-burgundy/25 lg:inline-block" aria-hidden="true" />
-            <span className="hidden font-serif text-lg font-semibold tracking-[-0.015em] text-burgundy lg:inline">
-              {APP_NAME}
-            </span>
           </Link>
 
           <Link

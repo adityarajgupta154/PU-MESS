@@ -160,21 +160,17 @@ export function WelcomePage() {
 
       {/* Main Content Container */}
       <div className="relative z-10 mx-auto flex w-full max-w-[1320px] flex-1 flex-col px-4 pb-12 pt-3.5 sm:px-8 sm:pb-6 sm:pt-4 lg:px-14">
-        {/* Top Bar (logo + divider | Login + hamburger on mobile) */}
+        {/* Top Bar */}
         <header className="relative flex items-center justify-between gap-3 pt-[env(safe-area-inset-top)]">
           <Link
             to={ROUTES.welcome}
-            className="flex min-w-0 items-center gap-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-burgundy"
+            className="flex min-w-0 shrink-0 items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-burgundy"
           >
             <img
               src="/images/home/pu-mess-logo.png"
               alt={APP_NAME}
-              className="h-11 w-auto shrink-0 object-contain drop-shadow-sm sm:h-14 lg:h-[62px]"
+              className="h-14 w-auto shrink-0 object-contain sm:h-16 lg:h-[74px]"
             />
-            <span className="h-6 w-px bg-burgundy/25 sm:h-7" aria-hidden="true" />
-            <span className="hidden font-serif text-xl font-semibold tracking-[-0.015em] text-burgundy sm:inline lg:text-[22px]">
-              {APP_NAME}
-            </span>
           </Link>
 
           <div className="flex shrink-0 items-center gap-1.5">
