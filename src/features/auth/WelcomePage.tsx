@@ -211,21 +211,21 @@ export function WelcomePage() {
             </div>
           </div>
 
-          {/* Right Mascot Composition (sits behind highlight cards on desktop) */}
+          {/* Right Mascot Composition (belly cleanly tucked behind solid Card 3) */}
           <div className="relative z-10 mx-auto flex w-full max-w-[420px] items-end justify-center lg:mx-0 lg:max-w-none lg:justify-end">
-            <div className="relative w-full max-w-[380px] sm:max-w-[450px] lg:-mb-20 lg:mr-[-16px] lg:max-w-[540px] xl:max-w-[590px]">
-              {/* Organic burgundy blob backdrop behind panda */}
+            <div className="relative w-full max-w-[380px] sm:max-w-[440px] lg:-mb-12 lg:mr-4 lg:max-w-[500px] xl:mr-8 xl:max-w-[540px]">
+              {/* Organic burgundy blob backdrop behind panda (extends smoothly behind top-right of Card 3) */}
               <svg
-                viewBox="0 0 500 430"
+                viewBox="0 0 520 440"
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-x-[-7%] bottom-[2%] top-[3%] h-[96%] w-[114%]"
+                className="pointer-events-none absolute inset-x-[-10%] bottom-[-8%] top-[2%] h-[106%] w-[120%]"
               >
                 <path
-                  d="M90,124 C70,52 155,26 228,48 C286,66 336,14 402,46 C468,78 492,162 468,242 C446,316 382,374 298,396 C210,418 118,386 72,318 C32,260 44,182 90,124 Z"
+                  d="M92,130 C70,56 156,28 232,48 C292,64 344,12 412,46 C480,80 506,168 480,250 C456,326 392,390 302,412 C210,434 114,400 68,328 C28,266 44,188 92,130 Z"
                   fill="#812F35"
                 />
-                <circle cx="46" cy="316" r="10" fill="#812F35" />
-                <circle cx="64" cy="352" r="5" fill="#812F35" />
+                <circle cx="42" cy="316" r="10" fill="#812F35" />
+                <circle cx="62" cy="356" r="5" fill="#812F35" />
               </svg>
 
               {/* Yellow sparkle rays near fork tip (left) */}
@@ -272,28 +272,31 @@ export function WelcomePage() {
                 />
               </svg>
 
-              <motion.img
-                src="/images/home/panda-mascot.png"
-                alt="Friendly panda mascot holding a fork and hostel mess thali"
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.45, ease: 'easeOut' }}
-                className="relative z-10 h-auto w-full select-none object-contain drop-shadow-[0_14px_26px_rgba(65,18,22,0.18)]"
-              />
+              {/* Soft bottom crop keeps the panda's lower waist tucked inside the blob & behind Card 3 */}
+              <div className="relative z-10 overflow-hidden rounded-b-[48%]">
+                <motion.img
+                  src="/images/home/panda-mascot.png"
+                  alt="Friendly panda mascot holding a fork and hostel mess thali"
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.45, ease: 'easeOut' }}
+                  className="-mb-[10%] h-auto w-full select-none object-contain drop-shadow-[0_14px_26px_rgba(65,18,22,0.18)] lg:-mb-[12%]"
+                />
+              </div>
             </div>
           </div>
         </section>
 
-        {/* 3 Feature Highlight Cards (overlapping cleanly above panda bottom edge) */}
+        {/* 3 Feature Highlight Cards (solid white, overlapping cleanly above panda bottom edge) */}
         <motion.div
           variants={cardStaggerContainer}
           initial="initial"
           animate="animate"
-          className="relative z-20 mt-4 grid gap-4 sm:grid-cols-3 lg:-mt-8 lg:max-w-[990px] lg:gap-5 lg:pl-24 xl:pl-32"
+          className="relative z-20 mt-4 grid gap-4 sm:grid-cols-3 lg:-mt-7 lg:max-w-[1090px] lg:gap-5 lg:pl-20 xl:max-w-[1140px] xl:pl-28"
         >
           {HIGHLIGHTS.map(({ icon: Icon, watermark, title, description }) => (
             <motion.div key={title} variants={cardStaggerItem} className="h-full">
-              <div className="relative flex h-full flex-col overflow-hidden rounded-2xl border border-[#E9E0D4] bg-white/[0.97] p-5 shadow-[0_12px_28px_-14px_rgba(41,39,36,0.22)] backdrop-blur-sm transition-transform duration-200 hover:-translate-y-0.5 motion-reduce:transition-none sm:p-5 lg:min-h-[178px]">
+              <div className="relative flex h-full flex-col overflow-hidden rounded-2xl border border-[#E9E0D4] bg-[#FFFFFF] p-5 shadow-[0_12px_28px_-14px_rgba(41,39,36,0.22)] transition-transform duration-200 hover:-translate-y-0.5 motion-reduce:transition-none sm:p-5 lg:min-h-[178px]">
                 <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-burgundy text-white shadow-sm">
                   <Icon className="h-5 w-5" aria-hidden="true" />
                 </div>
