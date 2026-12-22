@@ -256,8 +256,8 @@ export function LoginPage() {
 
         {/* Layout: Mobile stacked peeking panda -> card; Desktop side-by-side full-body panda -> card */}
         <div className="relative mt-2 flex flex-1 flex-col items-center justify-start lg:mt-0 lg:flex-row lg:items-center lg:justify-center lg:gap-10 xl:gap-14">
-          {/* MOBILE Peeking Panda (paws hang right over top edge of white card!) */}
-          <div className="relative z-20 mx-auto -mb-[52px] w-[265px] max-w-[82vw] select-none sm:w-[295px] lg:hidden">
+          {/* MOBILE Peeking Panda (exact -23.2% inner img offset locks hoodie edge flush on card border at ALL phone widths) */}
+          <div className="relative z-20 mx-auto w-[265px] max-w-[82vw] select-none sm:w-[295px] lg:hidden">
             {/* Two cute hand-drawn hearts floating to right of head */}
             <svg
               viewBox="0 0 60 56"
@@ -287,7 +287,7 @@ export function LoginPage() {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.4, ease: 'easeOut' }}
-              className="block h-auto w-full object-contain drop-shadow-[0_10px_18px_rgba(65,18,22,0.16)]"
+              className="mb-[-23.2%] block h-auto w-full object-contain drop-shadow-[0_10px_18px_rgba(65,18,22,0.16)]"
             />
           </div>
 
