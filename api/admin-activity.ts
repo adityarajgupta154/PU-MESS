@@ -272,22 +272,35 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     }
 
     if (action === 'votes') {
-      const [identityMap, votesSnap, photosSnap] = await Promise.all([
+      const [identityMap, imageVotesSnap, legacyVotesSnap, photosSnap] = await Promise.all([
         loadIdentityMap(),
-        db.collection('photoVotes').orderBy('updatedAt', 'desc').limit(400).get(),
+        db.collection('imageVotes').orderBy('updatedAt', 'desc').limit(400).get(),
+        db.collection('photoVotes').orderBy('updatedAt', 'desc').limit(200).get(),
         db.collection('foodImages').limit(400).get(),
       ]);
       const photoMap = new Map<string, Record<string, unknown>>();
       for (const p of photosSnap.docs) photoMap.set(p.id, p.data());
 
-      const items = votesSnap.docs.map((d) => {
+      const seen = new Set<string>();
+      const mapVote = (d: FirebaseFirestore.QueryDocumentSnapshot, isLegacy: boolean) => {
         const v = d.data();
         const uid = String(v.uid ?? '');
+        const photoId = String((isLegacy ? v.photoId : v.imageId) ?? v.photoId ?? '');
+        const key = `${photoId}_${uid}`;
+        if (seen.has(key)) return null;
+        seen.add(key);
         const idn = identityMap.get(uid);
-        const photo = photoMap.get(String(v.photoId ?? '')) ?? {};
+        const photo = photoMap.get(photoId) ?? {};
+        const voteLabel = isLegacy
+          ? String(v.vote ?? '')
+          : v.value === 1
+            ? 'like'
+            : v.value === -1
+              ? 'dislike'
+              : String(v.vote ?? '');
         return {
           id: d.id,
-          photoId: String(v.photoId ?? ''),
+          photoId,
           slotId: String(v.slotId ?? photo.slotId ?? ''),
           hostelId: String(v.hostelId ?? photo.hostelId ?? ''),
           mealType: String(photo.mealType ?? ''),
@@ -296,14 +309,23 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
           voterNickname: idn?.nickname ?? 'Student',
           voterEmail: idn?.email ?? '',
           voterEnrollment: idn?.enrollmentNumber ?? '',
-          vote: String(v.vote ?? ''),
+          vote: voteLabel,
           updatedAtMs: toMs(v.updatedAt),
         };
-      });
+      };
+
+      const items = [
+        ...imageVotesSnap.docs.map((d) => mapVote(d, false)),
+        ...legacyVotesSnap.docs.map((d) => mapVote(d, true)),
+      ]
+        .filter((x): x is NonNullable<typeof x> => x !== null)
+        .sort((a, b) => b.updatedAtMs - a.updatedAtMs)
+        .slice(0, 400);
+
       await writeAuditLog(
         actorUid,
         'read_votes_pii',
-        'photoVotes',
+        'imageVotes',
         'list',
         `Viewed ${items.length} votes with voter identities.`,
       );
@@ -311,13 +333,15 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     }
 
     if (action === 'students') {
-      const [identityMap, commentsSnap, photosSnap, votesSnap, reportsSnap] = await Promise.all([
-        loadIdentityMap(),
-        db.collection('photoComments').limit(500).get(),
-        db.collection('foodImages').limit(500).get(),
-        db.collection('photoVotes').limit(500).get(),
-        db.collection('reports').limit(500).get(),
-      ]);
+      const [identityMap, commentsSnap, photosSnap, imageVotesSnap, legacyVotesSnap, reportsSnap] =
+        await Promise.all([
+          loadIdentityMap(),
+          db.collection('photoComments').limit(500).get(),
+          db.collection('foodImages').limit(500).get(),
+          db.collection('imageVotes').limit(500).get(),
+          db.collection('photoVotes').limit(500).get(),
+          db.collection('reports').limit(500).get(),
+        ]);
 
       const countBy = (docs: FirebaseFirestore.QueryDocumentSnapshot[], field: string) => {
         const m = new Map<string, number>();
@@ -330,7 +354,18 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
       const cCount = countBy(commentsSnap.docs, 'uid');
       const pCount = countBy(photosSnap.docs, 'uploadedBy');
-      const vCount = countBy(votesSnap.docs, 'uid');
+      const vCount = new Map<string, number>();
+      const seenVotes = new Set<string>();
+      for (const d of [...imageVotesSnap.docs, ...legacyVotesSnap.docs]) {
+        const data = d.data();
+        const k = String(data.uid ?? '');
+        const pid = String(data.imageId ?? data.photoId ?? '');
+        const dedupeKey = `${pid}_${k}`;
+        if (k && !seenVotes.has(dedupeKey)) {
+          seenVotes.add(dedupeKey);
+          vCount.set(k, (vCount.get(k) ?? 0) + 1);
+        }
+      }
       const rCount = countBy(reportsSnap.docs, 'reporterUid');
 
       const items = Array.from(identityMap.values()).map((idn) => ({
@@ -363,13 +398,48 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       const targetUid = String(body.uid ?? '').trim();
       if (!targetUid) return sendJson(res, 400, { error: 'Missing student uid.' });
 
-      const [identityMap, commentsSnap, photosSnap, votesSnap, reportsSnap] = await Promise.all([
-        loadIdentityMap(),
-        db.collection('photoComments').where('uid', '==', targetUid).get(),
-        db.collection('foodImages').where('uploadedBy', '==', targetUid).get(),
-        db.collection('photoVotes').where('uid', '==', targetUid).get(),
-        db.collection('reports').where('reporterUid', '==', targetUid).get(),
-      ]);
+      const [identityMap, commentsSnap, photosSnap, imageVotesSnap, legacyVotesSnap, reportsSnap] =
+        await Promise.all([
+          loadIdentityMap(),
+          db.collection('photoComments').where('uid', '==', targetUid).get(),
+          db.collection('foodImages').where('uploadedBy', '==', targetUid).get(),
+          db.collection('imageVotes').where('uid', '==', targetUid).get(),
+          db.collection('photoVotes').where('uid', '==', targetUid).get(),
+          db.collection('reports').where('reporterUid', '==', targetUid).get(),
+        ]);
+
+      const seenVoteIds = new Set<string>();
+      const voteTimelineItems = [
+        ...imageVotesSnap.docs.map((d) => ({ d, isLegacy: false })),
+        ...legacyVotesSnap.docs.map((d) => ({ d, isLegacy: true })),
+      ]
+        .filter(({ d, isLegacy }) => {
+          const pid = String(
+            (isLegacy ? d.data().photoId : d.data().imageId) ?? d.data().photoId ?? '',
+          );
+          if (seenVoteIds.has(pid)) return false;
+          seenVoteIds.add(pid);
+          return true;
+        })
+        .map(({ d, isLegacy }) => {
+          const data = d.data();
+          const label = isLegacy
+            ? String(data.vote ?? '')
+            : data.value === 1
+              ? 'like'
+              : data.value === -1
+                ? 'dislike'
+                : String(data.vote ?? '');
+          return {
+            type: 'vote' as const,
+            id: d.id,
+            slotId: String(data.slotId ?? ''),
+            hostelId: String(data.hostelId ?? ''),
+            text: `Voted ${label} on photo`,
+            status: 'active',
+            timestampMs: toMs(data.updatedAt),
+          };
+        });
 
       const profile = identityMap.get(targetUid) ?? null;
       const timeline = [
@@ -392,15 +462,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
           status: String(d.data().status ?? 'active'),
           timestampMs: toMs(d.data().uploadedAt),
         })),
-        ...votesSnap.docs.map((d) => ({
-          type: 'vote',
-          id: d.id,
-          slotId: String(d.data().slotId ?? ''),
-          hostelId: String(d.data().hostelId ?? ''),
-          text: `Voted ${String(d.data().vote ?? '')} on photo`,
-          status: 'active',
-          timestampMs: toMs(d.data().updatedAt),
-        })),
+        ...voteTimelineItems,
         ...reportsSnap.docs.map((d) => ({
           type: 'report',
           id: d.id,

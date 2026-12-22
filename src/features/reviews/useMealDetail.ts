@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Timestamp,
   collection,
@@ -24,11 +24,18 @@ import type {
 } from '@/types/domain';
 
 const COMMENTS_PAGE_SIZE = 20;
+const MAX_PINNED_REVIEWS = 3;
 
 function toMillis(val: unknown): number {
   if (val instanceof Timestamp) return val.toMillis();
   if (typeof val === 'number' && Number.isFinite(val)) return val;
   return Date.now();
+}
+
+function toNullableMillis(val: unknown): number | null {
+  if (val instanceof Timestamp) return val.toMillis();
+  if (typeof val === 'number' && Number.isFinite(val) && val > 0) return val;
+  return null;
 }
 
 function parseCommentDoc(
@@ -46,6 +53,10 @@ function parseCommentDoc(
     authorNickname: String(d.authorNickname ?? 'Student'),
     authorVerified: d.authorVerified !== false,
     authorHostelId: typeof d.authorHostelId === 'string' ? d.authorHostelId : undefined,
+    isUploaderReview: d.isUploaderReview === true,
+    helpfulCount: Math.max(0, Math.round(Number(d.helpfulCount ?? 0))),
+    photoExpiresAtMs: toNullableMillis(d.photoExpiresAt),
+    photoThumbnailUrl: typeof d.photoThumbnailUrl === 'string' ? d.photoThumbnailUrl : null,
     comment: String(d.comment ?? ''),
     status: (d.status as PhotoComment['status']) ?? 'visible',
     createdAtMs: toMillis(d.createdAt),
@@ -62,7 +73,17 @@ export function useMealDetail(
   const [menu, setMenu] = useState<DailyMenu | null>(null);
   const [wrongHostel, setWrongHostel] = useState(false);
   const [activePhoto, setActivePhoto] = useState<MealPhoto | null>(null);
-  const [comments, setComments] = useState<PhotoComment[]>([]);
+  const [shardTotals, setShardTotals] = useState<{
+    likeCount: number;
+    dislikeCount: number;
+    hasShards: boolean;
+  }>({ likeCount: 0, dislikeCount: 0, hasShards: false });
+  const [shardsLoading, setShardsLoading] = useState(false);
+  const [shardsError, setShardsError] = useState<string | null>(null);
+  const [shardsRetryKey, setShardsRetryKey] = useState(0);
+
+  const [pinnedCandidates, setPinnedCandidates] = useState<PhotoComment[]>([]);
+  const [regularRaw, setRegularRaw] = useState<PhotoComment[]>([]);
   const [commentsLoading, setCommentsLoading] = useState(false);
   const [commentsError, setCommentsError] = useState<string | null>(null);
   const [commentLimit, setCommentLimit] = useState(COMMENTS_PAGE_SIZE);
@@ -101,7 +122,8 @@ export function useMealDetail(
       setWrongHostel(true);
       setMenu(null);
       setActivePhoto(null);
-      setComments([]);
+      setPinnedCandidates([]);
+      setRegularRaw([]);
       setLoading(false);
       return;
     }
@@ -213,13 +235,21 @@ export function useMealDetail(
       setActivePhoto(loadedPhoto);
 
       if (loadedPhoto) {
-        const [voteSnap, ownCommentSnap] = await Promise.all([
+        const [newVoteSnap, legacyVoteSnap, ownCommentSnap] = await Promise.all([
+          getDoc(doc(db, 'imageVotes', `${loadedPhoto.id}_${userUid}`)).catch(() => null),
           getDoc(doc(db, 'photoVotes', `${loadedPhoto.id}_${userUid}`)).catch(() => null),
           getDoc(doc(db, 'photoComments', `${loadedPhoto.id}_${userUid}`)).catch(() => null),
         ]);
 
-        const v = voteSnap?.exists() ? voteSnap.data()?.vote : null;
-        setMyVote(v === 'like' || v === 'dislike' ? v : null);
+        if (newVoteSnap?.exists()) {
+          const val = newVoteSnap.data()?.value;
+          setMyVote(val === 1 ? 'like' : val === -1 ? 'dislike' : null);
+        } else if (legacyVoteSnap?.exists()) {
+          const v = legacyVoteSnap.data()?.vote;
+          setMyVote(v === 'like' || v === 'dislike' ? v : null);
+        } else {
+          setMyVote(null);
+        }
 
         if (ownCommentSnap?.exists()) {
           setMyComment(
@@ -230,7 +260,8 @@ export function useMealDetail(
         }
       } else {
         setMyVote(null);
-        setComments([]);
+        setPinnedCandidates([]);
+        setRegularRaw([]);
         setCommentsError(null);
         setMyComment(null);
       }
@@ -245,17 +276,94 @@ export function useMealDetail(
     void load();
   }, [load]);
 
-  // Reset pagination when changing photo
+  // Real-time listener on distributed voteShards (at most 10 small docs) for live graph
   const activePhotoId = activePhoto?.id;
+  useEffect(() => {
+    if (!activePhotoId || !userUid || !userHostelId) {
+      setShardTotals({ likeCount: 0, dislikeCount: 0, hasShards: false });
+      setShardsLoading(false);
+      setShardsError(null);
+      return;
+    }
+
+    setShardsLoading(true);
+    setShardsError(null);
+
+    const shardsRef = collection(db, 'foodImages', activePhotoId, 'voteShards');
+    const unsubscribe = onSnapshot(
+      shardsRef,
+      (snap) => {
+        let likes = 0;
+        let dislikes = 0;
+        for (const d of snap.docs) {
+          likes += Math.max(0, Number(d.data().likes ?? 0));
+          dislikes += Math.max(0, Number(d.data().dislikes ?? 0));
+        }
+        setShardTotals({
+          likeCount: Math.max(0, Math.round(likes)),
+          dislikeCount: Math.max(0, Math.round(dislikes)),
+          hasShards: !snap.empty,
+        });
+        setShardsError(null);
+        setShardsLoading(false);
+      },
+      (err) => {
+        if (import.meta.env.DEV) {
+          console.error('[voteShards listener]', err);
+        }
+        setShardsError('Live vote count unavailable.');
+        setShardsLoading(false);
+      },
+    );
+
+    return () => unsubscribe();
+  }, [activePhotoId, userUid, userHostelId, shardsRetryKey]);
+
+  // Reset pagination when changing photo
   useEffect(() => {
     setCommentLimit(COMMENTS_PAGE_SIZE);
   }, [activePhotoId]);
 
-  // Real-time comments listener (reads ONLY photoComments — zero per-item users/{uid} reads).
+  // Small pinned query: up to 3 uploader reviews for this meal slot, newest first.
+  useEffect(() => {
+    if (!mealId || !userUid || !userHostelId) {
+      setPinnedCandidates([]);
+      return;
+    }
+
+    const pinnedQuery = query(
+      collection(db, 'photoComments'),
+      where('slotId', '==', mealId),
+      where('hostelId', '==', userHostelId),
+      where('status', '==', 'visible'),
+      where('isUploaderReview', '==', true),
+      orderBy('createdAt', 'desc'),
+      limit(MAX_PINNED_REVIEWS),
+    );
+
+    const unsubscribe = onSnapshot(
+      pinnedQuery,
+      (snap) => {
+        setPinnedCandidates(
+          snap.docs.map((ds) => parseCommentDoc(ds.id, ds.data(), mealId, userHostelId)),
+        );
+      },
+      (err) => {
+        // Non-fatal while new composite index is building; fallback pins from regular list
+        if (import.meta.env.DEV) {
+          console.warn('[pinned comments listener]', err.code);
+        }
+      },
+    );
+
+    return () => unsubscribe();
+  }, [mealId, userUid, userHostelId, commentsRetryKey]);
+
+  // Real-time paginated comments listener (reads ONLY photoComments — zero per-item users/{uid} reads).
   // Never swallows errors into an empty state.
   useEffect(() => {
     if (!activePhotoId || !userUid || !userHostelId || !mealId) {
-      setComments([]);
+      setRegularRaw([]);
       setCommentsLoading(false);
       setCommentsError(null);
       setHasMoreComments(false);
@@ -283,7 +391,7 @@ export function useMealDetail(
         const list = pageDocs
           .map((ds) => parseCommentDoc(ds.id, ds.data(), mealId, userHostelId))
           .filter((c) => c.hostelId === userHostelId);
-        setComments(list);
+        setRegularRaw(list);
         const ownFromList = list.find((c) => c.uid === userUid);
         if (ownFromList) {
           setMyComment(ownFromList);
@@ -309,6 +417,47 @@ export function useMealDetail(
     return () => unsubscribe();
   }, [activePhotoId, userUid, userHostelId, mealId, commentLimit, commentsRetryKey]);
 
+  // Split into pinned active uploader reviews (up to 3, dropped after 72h expiry) and rest
+  // (sorted by helpfulCount desc, then newest).
+  const { pinnedComments, regularComments, comments } = useMemo(() => {
+    const isCommentPinActive = (c: PhotoComment): boolean => {
+      const flaggedUploader =
+        c.isUploaderReview === true ||
+        Boolean(activePhoto && c.photoId === activePhoto.id && c.uid === activePhoto.uploadedBy);
+      if (!flaggedUploader) return false;
+      const expiryMs =
+        c.photoExpiresAtMs ??
+        (activePhoto && c.photoId === activePhoto.id ? activePhoto.expiresAtMs : null);
+      if (expiryMs === null) return Boolean(activePhoto && c.photoId === activePhoto.id);
+      return isImageVisibleNow(expiryMs);
+    };
+
+    const pinnedMap = new Map<string, PhotoComment>();
+    for (const c of [...pinnedCandidates, ...regularRaw]) {
+      if (isCommentPinActive(c) && !pinnedMap.has(c.id)) {
+        pinnedMap.set(c.id, c);
+      }
+    }
+
+    const pinned = Array.from(pinnedMap.values())
+      .sort((a, b) => b.createdAtMs - a.createdAtMs)
+      .slice(0, MAX_PINNED_REVIEWS);
+
+    const pinnedIds = new Set(pinned.map((c) => c.id));
+    const rest = regularRaw
+      .filter((c) => !pinnedIds.has(c.id))
+      .sort((a, b) => {
+        const diff = (b.helpfulCount ?? 0) - (a.helpfulCount ?? 0);
+        return diff !== 0 ? diff : b.createdAtMs - a.createdAtMs;
+      });
+
+    return {
+      pinnedComments: pinned,
+      regularComments: rest,
+      comments: [...pinned, ...rest],
+    };
+  }, [pinnedCandidates, regularRaw, activePhoto]);
+
   const showMoreComments = useCallback(() => {
     setCommentLimit((prev) => prev + COMMENTS_PAGE_SIZE);
   }, []);
@@ -317,11 +466,21 @@ export function useMealDetail(
     setCommentsRetryKey((k) => k + 1);
   }, []);
 
+  const retryShards = useCallback(() => {
+    setShardsRetryKey((k) => k + 1);
+  }, []);
+
   return {
     menu,
     wrongHostel,
     activePhoto,
     setActivePhoto,
+    shardTotals,
+    shardsLoading,
+    shardsError,
+    retryShards,
+    pinnedComments,
+    regularComments,
     comments,
     commentsLoading,
     commentsError,

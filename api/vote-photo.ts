@@ -1,4 +1,4 @@
-import { FieldValue } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { getAdminDb } from './_lib/firebaseAdmin.js';
 import {
   parseBody,
@@ -9,6 +9,42 @@ import {
 } from './_lib/auth.js';
 
 export type VoteChoice = 'like' | 'dislike' | 'remove';
+type VoteNumericValue = 1 | -1 | null;
+
+const SHARD_COUNT = 10;
+
+function getShardIndex(uid: string): number {
+  let hash = 2166136261;
+  for (let i = 0; i < uid.length; i += 1) {
+    hash ^= uid.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0) % SHARD_COUNT;
+}
+
+function getHourBucketKey(timestampMs: number): { key: string; hourStartMs: number } {
+  const safeMs = Number.isFinite(timestampMs) && timestampMs > 0 ? timestampMs : Date.now();
+  const hourStartMs = Math.floor(safeMs / 3_600_000) * 3_600_000;
+  const d = new Date(hourStartMs);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const key = `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}T${pad(d.getUTCHours())}`;
+  return { key, hourStartMs };
+}
+
+function toMs(val: unknown): number | null {
+  if (val instanceof Timestamp) return val.toMillis();
+  if (typeof val === 'number' && Number.isFinite(val)) return val;
+  if (val && typeof (val as { toMillis?: () => number }).toMillis === 'function') {
+    return (val as { toMillis: () => number }).toMillis();
+  }
+  return null;
+}
+
+function normalizeValue(raw: unknown): VoteNumericValue {
+  if (raw === 1 || raw === 'like') return 1;
+  if (raw === -1 || raw === 'dislike') return -1;
+  return null;
+}
 
 export default async function handler(req: ApiRequest, res: ApiResponse) {
   if (req.method !== 'POST') {
@@ -21,20 +57,34 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       return sendJson(res, authResult.status, { error: authResult.error });
     }
 
-    const body = parseBody<{ photoId?: string; vote?: VoteChoice }>(req);
-    const photoId = String(body.photoId ?? '').trim();
-    const vote = body.vote;
+    const body = parseBody<{ photoId?: string; imageId?: string; vote?: VoteChoice; value?: 1 | -1 }>(req);
+    const imageId = String(body.imageId ?? body.photoId ?? '').trim();
 
-    if (!photoId || (vote !== 'like' && vote !== 'dislike' && vote !== 'remove')) {
+    let requested: VoteChoice | null = null;
+    if (body.vote === 'like' || body.vote === 'dislike' || body.vote === 'remove') {
+      requested = body.vote;
+    } else if (body.value === 1) {
+      requested = 'like';
+    } else if (body.value === -1) {
+      requested = 'dislike';
+    }
+
+    if (!imageId || !requested) {
       return sendJson(res, 400, { error: 'Provide a valid photo and vote (like, dislike, remove).' });
     }
 
     const db = getAdminDb();
-    const photoRef = db.collection('foodImages').doc(photoId);
-    const voteId = `${photoId}_${authResult.caller.uid}`;
-    const voteRef = db.collection('photoVotes').doc(voteId);
+    const uid = authResult.caller.uid;
+    const photoRef = db.collection('foodImages').doc(imageId);
+    const voteId = `${imageId}_${uid}`;
+    const voteRef = db.collection('imageVotes').doc(voteId);
+    const shardId = String(getShardIndex(uid));
+    const shardRef = photoRef.collection('voteShards').doc(shardId);
+    const nowMs = Date.now();
 
-    const outcome = await db.runTransaction(async (tx) => {
+    // Non-contending transaction: touches ONLY imageVotes/{id_uid}, 1 of 10 voteShards,
+    // and hourly voteBuckets — never locks the hot parent foodImages document.
+    const txOutcome = await db.runTransaction(async (tx) => {
       const [photoSnap, voteSnap] = await Promise.all([tx.get(photoRef), tx.get(voteRef)]);
       if (!photoSnap.exists) {
         return { ok: false as const, status: 404, error: 'Photo not found.' };
@@ -49,81 +99,152 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         };
       }
 
-      const expiresAtMs =
-        typeof photo.expiresAt?.toMillis === 'function' ? photo.expiresAt.toMillis() : 0;
-      if (photo.status !== 'active' || expiresAtMs <= Date.now()) {
+      const expiresAtMs = toMs(photo.expiresAt) ?? 0;
+      if (photo.status !== 'active' || expiresAtMs <= nowMs) {
         return { ok: false as const, status: 410, error: 'This photo is no longer active.' };
       }
 
-      if (photo.uploadedBy === authResult.caller.uid) {
+      if (photo.uploadedBy === uid) {
         return { ok: false as const, status: 403, error: 'You cannot vote on your own photo.' };
       }
 
       const slotId = String(photo.slotId ?? photo.menuId ?? '');
-      const slotRef = slotId ? db.collection('photoSlots').doc(slotId) : null;
-      const menuRef = slotId ? db.collection('dailyMenus').doc(slotId) : null;
-      const slotSnap = slotRef ? await tx.get(slotRef) : null;
+      const prevData = voteSnap.exists ? voteSnap.data()! : null;
+      const prevValue: VoteNumericValue = normalizeValue(prevData?.value);
+      const prevTsMs = toMs(prevData?.createdAt ?? prevData?.updatedAt);
 
-      const prevVote: 'like' | 'dislike' | null =
-        voteSnap.exists && (voteSnap.data()?.vote === 'like' || voteSnap.data()?.vote === 'dislike')
-          ? (voteSnap.data()!.vote as 'like' | 'dislike')
-          : null;
+      const requestedValue: VoteNumericValue =
+        requested === 'like' ? 1 : requested === 'dislike' ? -1 : null;
+      const nextValue: VoteNumericValue =
+        requested === 'remove' || requestedValue === prevValue ? null : requestedValue;
 
-      const nextVote: 'like' | 'dislike' | null =
-        vote === 'remove' || vote === prevVote ? null : vote;
-
-      let likeCount = Math.max(0, Number(photo.likeCount ?? 0));
-      let dislikeCount = Math.max(0, Number(photo.dislikeCount ?? 0));
-
-      if (prevVote === 'like') likeCount = Math.max(0, likeCount - 1);
-      if (prevVote === 'dislike') dislikeCount = Math.max(0, dislikeCount - 1);
-      if (nextVote === 'like') likeCount += 1;
-      if (nextVote === 'dislike') dislikeCount += 1;
-
-      if (nextVote === null) {
+      if (nextValue === null) {
         if (voteSnap.exists) tx.delete(voteRef);
+      } else if (voteSnap.exists) {
+        tx.update(voteRef, {
+          value: nextValue,
+          updatedAt: FieldValue.serverTimestamp(),
+        });
       } else {
         tx.set(voteRef, {
-          photoId,
+          imageId,
           slotId,
           hostelId: photo.hostelId,
-          uid: authResult.caller.uid,
-          vote: nextVote,
+          uid,
+          value: nextValue,
+          createdAt: FieldValue.serverTimestamp(),
           updatedAt: FieldValue.serverTimestamp(),
         });
       }
 
-      // Dislikes NEVER hide a photo. Server is sole writer of counts.
-      tx.update(photoRef, {
-        likeCount,
-        dislikeCount,
-        votesUpdatedAt: FieldValue.serverTimestamp(),
-      });
+      let likesDelta = 0;
+      let dislikesDelta = 0;
+      if (prevValue === 1) likesDelta -= 1;
+      if (prevValue === -1) dislikesDelta -= 1;
+      if (nextValue === 1) likesDelta += 1;
+      if (nextValue === -1) dislikesDelta += 1;
 
-      if (menuRef && slotSnap?.exists && slotSnap.data()?.activePhotoId === photoId) {
+      if (likesDelta !== 0 || dislikesDelta !== 0) {
         tx.set(
-          menuRef,
+          shardRef,
           {
-            likeCount,
-            dislikeCount,
+            likes: FieldValue.increment(likesDelta),
+            dislikes: FieldValue.increment(dislikesDelta),
             updatedAt: FieldValue.serverTimestamp(),
           },
           { merge: true },
         );
+
+        // Update hourly vote histogram buckets (one doc per image per hour)
+        const bucketDeltas = new Map<
+          string,
+          { hourStartMs: number; likesDelta: number; dislikesDelta: number }
+        >();
+        const apply = (tsMs: number, val: 1 | -1, sign: 1 | -1) => {
+          const { key, hourStartMs } = getHourBucketKey(tsMs);
+          const cur = bucketDeltas.get(key) ?? { hourStartMs, likesDelta: 0, dislikesDelta: 0 };
+          if (val === 1) cur.likesDelta += sign;
+          else cur.dislikesDelta += sign;
+          bucketDeltas.set(key, cur);
+        };
+        if (prevValue !== null && prevTsMs !== null) apply(prevTsMs, prevValue, -1);
+        if (nextValue !== null) apply(prevTsMs ?? nowMs, nextValue, 1);
+
+        for (const [key, b] of bucketDeltas.entries()) {
+          if (b.likesDelta === 0 && b.dislikesDelta === 0) continue;
+          tx.set(
+            photoRef.collection('voteBuckets').doc(key),
+            {
+              hourStartMs: b.hourStartMs,
+              likes: FieldValue.increment(b.likesDelta),
+              dislikes: FieldValue.increment(b.dislikesDelta),
+              updatedAt: FieldValue.serverTimestamp(),
+            },
+            { merge: true },
+          );
+        }
       }
 
-      return { ok: true as const, userVote: nextVote, likeCount, dislikeCount };
+      return { ok: true as const, slotId, nextValue };
     });
 
-    if (!outcome.ok) {
-      return sendJson(res, outcome.status, { error: outcome.error });
+    if (!txOutcome.ok) {
+      return sendJson(res, txOutcome.status, { error: txOutcome.error });
     }
 
+    // Outside the vote write transaction: sum the 10 small shards and update summary fields
+    // so dashboard cards stay fresh immediately on Spark (no Blaze 1-min scheduler needed).
+    const shardsSnap = await photoRef.collection('voteShards').get();
+    let likeCount = 0;
+    let dislikeCount = 0;
+    for (const s of shardsSnap.docs) {
+      likeCount += Math.max(0, Number(s.data().likes ?? 0));
+      dislikeCount += Math.max(0, Number(s.data().dislikes ?? 0));
+    }
+    likeCount = Math.max(0, Math.round(likeCount));
+    dislikeCount = Math.max(0, Math.round(dislikeCount));
+    const totalVotes = likeCount + dislikeCount;
+    const likePercent = totalVotes > 0 ? Math.round((likeCount / totalVotes) * 100) : 0;
+
+    // Dislikes NEVER hide a photo. Server is sole writer of summary counters.
+    await photoRef.update({
+      likeCount,
+      dislikeCount,
+      totalVotes,
+      likePercent,
+      votesDirty: false,
+      votesUpdatedAt: FieldValue.serverTimestamp(),
+    });
+
+    if (txOutcome.slotId) {
+      const slotSnap = await db.collection('photoSlots').doc(txOutcome.slotId).get();
+      if (slotSnap.exists && slotSnap.data()?.activePhotoId === imageId) {
+        await db
+          .collection('dailyMenus')
+          .doc(txOutcome.slotId)
+          .set(
+            {
+              likeCount,
+              dislikeCount,
+              totalVotes,
+              likePercent,
+              updatedAt: FieldValue.serverTimestamp(),
+            },
+            { merge: true },
+          );
+      }
+    }
+
+    const userVote = txOutcome.nextValue === 1 ? 'like' : txOutcome.nextValue === -1 ? 'dislike' : null;
     return sendJson(res, 200, {
-      photoId,
-      userVote: outcome.userVote,
-      likeCount: outcome.likeCount,
-      dislikeCount: outcome.dislikeCount,
+      imageId,
+      photoId: imageId,
+      value: txOutcome.nextValue,
+      userVote,
+      likeCount,
+      dislikeCount,
+      totalVotes,
+      likePercent,
     });
   } catch (err) {
     console.error('[api/vote-photo]', err);

@@ -99,6 +99,25 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/foodReviews/$(reviewId)).data.hostelId;
     }
 
+    function isVoteableActivePhoto(imageId, hostelId) {
+      let photoPath = /databases/$(database)/documents/foodImages/$(imageId);
+      return imageId is string
+        && exists(photoPath)
+        && get(photoPath).data.status == 'active'
+        && get(photoPath).data.expiresAt > request.time
+        && get(photoPath).data.hostelId == hostelId
+        && get(photoPath).data.uploadedBy != request.auth.uid;
+    }
+
+    function canReadPhotoMeta(imageId) {
+      let photoPath = /databases/$(database)/documents/foodImages/$(imageId);
+      return isAnyAdmin()
+        || (canBrowseMenus()
+          && exists(photoPath)
+          && get(photoPath).data.status == 'active'
+          && get(photoPath).data.hostelId == myHostelId());
+    }
+
     function isValidActiveHostel(hostelId, category) {
       let hostelPath = /databases/$(database)/documents/hostels/$(hostelId);
       return hostelId is string
@@ -276,7 +295,42 @@ service cloud.firestore {
     }
 
     // --------------------------------------------------------------------------
-    // Photo like/dislike votes: doc ID = ${photoId}_${uid}; server-only write.
+    // Canonical photo like/dislike votes: imageVotes/{imageId}_{uid}
+    // value: 1 (like) or -1 (dislike).
+    // Strictly enforced: verified, non-suspended, non-pending, same hostel,
+    // active & non-expired photo, NO self-vote. Counters/shards server-only.
+    // --------------------------------------------------------------------------
+    match /imageVotes/{voteId} {
+      allow read: if isAnyAdmin()
+        || (canBrowseMenus() && (
+          resource.data.uid == request.auth.uid
+          || resource.data.hostelId == myHostelId()
+        ));
+      allow create: if isActiveVerified()
+        && request.resource.data.keys().hasOnly([
+          'imageId', 'slotId', 'hostelId', 'uid', 'value', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.imageId is string
+        && voteId == request.resource.data.imageId + '_' + request.auth.uid
+        && request.resource.data.hostelId == myHostelId()
+        && request.resource.data.value in [1, -1]
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && isVoteableActivePhoto(request.resource.data.imageId, request.resource.data.hostelId);
+      allow update: if isActiveVerified()
+        && resource.data.uid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['value', 'updatedAt'])
+        && request.resource.data.value in [1, -1]
+        && request.resource.data.updatedAt == request.time
+        && isVoteableActivePhoto(resource.data.imageId, resource.data.hostelId);
+      allow delete: if isActiveVerified()
+        && resource.data.uid == request.auth.uid
+        && isVoteableActivePhoto(resource.data.imageId, resource.data.hostelId);
+    }
+
+    // --------------------------------------------------------------------------
+    // Legacy photoVotes collection (read-only archive; replaced by imageVotes).
     // --------------------------------------------------------------------------
     match /photoVotes/{voteId} {
       allow read: if isAnyAdmin()
@@ -363,6 +417,18 @@ service cloud.firestore {
           && resource.data.status == 'active'
           && resource.data.hostelId == myHostelId());
       allow write: if false;
+
+      // Distributed vote counter shards (0..9) — server-only writes, same-hostel reads.
+      match /voteShards/{shardId} {
+        allow read: if canReadPhotoMeta(imageId);
+        allow write: if false;
+      }
+
+      // Hourly vote histogram buckets — server-only writes, same-hostel reads.
+      match /voteBuckets/{bucketId} {
+        allow read: if canReadPhotoMeta(imageId);
+        allow write: if false;
+      }
     }
 
     // Announcements placeholder collection (read-only for verified users; Super Admin writes)

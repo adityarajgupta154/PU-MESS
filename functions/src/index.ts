@@ -27,6 +27,7 @@ export {
 export { setUserHostel } from './hostels';
 export { flagMealStatus } from './menus';
 export { onFoodReviewWritten, onReviewVoteWritten } from './reviews';
+export { onImageVoteWritten, rollupPhotoVotes } from './votes';
 export {
   cleanupExpiredImages,
   getUploadSignature,

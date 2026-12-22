@@ -65,6 +65,8 @@ export interface DailyMenu {
   activePhotoExpiresAtMs?: number | null;
   likeCount: number;
   dislikeCount: number;
+  totalVotes?: number;
+  likePercent?: number;
   commentCount: number;
   hiddenUploaderUids?: string[];
   createdBy: string;
@@ -88,8 +90,17 @@ export interface MealPhoto {
   status: ImageStatus;
   likeCount: number;
   dislikeCount: number;
+  totalVotes?: number;
+  likePercent?: number;
   commentCount: number;
   reportCount: number;
+}
+
+export interface VoteBucket {
+  id: string;
+  hourStartMs: number;
+  likes: number;
+  dislikes: number;
 }
 
 export interface PhotoComment {
@@ -101,6 +112,10 @@ export interface PhotoComment {
   authorNickname: string;
   authorVerified: boolean;
   authorHostelId?: string;
+  isUploaderReview?: boolean;
+  helpfulCount?: number;
+  photoExpiresAtMs?: number | null;
+  photoThumbnailUrl?: string | null;
   comment: string;
   status: ReviewStatus;
   createdAtMs: number;

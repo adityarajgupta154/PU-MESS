@@ -1,11 +1,16 @@
-import { Flag, Pencil } from 'lucide-react';
+import { useState } from 'react';
+import { Camera, Flag, Pencil } from 'lucide-react';
 import { Card, StatusBadge, VerificationBadge } from '@/components/ui';
+import { buildCloudinaryUrl } from '@/lib/cloudinaryUrl';
+import { cn } from '@/lib/cn';
 import type { PhotoComment } from '@/types/domain';
 import { formatRelativeTime, getEditMinutesRemaining } from './helpers';
 
 interface ReviewCardProps {
   comment: PhotoComment;
   isMine: boolean;
+  isPinned?: boolean;
+  thumbnailUrl?: string | null;
   onEdit?: () => void;
   onReport?: (commentId: string) => void;
 }
@@ -13,19 +18,50 @@ interface ReviewCardProps {
 /**
  * Renders user comment text strictly as React text nodes (never dangerouslySetInnerHTML).
  * Author nickname & verified badge come from server-set snapshot fields — zero users/{uid} reads.
+ * When pinned (active uploader review within 72h), shows "Photo by [nickname]" badge & thumbnail.
  */
-export function ReviewCard({ comment, isMine, onEdit, onReport }: ReviewCardProps) {
+export function ReviewCard({
+  comment,
+  isMine,
+  isPinned = false,
+  thumbnailUrl,
+  onEdit,
+  onReport,
+}: ReviewCardProps) {
   const canEdit = isMine && getEditMinutesRemaining(comment.editableUntilMs) > 0;
+  const [thumbFailed, setThumbFailed] = useState(false);
+  const showThumb = Boolean(isPinned && thumbnailUrl && !thumbFailed);
 
   return (
-    <Card variant="flat" padding="md" className="space-y-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="truncate text-sm font-semibold text-charcoal">
-            {comment.authorNickname}
-          </span>
-          {isMine && <StatusBadge tone="neutral">You</StatusBadge>}
-          {comment.authorVerified && <VerificationBadge status="verified" />}
+    <Card
+      variant={isPinned ? 'emphasized' : 'flat'}
+      padding="md"
+      className={cn('space-y-2.5', isPinned && 'border-l-4 border-l-burgundy')}
+    >
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          {showThumb && thumbnailUrl && (
+            <img
+              src={buildCloudinaryUrl(thumbnailUrl, 160)}
+              alt={`Photo by ${comment.authorNickname}`}
+              loading="lazy"
+              decoding="async"
+              onError={() => setThumbFailed(true)}
+              className="h-10 w-10 shrink-0 rounded-lg bg-cream-deep object-cover"
+            />
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="truncate text-sm font-semibold text-charcoal">
+              {comment.authorNickname}
+            </span>
+            {isMine && <StatusBadge tone="neutral">You</StatusBadge>}
+            {comment.authorVerified && <VerificationBadge status="verified" />}
+            {isPinned && (
+              <StatusBadge tone="burgundy" icon={<Camera className="h-3 w-3" />}>
+                Photo by {comment.authorNickname}
+              </StatusBadge>
+            )}
+          </div>
         </div>
         <p className="text-xs tabular-nums text-charcoal-subtle">
           {formatRelativeTime(comment.createdAtMs)}

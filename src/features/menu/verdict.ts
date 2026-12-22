@@ -1,6 +1,8 @@
 import type { BadgeTone } from '@/components/ui';
 import type { DailyMenu } from '@/types/domain';
 
+export const MIN_VERDICT_VOTES = 5;
+
 export type VerdictKey = 'great' | 'okay' | 'skip' | 'not_enough' | 'finished' | 'not_served';
 
 export interface MealVerdict {
@@ -13,6 +15,7 @@ export interface MealVerdict {
   likeCount: number;
   dislikeCount: number;
   totalVotes: number;
+  votesNeeded: number;
 }
 
 export function computeLikePercentage(likeCount: number, dislikeCount: number): number {
@@ -24,11 +27,28 @@ export function computeLikePercentage(likeCount: number, dislikeCount: number): 
 }
 
 /**
+ * Aggregates reactions across all active photos of a meal.
+ */
+export function aggregateMealReaction(
+  photos: Array<{ likeCount?: number; dislikeCount?: number }>,
+): { likeCount: number; dislikeCount: number; totalVotes: number; likePercent: number } {
+  let likeCount = 0;
+  let dislikeCount = 0;
+  for (const p of photos) {
+    likeCount += Math.max(0, Math.floor(Number(p.likeCount ?? 0)));
+    dislikeCount += Math.max(0, Math.floor(Number(p.dislikeCount ?? 0)));
+  }
+  const totalVotes = likeCount + dislikeCount;
+  const likePercent = computeLikePercentage(likeCount, dislikeCount);
+  return { likeCount, dislikeCount, totalVotes, likePercent };
+}
+
+/**
  * Computes "Should I go?" strictly from server-authoritative like/dislike counts:
  * - Great: 75%+
  * - Okay: 50–74%
  * - Skip: below 50%
- * - Not enough votes: fewer than 3 votes
+ * - Not enough votes: fewer than 5 votes (with progress hint)
  */
 export function computeMealVerdict(
   input:
@@ -41,6 +61,7 @@ export function computeMealVerdict(
   const dislikeCount = Math.max(0, Math.floor(Number(input?.dislikeCount ?? 0)));
   const totalVotes = likeCount + dislikeCount;
   const likePercent = computeLikePercentage(likeCount, dislikeCount);
+  const votesNeeded = Math.max(0, MIN_VERDICT_VOTES - totalVotes);
 
   if (input?.status === 'not_served') {
     return {
@@ -53,6 +74,7 @@ export function computeMealVerdict(
       likeCount,
       dislikeCount,
       totalVotes,
+      votesNeeded,
     };
   }
 
@@ -70,23 +92,25 @@ export function computeMealVerdict(
       likeCount,
       dislikeCount,
       totalVotes,
+      votesNeeded,
     };
   }
 
-  if (totalVotes < 3) {
+  if (totalVotes < MIN_VERDICT_VOTES) {
     return {
       key: 'not_enough',
       label: 'Not enough votes',
       headline: 'Not enough votes yet',
       detail:
         totalVotes === 0
-          ? 'Vote Like or Dislike once today’s food photo is up.'
-          : `${totalVotes} vote${totalVotes === 1 ? '' : 's'} so far — need at least 3 for a verdict.`,
+          ? `No votes yet, be the first. ${votesNeeded} more votes needed.`
+          : `${votesNeeded} more vote${votesNeeded === 1 ? '' : 's'} needed for a verdict.`,
       tone: 'neutral',
       likePercent,
       likeCount,
       dislikeCount,
       totalVotes,
+      votesNeeded,
     };
   }
 
@@ -101,6 +125,7 @@ export function computeMealVerdict(
       likeCount,
       dislikeCount,
       totalVotes,
+      votesNeeded: 0,
     };
   }
 
@@ -115,6 +140,7 @@ export function computeMealVerdict(
       likeCount,
       dislikeCount,
       totalVotes,
+      votesNeeded: 0,
     };
   }
 
@@ -128,5 +154,6 @@ export function computeMealVerdict(
     likeCount,
     dislikeCount,
     totalVotes,
+    votesNeeded: 0,
   };
 }

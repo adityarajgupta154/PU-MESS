@@ -10,6 +10,7 @@ import {
 import { Card, MealStatusBadge, StatusBadge } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { buildCloudinarySrcSet, buildCloudinaryUrl } from '@/lib/cloudinaryUrl';
+import { VoteReactionBar } from '@/features/reviews/VoteReactionBar';
 import type { DailyMenu, MealType } from '@/types/domain';
 import { MEAL_LABELS, buildMenuId, formatTimeWindow } from './istTime';
 import { computeMealVerdict } from './verdict';
@@ -138,30 +139,35 @@ export function MealCard({
             )}
           </div>
 
-          <div className="flex items-center justify-between gap-2 border-t border-cream-border pt-3">
-            {hasActivePhoto ? (
-              <div className="inline-flex items-center gap-3 text-xs tabular-nums text-charcoal-muted">
-                <span className="inline-flex items-center gap-1 font-semibold text-sage-text">
-                  <ThumbsUp className="h-3.5 w-3.5" aria-hidden="true" />
-                  {likeCount}
-                </span>
-                <span className="inline-flex items-center gap-1 font-semibold text-danger-text">
-                  <ThumbsDown className="h-3.5 w-3.5" aria-hidden="true" />
-                  {dislikeCount}
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
-                  {commentCount}
-                </span>
-              </div>
-            ) : (
-              <span className="text-xs text-charcoal-subtle">No photo yet</span>
+          <div className="space-y-2.5 border-t border-cream-border pt-3">
+            {hasActivePhoto && (
+              <VoteReactionBar likeCount={likeCount} dislikeCount={dislikeCount} compact />
             )}
+            <div className="flex items-center justify-between gap-2">
+              {hasActivePhoto ? (
+                <div className="inline-flex items-center gap-3 text-xs tabular-nums text-charcoal-muted">
+                  <span className="inline-flex items-center gap-1 font-semibold text-sage-text">
+                    <ThumbsUp className="h-3.5 w-3.5" aria-hidden="true" />
+                    {likeCount}
+                  </span>
+                  <span className="inline-flex items-center gap-1 font-semibold text-burgundy">
+                    <ThumbsDown className="h-3.5 w-3.5" aria-hidden="true" />
+                    {dislikeCount}
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                    {commentCount}
+                  </span>
+                </div>
+              ) : (
+                <span className="text-xs text-charcoal-subtle">No photo yet</span>
+              )}
 
-            <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-burgundy">
-              {hasActivePhoto ? 'Vote' : 'Open'}
-              <ChevronRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" />
-            </span>
+              <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-burgundy">
+                {hasActivePhoto ? 'Vote' : 'Open'}
+                <ChevronRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" />
+              </span>
+            </div>
           </div>
         </div>
       </Card>

@@ -28,7 +28,7 @@ function verdictFromVotes({ likeCount, dislikeCount, status = 'available' }) {
   if (status === 'not_served') return 'not_served';
   if (status === 'finished') return 'finished';
   const total = likeCount + dislikeCount;
-  if (total < 3) return 'not_enough';
+  if (total < 5) return 'not_enough';
   const pct = Math.round((likeCount / total) * 100);
   if (pct >= 75) return 'great';
   if (pct >= 50) return 'okay';
@@ -55,14 +55,15 @@ test('sample menu seed creates valid date_hostelId_mealType IDs and shared menuG
   assert.notEqual(shastriLunch.hostelId, shastriBLunch.hostelId);
 });
 
-test('Should I go? verdict uses like percentage thresholds (75%+, 50-74%, <50%, <3 votes)', () => {
-  assert.equal(verdictFromVotes({ likeCount: 3, dislikeCount: 0 }), 'great'); // 100%
-  assert.equal(verdictFromVotes({ likeCount: 3, dislikeCount: 1 }), 'great'); // 75%
-  assert.equal(verdictFromVotes({ likeCount: 2, dislikeCount: 1 }), 'okay'); // 67%
-  assert.equal(verdictFromVotes({ likeCount: 2, dislikeCount: 2 }), 'okay'); // 50%
-  assert.equal(verdictFromVotes({ likeCount: 1, dislikeCount: 2 }), 'skip'); // 33%
+test('Should I go? verdict uses like percentage thresholds (75%+, 50-74%, <50%, <5 votes)', () => {
+  assert.equal(verdictFromVotes({ likeCount: 5, dislikeCount: 0 }), 'great'); // 100%
+  assert.equal(verdictFromVotes({ likeCount: 6, dislikeCount: 2 }), 'great'); // 75%
+  assert.equal(verdictFromVotes({ likeCount: 3, dislikeCount: 2 }), 'okay'); // 60%
+  assert.equal(verdictFromVotes({ likeCount: 3, dislikeCount: 3 }), 'okay'); // 50%
+  assert.equal(verdictFromVotes({ likeCount: 2, dislikeCount: 3 }), 'skip'); // 40%
   assert.equal(verdictFromVotes({ likeCount: 0, dislikeCount: 10 }), 'skip'); // 0%
-  assert.equal(verdictFromVotes({ likeCount: 2, dislikeCount: 0 }), 'not_enough'); // < 3
+  assert.equal(verdictFromVotes({ likeCount: 4, dislikeCount: 0 }), 'not_enough'); // < 5
+  assert.equal(verdictFromVotes({ likeCount: 2, dislikeCount: 0 }), 'not_enough'); // < 5
   assert.equal(verdictFromVotes({ likeCount: 0, dislikeCount: 0 }), 'not_enough'); // 0
   assert.equal(verdictFromVotes({ likeCount: 10, dislikeCount: 0, status: 'finished' }), 'finished');
   assert.equal(verdictFromVotes({ likeCount: 0, dislikeCount: 0, status: 'not_served' }), 'not_served');

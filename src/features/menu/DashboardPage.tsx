@@ -18,18 +18,11 @@ import { cardStaggerContainer, cardStaggerItem } from '@/components/motion/prese
 import { ROUTES } from '@/lib/constants';
 import { useAuth } from '@/features/auth/AuthContext';
 import { resolveHostelName } from '@/features/hostels/useHostels';
-import {
-  MEAL_LABELS,
-  MEAL_ORDER,
-  buildMenuId,
-  formatTime12h,
-  getIstDisplayDate,
-  getServingMealInfo,
-  resolveMealTimes,
-} from './istTime';
+import { MEAL_LABELS, MEAL_ORDER, buildMenuId, formatTime12h, getIstDisplayDate, getServingMealInfo, resolveMealTimes } from './istTime';
 import { MealCard } from './MealCard';
 import { useDailyMenus } from './useDailyMenus';
 import { computeMealVerdict } from './verdict';
+import { VoteReactionBar } from '@/features/reviews/VoteReactionBar';
 
 export function DashboardPage() {
   const { profile, isPending, signOut } = useAuth();
@@ -227,6 +220,14 @@ export function DashboardPage() {
                   {featuredVerdict.headline}
                 </h2>
                 <p className="text-sm text-charcoal-muted">{featuredVerdict.detail}</p>
+                {featuredVerdict.totalVotes > 0 && (
+                  <VoteReactionBar
+                    likeCount={featuredVerdict.likeCount}
+                    dislikeCount={featuredVerdict.dislikeCount}
+                    compact
+                    className="max-w-xs pt-1"
+                  />
+                )}
               </div>
 
               <div className="flex shrink-0 items-center gap-4">

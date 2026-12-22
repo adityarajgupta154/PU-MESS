@@ -6,10 +6,12 @@ import {
   Clock,
   Flag,
   ShieldAlert,
+  Sparkles,
   ThumbsDown,
   ThumbsUp,
   Trash2,
 } from 'lucide-react';
+import { deleteDoc, doc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import {
   Button,
   Card,
@@ -25,6 +27,7 @@ import {
 } from '@/components/ui';
 import { PageMotion } from '@/components/motion/PageMotion';
 import { callFreeApi } from '@/lib/apiClient';
+import { db } from '@/lib/firebase';
 import { env } from '@/lib/env';
 import { cn } from '@/lib/cn';
 import { ROUTES } from '@/lib/constants';
@@ -36,12 +39,16 @@ import {
   formatTimeWindow,
   isMealWindowOpenNow,
 } from '@/features/menu/istTime';
-import { computeMealVerdict } from '@/features/menu/verdict';
+import { aggregateMealReaction, computeMealVerdict } from '@/features/menu/verdict';
 import { formatRelativeTime } from './helpers';
 import { ReportModal } from './ReportModal';
 import { ReviewCard } from './ReviewCard';
 import { ReviewForm } from './ReviewForm';
+import { VoteReactionBar } from './VoteReactionBar';
+import { VoteStatsSheet } from './VoteStatsSheet';
 import { useMealDetail } from './useMealDetail';
+
+const USE_DIRECT_IMAGE_VOTES = import.meta.env.VITE_USE_DIRECT_IMAGE_VOTES === 'true';
 
 export function MealDetailPage() {
   const { mealId } = useParams<{ mealId: string }>();
@@ -53,6 +60,12 @@ export function MealDetailPage() {
     wrongHostel,
     activePhoto,
     setActivePhoto,
+    shardTotals,
+    shardsLoading,
+    shardsError,
+    retryShards,
+    pinnedComments,
+    regularComments,
     comments,
     commentsLoading,
     commentsError,
@@ -70,8 +83,13 @@ export function MealDetailPage() {
   } = useMealDetail(mealId, profile?.uid, profile?.hostelId);
 
   const [reportOpen, setReportOpen] = useState(false);
+  const [statsOpen, setStatsOpen] = useState(false);
   const [voting, setVoting] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [optimisticDelta, setOptimisticDelta] = useState<{ likes: number; dislikes: number }>({
+    likes: 0,
+    dislikes: 0,
+  });
 
   if (loading) {
     return (
@@ -116,40 +134,90 @@ export function MealDetailPage() {
   const windowOpen =
     env.bypassMealWindow || isMealWindowOpenNow({ [menu.mealType]: mealTimes }, menu.mealType);
   const isUploader = Boolean(activePhoto && profile && activePhoto.uploadedBy === profile.uid);
-  const verdict = computeMealVerdict(
-    activePhoto
-      ? {
-          likeCount: activePhoto.likeCount,
-          dislikeCount: activePhoto.dislikeCount,
-          status: menu.status,
-        }
-      : { likeCount: 0, dislikeCount: 0, status: menu.status },
+
+  // Prefer live distributed shard sum when present; otherwise use summary doc counts + optimistic delta
+  const baseLikes = shardTotals.hasShards
+    ? shardTotals.likeCount
+    : (activePhoto?.likeCount ?? 0);
+  const baseDislikes = shardTotals.hasShards
+    ? shardTotals.dislikeCount
+    : (activePhoto?.dislikeCount ?? 0);
+  const liveLikes = Math.max(0, baseLikes + optimisticDelta.likes);
+  const liveDislikes = Math.max(0, baseDislikes + optimisticDelta.dislikes);
+
+  const mealReaction = aggregateMealReaction(
+    activePhoto ? [{ likeCount: liveLikes, dislikeCount: liveDislikes }] : [],
   );
+  const verdict = computeMealVerdict({
+    likeCount: mealReaction.likeCount,
+    dislikeCount: mealReaction.dislikeCount,
+    status: menu.status,
+  });
 
   async function handleVote(choice: 'like' | 'dislike') {
-    if (!activePhoto || isUploader || voting) return;
+    if (!activePhoto || !profile || isUploader || isPending || voting) return;
     setVoting(true);
-    const nextAction = myVote === choice ? 'remove' : choice;
+
+    const prevVote = myVote;
+    const nextAction = prevVote === choice ? 'remove' : choice;
+    const nextVote: 'like' | 'dislike' | null = nextAction === 'remove' ? null : choice;
+
+    const likesDelta = (nextVote === 'like' ? 1 : 0) - (prevVote === 'like' ? 1 : 0);
+    const dislikesDelta = (nextVote === 'dislike' ? 1 : 0) - (prevVote === 'dislike' ? 1 : 0);
+
+    // Immediate optimistic update
+    setMyVote(nextVote);
+    setOptimisticDelta({ likes: likesDelta, dislikes: dislikesDelta });
+
     try {
-      const res = await callFreeApi<{
-        userVote: 'like' | 'dislike' | null;
-        likeCount: number;
-        dislikeCount: number;
-      }>('/api/vote-photo', {
-        photoId: activePhoto.id,
-        vote: nextAction,
-      });
-      setMyVote(res.userVote);
-      setActivePhoto((prev) =>
-        prev
-          ? {
-              ...prev,
-              likeCount: res.likeCount,
-              dislikeCount: res.dislikeCount,
-            }
-          : prev,
-      );
+      if (USE_DIRECT_IMAGE_VOTES) {
+        const voteRef = doc(db, 'imageVotes', `${activePhoto.id}_${profile.uid}`);
+        if (nextVote === null) {
+          await deleteDoc(voteRef);
+        } else if (prevVote === null) {
+          await setDoc(voteRef, {
+            imageId: activePhoto.id,
+            slotId: activePhoto.slotId,
+            hostelId: activePhoto.hostelId,
+            uid: profile.uid,
+            value: nextVote === 'like' ? 1 : -1,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          await updateDoc(voteRef, {
+            value: nextVote === 'like' ? 1 : -1,
+            updatedAt: serverTimestamp(),
+          });
+        }
+        // Shard listener updates live totals shortly after trigger runs
+        setOptimisticDelta({ likes: 0, dislikes: 0 });
+      } else {
+        const res = await callFreeApi<{
+          userVote: 'like' | 'dislike' | null;
+          likeCount: number;
+          dislikeCount: number;
+        }>('/api/vote-photo', {
+          imageId: activePhoto.id,
+          photoId: activePhoto.id,
+          vote: nextAction,
+        });
+        setMyVote(res.userVote);
+        setActivePhoto((prev) =>
+          prev
+            ? {
+                ...prev,
+                likeCount: res.likeCount,
+                dislikeCount: res.dislikeCount,
+              }
+            : prev,
+        );
+        setOptimisticDelta({ likes: 0, dislikes: 0 });
+      }
     } catch (err) {
+      // Revert optimistic update cleanly on failure
+      setMyVote(prevVote);
+      setOptimisticDelta({ likes: 0, dislikes: 0 });
       showToast({
         tone: 'error',
         title: 'Could not save vote',
@@ -216,6 +284,20 @@ export function MealDetailPage() {
           <p className="text-sm leading-relaxed text-charcoal">{menu.foodItems.join(' · ')}</p>
         )}
       </header>
+
+      {/* Meal-level Food reaction summary feeding "Should I go?" verdict */}
+      {activePhoto && (
+        <Card variant="flat" padding="md" className="space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-charcoal-muted">
+              Food reaction · Should I go?
+            </h2>
+            <StatusBadge tone={verdict.tone}>{verdict.label}</StatusBadge>
+          </div>
+          <p className="font-serif text-xl font-semibold text-charcoal">{verdict.headline}</p>
+          <p className="text-xs text-charcoal-muted">{verdict.detail}</p>
+        </Card>
+      )}
 
       {isPending && (
         <div
@@ -303,72 +385,85 @@ export function MealDetailPage() {
                     {windowOpen ? 'Delete photo' : 'Delete closed'}
                   </Button>
                 ) : (
-                  <button
-                    type="button"
-                    onClick={() => setReportOpen(true)}
-                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3 text-xs font-medium text-charcoal-muted transition-colors hover:bg-danger-soft hover:text-danger-text"
-                  >
-                    <Flag className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Report wrong photo</span>
-                  </button>
+                  !isPending && (
+                    <button
+                      type="button"
+                      onClick={() => setReportOpen(true)}
+                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3 text-xs font-medium text-charcoal-muted transition-colors hover:bg-danger-soft hover:text-danger-text"
+                    >
+                      <Flag className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Report wrong photo</span>
+                    </button>
+                  )
                 )}
               </div>
 
-              {/* Like / Dislike verdict controls (hidden upload button when filled) */}
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-cream-border pt-4">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <button
-                    type="button"
-                    disabled={isUploader || voting}
-                    aria-pressed={myVote === 'like'}
-                    onClick={() => void handleVote('like')}
-                    className={cn(
-                      'inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-4 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60',
-                      myVote === 'like'
-                        ? 'border-sage bg-sage text-white'
-                        : 'border-cream-border bg-cream text-charcoal hover:border-sage hover:text-sage-text',
-                    )}
-                  >
-                    <ThumbsUp className="h-4 w-4" aria-hidden="true" />
-                    <span>Like</span>
-                    <span className="tabular-nums">({activePhoto.likeCount})</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={isUploader || voting}
-                    aria-pressed={myVote === 'dislike'}
-                    onClick={() => void handleVote('dislike')}
-                    className={cn(
-                      'inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-4 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60',
-                      myVote === 'dislike'
-                        ? 'border-danger bg-danger text-white'
-                        : 'border-cream-border bg-cream text-charcoal hover:border-danger hover:text-danger-text',
-                    )}
-                  >
-                    <ThumbsDown className="h-4 w-4" aria-hidden="true" />
-                    <span>Dislike</span>
-                    <span className="tabular-nums">({activePhoto.dislikeCount})</span>
-                  </button>
-                </div>
-
-                <div className="text-right">
-                  <p className="font-serif text-xl font-semibold tabular-nums text-charcoal">
-                    {verdict.totalVotes > 0 ? `${verdict.likePercent}% liked` : 'No votes yet'}
-                  </p>
-                  <p className="text-xs text-charcoal-muted">
-                    {verdict.totalVotes} vote{verdict.totalVotes === 1 ? '' : 's'} · {verdict.label}
-                  </p>
-                </div>
+              {/* Live Like vs Dislike split bar + See stats trigger */}
+              <div className="border-t border-cream-border pt-4">
+                <VoteReactionBar
+                  likeCount={liveLikes}
+                  dislikeCount={liveDislikes}
+                  loading={shardsLoading && !shardTotals.hasShards && activePhoto.likeCount + activePhoto.dislikeCount === 0}
+                  error={shardsError}
+                  onRetry={retryShards}
+                  onOpenStats={() => setStatsOpen(true)}
+                />
               </div>
 
-              {isUploader && (
-                <p className="text-xs text-charcoal-subtle">
-                  You uploaded this photo, so voting is disabled for your own submission.
-                </p>
-              )}
+              {/* Vote buttons OR own-photo disabled message */}
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                {isUploader ? (
+                  <p className="text-xs font-medium text-charcoal-muted">
+                    You uploaded this photo, voting is disabled.
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <button
+                      type="button"
+                      disabled={isPending || voting}
+                      aria-pressed={myVote === 'like'}
+                      onClick={() => void handleVote('like')}
+                      className={cn(
+                        'inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-4 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60',
+                        myVote === 'like'
+                          ? 'border-sage bg-sage text-white'
+                          : 'border-cream-border bg-cream text-charcoal hover:border-sage hover:text-sage-text',
+                      )}
+                    >
+                      <ThumbsUp className="h-4 w-4" aria-hidden="true" />
+                      <span>Like</span>
+                      <span className="tabular-nums">({liveLikes})</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={isPending || voting}
+                      aria-pressed={myVote === 'dislike'}
+                      onClick={() => void handleVote('dislike')}
+                      className={cn(
+                        'inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-4 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60',
+                        myVote === 'dislike'
+                          ? 'border-burgundy bg-burgundy text-white'
+                          : 'border-cream-border bg-cream text-charcoal hover:border-burgundy hover:text-burgundy',
+                      )}
+                    >
+                      <ThumbsDown className="h-4 w-4" aria-hidden="true" />
+                      <span>Dislike</span>
+                      <span className="tabular-nums">({liveDislikes})</span>
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
           </Card>
+
+          {/* Gentle optional prompt for uploader when they haven't added a review yet */}
+          {isUploader && !myComment && !isPending && (
+            <div className="flex items-start gap-2.5 rounded-xl border border-amber-border bg-amber-soft px-4 py-3 text-sm text-amber-text">
+              <Sparkles className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <p>Add your review so others know what this photo is about.</p>
+            </div>
+          )}
 
           {/* Optional single comment form (hidden while pending approval) */}
           {!isPending && (
@@ -377,7 +472,7 @@ export function MealDetailPage() {
             </div>
           )}
 
-          {/* Hostel-specific real-time comments list (count & list share the same source) */}
+          {/* Hostel-specific real-time comments list (pinned uploader reviews first, then rest) */}
           <section aria-label="Student comments" className="space-y-4">
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-serif text-2xl font-semibold text-charcoal">
@@ -415,7 +510,24 @@ export function MealDetailPage() {
               />
             ) : (
               <div className="space-y-3">
-                {comments.map((comment) => (
+                {pinnedComments.map((comment) => (
+                  <ReviewCard
+                    key={comment.id}
+                    comment={comment}
+                    isMine={comment.uid === profile?.uid}
+                    isPinned
+                    thumbnailUrl={
+                      comment.photoThumbnailUrl ??
+                      (comment.photoId === activePhoto.id ? activePhoto.imageUrl : null)
+                    }
+                    onEdit={() => {
+                      document
+                        .getElementById('comment-form')
+                        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }}
+                  />
+                ))}
+                {regularComments.map((comment) => (
                   <ReviewCard
                     key={comment.id}
                     comment={comment}
@@ -437,6 +549,15 @@ export function MealDetailPage() {
               </div>
             )}
           </section>
+
+          <VoteStatsSheet
+            open={statsOpen}
+            onClose={() => setStatsOpen(false)}
+            imageId={activePhoto.id}
+            likeCount={liveLikes}
+            dislikeCount={liveDislikes}
+            uploadedAtMs={activePhoto.uploadedAtMs}
+          />
 
           <ReportModal
             open={reportOpen}

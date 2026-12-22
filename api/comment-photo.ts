@@ -119,6 +119,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
       const editableUntilMs = nowMs + COMMENT_EDIT_WINDOW_MS;
       const nextCount = Math.max(0, Number(photo.commentCount ?? 0)) + 1;
+      const isUploaderReview = photo.uploadedBy === authResult.caller.uid;
 
       tx.set(commentRef, {
         photoId,
@@ -128,6 +129,10 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         authorNickname: authResult.caller.nickname,
         authorVerified: true,
         authorHostelId: authResult.caller.hostelId,
+        isUploaderReview,
+        helpfulCount: 0,
+        photoExpiresAt: photo.expiresAt ?? null,
+        photoThumbnailUrl: isUploaderReview ? String(photo.imageUrl ?? '') : null,
         comment,
         status: 'visible',
         createdAt: FieldValue.serverTimestamp(),
