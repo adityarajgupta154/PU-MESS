@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, Eye, EyeOff, Lock, Mail } from 'lucide-react';
 import { useToast } from '@/components/ui';
-import { ROUTES } from '@/lib/constants';
+import { APP_NAME, ROUTES } from '@/lib/constants';
 import { useAuth } from './AuthContext';
 import {
   isParulEmail,
@@ -34,20 +34,6 @@ function GoogleLogo() {
         d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
       />
     </svg>
-  );
-}
-
-function ParulWordmark() {
-  return (
-    <div className="select-none text-left leading-none">
-      <div className="flex items-start font-sans text-[1.15rem] font-extrabold tracking-[-0.03em] text-[#812F35] sm:text-[1.4rem]">
-        <span>Parul</span>
-        <span className="ml-0.5 mt-0.5 text-[0.55rem] font-bold">®</span>
-      </div>
-      <div className="-mt-0.5 font-sans text-[0.98rem] font-medium tracking-[-0.015em] text-[#812F35] sm:text-[1.18rem]">
-        University
-      </div>
-    </div>
   );
 }
 
@@ -238,10 +224,17 @@ export function LoginPage() {
         <header className="flex items-start justify-between gap-4 pt-[env(safe-area-inset-top)]">
           <Link
             to={ROUTES.welcome}
-            className="flex items-center gap-3.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-burgundy lg:ml-6 lg:mt-6"
+            className="flex items-center gap-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-burgundy lg:ml-4 lg:mt-4"
           >
-            <ParulWordmark />
-            <span className="hidden h-9 w-px bg-burgundy/25 lg:inline-block" aria-hidden="true" />
+            <img
+              src="/images/home/pu-mess-logo.png"
+              alt={APP_NAME}
+              className="h-11 w-auto shrink-0 object-contain drop-shadow-sm sm:h-12 lg:h-14"
+            />
+            <span className="hidden h-7 w-px bg-burgundy/25 lg:inline-block" aria-hidden="true" />
+            <span className="hidden font-serif text-lg font-semibold tracking-[-0.015em] text-burgundy lg:inline">
+              {APP_NAME}
+            </span>
           </Link>
 
           <Link
