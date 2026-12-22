@@ -445,38 +445,9 @@ export function WelcomePage() {
           ))}
         </motion.div>
 
-        {/* Bottom-left playful cloche doodle + disclaimer footer */}
-        <footer className="relative z-20 mt-6 flex flex-col gap-3 sm:mt-8 sm:flex-row sm:items-end sm:gap-8 lg:pl-4">
-          <svg
-            viewBox="0 0 88 76"
-            aria-hidden="true"
-            className="hidden h-[66px] w-[76px] shrink-0 sm:block"
-          >
-            <path
-              d="M18,22 L10,12 M26,16 L24,4 M12,30 L4,26"
-              stroke="#FFB91D"
-              strokeWidth="3.5"
-              strokeLinecap="round"
-            />
-            <circle cx="48" cy="22" r="4.5" fill="none" stroke="#812F35" strokeWidth="3" />
-            <path
-              d="M22,52 C22,35 33,26 48,26 C63,26 74,35 74,52"
-              fill="none"
-              stroke="#812F35"
-              strokeWidth="3.2"
-              strokeLinecap="round"
-            />
-            <path d="M16,53 L80,53" stroke="#812F35" strokeWidth="3.2" strokeLinecap="round" />
-            <path
-              d="M26,53 C28,59 68,59 70,53"
-              fill="none"
-              stroke="#812F35"
-              strokeWidth="3"
-              strokeLinecap="round"
-            />
-          </svg>
-
-          <div className="space-y-1.5 border-t border-[#E6DDD1] pt-3 text-center text-xs leading-relaxed text-[#575049] sm:max-w-[540px] sm:flex-1 sm:text-left">
+        {/* Disclaimer footer */}
+        <footer className="relative z-20 mt-6 flex flex-col gap-3 sm:mt-8 lg:pl-20 xl:pl-28">
+          <div className="space-y-1.5 border-t border-[#E6DDD1] pt-3 text-center text-xs leading-relaxed text-[#575049] sm:max-w-[540px] sm:text-left">
             <p>{APP_DISCLAIMER}</p>
             <div className="flex flex-wrap items-center justify-center gap-3 sm:justify-start">
               <Link
