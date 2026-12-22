@@ -1,9 +1,124 @@
 import path from 'node:path';
 import react from '@vitejs/plugin-react';
+import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    VitePWA({
+      registerType: 'prompt',
+      includeAssets: [
+        'offline.html',
+        'icons/logo.svg',
+        'icons/logo-maskable.svg',
+        'icons/icon-192.png',
+        'icons/icon-512.png',
+        'icons/icon-maskable-512.png',
+        'icons/apple-touch-icon.png',
+      ],
+      manifest: {
+        name: 'PU Mess Today',
+        short_name: 'Mess Today',
+        description: "See today's food. Know before you eat.",
+        start_url: '/dashboard',
+        scope: '/',
+        display: 'standalone',
+        orientation: 'portrait',
+        theme_color: '#812F35',
+        background_color: '#F8F6F0',
+        icons: [
+          {
+            src: '/icons/icon-192.png',
+            sizes: '192x192',
+            type: 'image/png',
+            purpose: 'any',
+          },
+          {
+            src: '/icons/icon-512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'any',
+          },
+          {
+            src: '/icons/icon-maskable-512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable',
+          },
+        ],
+      },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        navigateFallback: '/offline.html',
+        // NEVER intercept Auth handlers, serverless APIs, or admin routes
+        navigateFallbackDenylist: [/^\/api\//, /^\/admin/, /^\/auth\/action/, /^\/__/],
+        cleanupOutdatedCaches: true,
+        runtimeCaching: [
+          // Never cache Firebase Auth, serverless APIs, or private user/admin endpoints
+          {
+            urlPattern: ({ url }) =>
+              url.pathname.startsWith('/api/') ||
+              url.pathname.startsWith('/admin') ||
+              url.hostname.includes('identitytoolkit.googleapis.com') ||
+              url.hostname.includes('securetoken.googleapis.com') ||
+              url.hostname.includes('firebaseappcheck.googleapis.com'),
+            handler: 'NetworkOnly',
+          },
+          // Cloudinary food images: StaleWhileRevalidate capped at 24h (well under 72h deletion!)
+          {
+            urlPattern: ({ url }) => url.hostname === 'res.cloudinary.com',
+            handler: 'StaleWhileRevalidate',
+            options: {
+              cacheName: 'cloudinary-food-images-24h',
+              expiration: {
+                maxEntries: 40,
+                maxAgeSeconds: 24 * 60 * 60, // 24 hours max
+              },
+              cacheableResponse: {
+                statuses: [0, 200],
+              },
+            },
+          },
+          // Static Google Fonts assets
+          {
+            urlPattern: ({ url }) =>
+              url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com',
+            handler: 'StaleWhileRevalidate',
+            options: {
+              cacheName: 'google-fonts-cache',
+              expiration: {
+                maxEntries: 20,
+                maxAgeSeconds: 30 * 24 * 60 * 60,
+              },
+              cacheableResponse: {
+                statuses: [0, 200],
+              },
+            },
+          },
+          // Public dailyMenus reads: NetworkFirst (skip private users/audit/reports)
+          {
+            urlPattern: ({ url }) =>
+              url.hostname.includes('firestore.googleapis.com') &&
+              url.pathname.includes('dailyMenus') &&
+              !url.pathname.includes('users'),
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'daily-menus-cache',
+              networkTimeoutSeconds: 4,
+              expiration: {
+                maxEntries: 20,
+                maxAgeSeconds: 12 * 60 * 60,
+              },
+              cacheableResponse: {
+                statuses: [200],
+              },
+            },
+          },
+        ],
+      },
+    }),
+  ],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),

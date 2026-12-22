@@ -16,11 +16,11 @@ export function AppShell() {
   const [notifOpen, setNotifOpen] = useState(false);
 
   return (
-    <div className="flex min-h-screen bg-cream text-charcoal">
+    <div className="flex min-h-[100dvh] bg-cream text-charcoal">
       <SideNav />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 border-b border-cream-border bg-white/95 backdrop-blur lg:hidden">
+        <header className="sticky top-0 z-20 border-b border-cream-border bg-white/95 pt-[env(safe-area-inset-top)] backdrop-blur lg:hidden">
           <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 px-4">
             <Link to={ROUTES.welcome} className="flex min-w-0 items-center gap-2.5">
               <span
@@ -45,7 +45,7 @@ export function AppShell() {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-24 pt-5 sm:px-6 lg:px-8 lg:pb-10 lg:pt-8">
+        <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-5 sm:px-6 lg:px-8 lg:pb-10 lg:pt-8">
           <Outlet />
         </main>
 

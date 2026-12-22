@@ -1,6 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BadgeCheck, ChevronLeft, ChevronRight, ImageOff } from 'lucide-react';
+import {
+  BadgeCheck,
+  ChevronLeft,
+  ChevronRight,
+  ImageOff,
+  Maximize2,
+  X,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react';
 import { cn } from '@/lib/cn';
+import { buildCloudinarySrcSet, buildCloudinaryUrl } from '@/lib/cloudinaryUrl';
 
 export interface CarouselPhoto {
   id: string;
@@ -20,7 +30,8 @@ export interface ImageCarouselProps {
 
 /**
  * Swipe-native image carousel using CSS scroll-snap for 60 fps mobile performance.
- * Keeps photos unobstructed by placing metadata and dot indicators cleanly below the frame.
+ * Tap any photo to open a full-screen viewer with native pinch-zoom + 2x toggle.
+ * Uses Cloudinary f_auto,q_auto responsive widths automatically.
  */
 export function ImageCarousel({
   images,
@@ -31,6 +42,8 @@ export function ImageCarousel({
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const [failedIds, setFailedIds] = useState<Set<string>>(() => new Set());
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [zoomed, setZoomed] = useState(false);
 
   const scrollToSlide = useCallback(
     (index: number) => {
@@ -59,6 +72,24 @@ export function ImageCarousel({
     return () => el.removeEventListener('scroll', onScroll);
   }, [activeIndex, images.length]);
 
+  useEffect(() => {
+    if (!lightboxOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setLightboxOpen(false);
+        setZoomed(false);
+      } else if (e.key === 'ArrowRight') {
+        scrollToSlide(activeIndex + 1);
+        setZoomed(false);
+      } else if (e.key === 'ArrowLeft') {
+        scrollToSlide(activeIndex - 1);
+        setZoomed(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [lightboxOpen, activeIndex, scrollToSlide]);
+
   if (images.length === 0) {
     return (
       <div
@@ -79,137 +110,209 @@ export function ImageCarousel({
     images.length > 1 || Boolean(activeImage?.uploaderNickname || activeImage?.uploadedAgo);
 
   return (
-    <div className={cn('overflow-hidden rounded-card bg-white shadow-card', className)}>
-      <div className="relative bg-cream-deep">
-        <div
-          ref={scrollerRef}
-          tabIndex={0}
-          role="region"
-          aria-roledescription="carousel"
-          aria-label="Food photos"
-          onKeyDown={(e) => {
-            if (e.key === 'ArrowRight') {
-              e.preventDefault();
-              scrollToSlide(activeIndex + 1);
-            } else if (e.key === 'ArrowLeft') {
-              e.preventDefault();
-              scrollToSlide(activeIndex - 1);
-            }
-          }}
-          className="no-scrollbar flex w-full snap-x snap-mandatory overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-burgundy"
-        >
-          {images.map((image, idx) => (
-            <div
-              key={image.id}
-              className={cn(
-                'relative w-full shrink-0 snap-center overflow-hidden',
-                aspectClassName,
-              )}
-              role="group"
-              aria-roledescription="slide"
-              aria-label={`${idx + 1} of ${images.length}`}
-            >
-              {failedIds.has(image.id) ? (
-                <div className="flex h-full w-full flex-col items-center justify-center bg-cream-deep text-charcoal-muted">
-                  <ImageOff className="mb-1.5 h-6 w-6" aria-hidden="true" />
-                  <span className="text-xs">Photo unavailable or expired</span>
-                </div>
-              ) : (
-                <img
-                  src={image.url}
-                  alt={image.alt}
-                  loading={idx === 0 ? 'eager' : 'lazy'}
-                  onError={() =>
-                    setFailedIds((prev) => {
-                      const next = new Set(prev);
-                      next.add(image.id);
-                      return next;
-                    })
-                  }
-                  className="h-full w-full object-cover"
-                />
-              )}
-            </div>
-          ))}
-        </div>
-
-        {/* Slide counter pill */}
-        {images.length > 1 && (
+    <>
+      <div className={cn('overflow-hidden rounded-card bg-white shadow-card', className)}>
+        <div className="relative bg-cream-deep">
           <div
-            aria-hidden="true"
-            className="absolute right-3 top-3 rounded-full bg-charcoal/80 px-2.5 py-1 text-xs font-medium tabular-nums text-white"
+            ref={scrollerRef}
+            tabIndex={0}
+            role="region"
+            aria-roledescription="carousel"
+            aria-label="Food photos"
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowRight') {
+                e.preventDefault();
+                scrollToSlide(activeIndex + 1);
+              } else if (e.key === 'ArrowLeft') {
+                e.preventDefault();
+                scrollToSlide(activeIndex - 1);
+              }
+            }}
+            className="no-scrollbar flex w-full snap-x snap-mandatory overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-burgundy"
           >
-            {activeIndex + 1}/{images.length}
-          </div>
-        )}
-
-        {/* Desktop prev/next controls (44px hit targets) */}
-        {images.length > 1 && (
-          <>
-            <button
-              type="button"
-              disabled={activeIndex === 0}
-              onClick={() => scrollToSlide(activeIndex - 1)}
-              aria-label="Previous photo"
-              className="absolute left-2 top-1/2 hidden h-[44px] w-[44px] -translate-y-1/2 items-center justify-center rounded-full bg-white/95 text-charcoal shadow-card transition-opacity hover:bg-white disabled:pointer-events-none disabled:opacity-0 sm:flex"
-            >
-              <ChevronLeft className="h-5 w-5" />
-            </button>
-            <button
-              type="button"
-              disabled={activeIndex === images.length - 1}
-              onClick={() => scrollToSlide(activeIndex + 1)}
-              aria-label="Next photo"
-              className="absolute right-2 top-1/2 hidden h-[44px] w-[44px] -translate-y-1/2 items-center justify-center rounded-full bg-white/95 text-charcoal shadow-card transition-opacity hover:bg-white disabled:pointer-events-none disabled:opacity-0 sm:flex"
-            >
-              <ChevronRight className="h-5 w-5" />
-            </button>
-          </>
-        )}
-      </div>
-
-      {hasFooterMeta && (
-        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-1.5 text-xs text-charcoal-muted">
-          <div className="flex min-w-0 items-center gap-1.5 font-medium text-charcoal">
-            {activeImage?.uploaderNickname && (
-              <span className="truncate">{activeImage.uploaderNickname}</span>
-            )}
-            {activeImage?.verified && (
-              <BadgeCheck
-                className="h-3.5 w-3.5 shrink-0 text-sage"
-                aria-label="Verified student"
-              />
-            )}
-            {activeImage?.uploadedAgo && (
-              <span className="tabular-nums font-normal text-charcoal-subtle">
-                · {activeImage.uploadedAgo}
-              </span>
-            )}
+            {images.map((image, idx) => (
+              <div
+                key={image.id}
+                className={cn(
+                  'relative w-full shrink-0 snap-center overflow-hidden',
+                  aspectClassName,
+                )}
+                role="group"
+                aria-roledescription="slide"
+                aria-label={`${idx + 1} of ${images.length}`}
+              >
+                {failedIds.has(image.id) ? (
+                  <div className="flex h-full w-full flex-col items-center justify-center bg-cream-deep text-charcoal-muted">
+                    <ImageOff className="mb-1.5 h-6 w-6" aria-hidden="true" />
+                    <span className="text-xs">Photo unavailable or expired</span>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveIndex(idx);
+                      setZoomed(false);
+                      setLightboxOpen(true);
+                    }}
+                    aria-label="Open full-screen photo viewer"
+                    className="group relative block h-full w-full cursor-zoom-in"
+                  >
+                    <img
+                      src={buildCloudinaryUrl(image.url, 800)}
+                      srcSet={buildCloudinarySrcSet(image.url)}
+                      sizes="(max-width: 768px) 100vw, 768px"
+                      alt={image.alt}
+                      loading={idx === 0 ? 'eager' : 'lazy'}
+                      decoding="async"
+                      onError={() =>
+                        setFailedIds((prev) => {
+                          const next = new Set(prev);
+                          next.add(image.id);
+                          return next;
+                        })
+                      }
+                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="absolute bottom-2.5 right-2.5 flex h-9 w-9 items-center justify-center rounded-full bg-charcoal/70 text-white backdrop-blur"
+                    >
+                      <Maximize2 className="h-4 w-4" />
+                    </span>
+                  </button>
+                )}
+              </div>
+            ))}
           </div>
 
           {images.length > 1 && (
-            <div className="flex items-center" role="group" aria-label="Choose photo">
-              {images.map((image, idx) => (
-                <button
-                  key={image.id}
-                  type="button"
-                  onClick={() => scrollToSlide(idx)}
-                  aria-label={`Go to photo ${idx + 1}`}
-                  aria-current={idx === activeIndex ? 'true' : undefined}
-                  className="flex h-[44px] min-w-[32px] items-center justify-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-burgundy"
-                >
-                  <span
-                    className={cn(
-                      'h-2 rounded-full transition-transform duration-150',
-                      idx === activeIndex ? 'w-5 bg-burgundy' : 'w-2 bg-charcoal-border',
-                    )}
-                  />
-                </button>
-              ))}
+            <div
+              aria-hidden="true"
+              className="absolute right-3 top-3 rounded-full bg-charcoal/80 px-2.5 py-1 text-xs font-medium tabular-nums text-white"
+            >
+              {activeIndex + 1}/{images.length}
             </div>
           )}
+
+          {images.length > 1 && (
+            <>
+              <button
+                type="button"
+                disabled={activeIndex === 0}
+                onClick={() => scrollToSlide(activeIndex - 1)}
+                aria-label="Previous photo"
+                className="absolute left-2 top-1/2 hidden h-[44px] w-[44px] -translate-y-1/2 items-center justify-center rounded-full bg-white/95 text-charcoal shadow-card transition-opacity hover:bg-white disabled:pointer-events-none disabled:opacity-0 sm:flex"
+              >
+                <ChevronLeft className="h-5 w-5" />
+              </button>
+              <button
+                type="button"
+                disabled={activeIndex === images.length - 1}
+                onClick={() => scrollToSlide(activeIndex + 1)}
+                aria-label="Next photo"
+                className="absolute right-2 top-1/2 hidden h-[44px] w-[44px] -translate-y-1/2 items-center justify-center rounded-full bg-white/95 text-charcoal shadow-card transition-opacity hover:bg-white disabled:pointer-events-none disabled:opacity-0 sm:flex"
+              >
+                <ChevronRight className="h-5 w-5" />
+              </button>
+            </>
+          )}
+        </div>
+
+        {hasFooterMeta && (
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-1.5 text-xs text-charcoal-muted">
+            <div className="flex min-w-0 items-center gap-1.5 font-medium text-charcoal">
+              {activeImage?.uploaderNickname && (
+                <span className="truncate">{activeImage.uploaderNickname}</span>
+              )}
+              {activeImage?.verified && (
+                <BadgeCheck
+                  className="h-3.5 w-3.5 shrink-0 text-sage"
+                  aria-label="Verified student"
+                />
+              )}
+              {activeImage?.uploadedAgo && (
+                <span className="tabular-nums font-normal text-charcoal-subtle">
+                  · {activeImage.uploadedAgo}
+                </span>
+              )}
+            </div>
+
+            {images.length > 1 && (
+              <div className="flex items-center" role="group" aria-label="Choose photo">
+                {images.map((image, idx) => (
+                  <button
+                    key={image.id}
+                    type="button"
+                    onClick={() => scrollToSlide(idx)}
+                    aria-label={`Go to photo ${idx + 1}`}
+                    aria-current={idx === activeIndex ? 'true' : undefined}
+                    className="flex h-[44px] min-w-[32px] items-center justify-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-burgundy"
+                  >
+                    <span
+                      className={cn(
+                        'h-2 rounded-full transition-transform duration-150',
+                        idx === activeIndex ? 'w-5 bg-burgundy' : 'w-2 bg-charcoal-border',
+                      )}
+                    />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Full-screen viewer with native pinch-zoom + 2x toggle */}
+      {lightboxOpen && activeImage && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Full-screen food photo"
+          className="fixed inset-0 z-50 flex flex-col bg-charcoal/95 text-white"
+        >
+          <div className="flex items-center justify-between px-4 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))]">
+            <span className="text-xs font-medium tabular-nums text-white/80">
+              {activeIndex + 1} / {images.length} · Pinch or tap zoom
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setZoomed((z) => !z)}
+                aria-label={zoomed ? 'Zoom out' : 'Zoom in'}
+                className="flex h-[44px] w-[44px] items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
+              >
+                {zoomed ? <ZoomOut className="h-5 w-5" /> : <ZoomIn className="h-5 w-5" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setLightboxOpen(false);
+                  setZoomed(false);
+                }}
+                aria-label="Close photo viewer"
+                className="flex h-[44px] w-[44px] items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+          </div>
+
+          <div
+            className="flex flex-1 items-center justify-center overflow-auto p-3 pb-[max(1rem,env(safe-area-inset-bottom))]"
+            style={{ touchAction: 'pinch-zoom pan-x pan-y' }}
+          >
+            <img
+              src={buildCloudinaryUrl(activeImage.url, 1200)}
+              alt={activeImage.alt}
+              onClick={() => setZoomed((z) => !z)}
+              className={cn(
+                'max-h-full max-w-full select-none rounded-lg object-contain transition-transform duration-200',
+                zoomed ? 'scale-150 cursor-zoom-out' : 'scale-100 cursor-zoom-in',
+              )}
+            />
+          </div>
         </div>
       )}
-    </div>
+    </>
   );
 }

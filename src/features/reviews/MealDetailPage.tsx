@@ -15,6 +15,7 @@ import {
   Card,
   EmptyState,
   ErrorState,
+  ImageCarousel,
   MealStatusBadge,
   ReviewSkeleton,
   Skeleton,
@@ -253,13 +254,16 @@ export function MealDetailPage() {
       ) : (
         <>
           <Card padding="none" className="overflow-hidden">
-            <div className="aspect-[16/10] w-full bg-cream-deep">
-              <img
-                src={activePhoto.imageUrl}
-                alt={`${mealLabel} photo uploaded by ${activePhoto.authorNickname}`}
-                className="h-full w-full object-cover"
-              />
-            </div>
+            <ImageCarousel
+              className="rounded-none shadow-none"
+              images={[
+                {
+                  id: activePhoto.id,
+                  url: activePhoto.imageUrl,
+                  alt: `${mealLabel} photo uploaded by ${activePhoto.authorNickname}`,
+                },
+              ]}
+            />
 
             <div className="space-y-4 p-4 sm:p-5">
               {/* Uploader attribution + actions */}

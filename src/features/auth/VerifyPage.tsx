@@ -103,7 +103,7 @@ export function VerifyPage() {
   }
 
   return (
-    <PageMotion className="mx-auto flex min-h-[calc(100vh-4rem)] max-w-md flex-col justify-center py-8">
+    <PageMotion className="mx-auto flex min-h-[calc(100dvh-4rem)] max-w-md flex-col justify-center py-8">
       <Card padding="lg" className="space-y-5 text-center">
         <div
           className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-burgundy-soft text-burgundy"

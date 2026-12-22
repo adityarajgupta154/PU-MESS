@@ -115,15 +115,17 @@ export function ReviewForm({ photoId, existingComment, onSaved }: ReviewFormProp
           </div>
         )}
 
-        <Button
-          type="submit"
-          size="lg"
-          fullWidth
-          loading={submitting}
-          leftIcon={<Send className="h-4 w-4" />}
-        >
-          {isEditing ? 'Save changes' : 'Post comment'}
-        </Button>
+        <div className="sticky bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-10 -mx-1 rounded-xl bg-white/95 p-1 backdrop-blur lg:static lg:mx-0 lg:bg-transparent lg:p-0">
+          <Button
+            type="submit"
+            size="lg"
+            fullWidth
+            loading={submitting}
+            leftIcon={<Send className="h-4 w-4" />}
+          >
+            {isEditing ? 'Save changes' : 'Post comment'}
+          </Button>
+        </div>
       </form>
     </Card>
   );

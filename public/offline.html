@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#812F35" />
+    <title>Offline — PU Mess Today</title>
+    <style>
+      :root {
+        --burgundy: #812f35;
+        --cream: #f8f6f0;
+        --charcoal: #292724;
+        --muted: #5f5a52;
+        --border: #e3ddd0;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        background: var(--cream);
+        color: var(--charcoal);
+        font-family: Inter, system-ui, -apple-system, sans-serif;
+        padding: 16px 16px max(24px, env(safe-area-inset-bottom));
+      }
+      .wrap { max-width: 480px; margin: 0 auto; }
+      .banner {
+        background: #fdf3e3;
+        border: 1px solid #ead0a8;
+        color: #72430a;
+        border-radius: 12px;
+        padding: 12px 14px;
+        font-size: 13px;
+        font-weight: 600;
+        margin-bottom: 18px;
+      }
+      .card {
+        background: #fff;
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 20px;
+        margin-bottom: 14px;
+      }
+      h1 {
+        font-family: Georgia, serif;
+        font-size: 24px;
+        margin: 0 0 8px;
+      }
+      p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
+        padding: 0 20px;
+        background: var(--burgundy);
+        color: #fff;
+        border: none;
+        border-radius: 12px;
+        font-size: 15px;
+        font-weight: 600;
+        margin-top: 16px;
+        width: 100%;
+        cursor: pointer;
+      }
+      .meal {
+        border-top: 1px solid var(--border);
+        padding: 12px 0;
+      }
+      .meal:first-child { border-top: none; padding-top: 0; }
+      .meal-title { font-family: Georgia, serif; font-size: 17px; font-weight: 600; }
+      .meal-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="banner" role="status">You are offline — showing your last saved menu</div>
+      <div class="card">
+        <h1>PU Mess Today</h1>
+        <p>Check your campus Wi-Fi or mobile data and tap retry to load fresh photos and votes.</p>
+        <button class="btn" onclick="location.reload()">Try again</button>
+      </div>
+      <div class="card" id="cached-section" hidden>
+        <h2 style="font-family: Georgia, serif; font-size: 18px; margin: 0 0 10px;">Last loaded menu</h2>
+        <div id="cached-list"></div>
+      </div>
+    </div>
+    <script>
+      try {
+        var keys = Object.keys(localStorage).filter(function (k) {
+          return k.indexOf('pu_mess_dashboard_v2_') === 0;
+        });
+        keys.sort().reverse();
+        if (keys.length > 0) {
+          var payload = JSON.parse(localStorage.getItem(keys[0]) || '{}');
+          var menus = payload.menus || {};
+          var entries = Object.keys(menus);
+          if (entries.length > 0) {
+            var labels = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner' };
+            var list = document.getElementById('cached-list');
+            entries.forEach(function (k) {
+              var m = menus[k];
+              var row = document.createElement('div');
+              row.className = 'meal';
+              var title = document.createElement('div');
+              title.className = 'meal-title';
+              title.textContent = labels[m.mealType] || m.mealType;
+              var meta = document.createElement('div');
+              meta.className = 'meal-meta';
+              meta.textContent =
+                (m.foodItems && m.foodItems.length ? m.foodItems.join(' · ') : 'Likes: ' + (m.likeCount || 0) + ' · Dislikes: ' + (m.dislikeCount || 0));
+              row.appendChild(title);
+              row.appendChild(meta);
+              list.appendChild(row);
+            });
+            document.getElementById('cached-section').hidden = false;
+          }
+        }
+      } catch (e) {}
+    </script>
+  </body>
+</html>

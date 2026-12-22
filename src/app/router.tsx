@@ -100,7 +100,7 @@ export const router = createBrowserRouter([
   {
     path: ROUTES.welcome,
     element: (
-      <main className="min-h-screen bg-cream px-4 sm:px-6">
+      <main className="min-h-[100dvh] bg-cream px-4 sm:px-6">
         <PublicEntryGuard>
           <WelcomePage />
         </PublicEntryGuard>
@@ -110,7 +110,7 @@ export const router = createBrowserRouter([
   {
     path: ROUTES.login,
     element: (
-      <main className="min-h-screen bg-cream px-4 sm:px-6">
+      <main className="min-h-[100dvh] bg-cream px-4 sm:px-6">
         <PublicEntryGuard>
           <Lazy>
             <LoginPage />
@@ -122,7 +122,7 @@ export const router = createBrowserRouter([
   {
     path: ROUTES.verify,
     element: (
-      <main className="min-h-screen bg-cream px-4 sm:px-6">
+      <main className="min-h-[100dvh] bg-cream px-4 sm:px-6">
         <RequireAuth>
           <Lazy>
             <VerifyPage />
@@ -134,7 +134,7 @@ export const router = createBrowserRouter([
   {
     path: ROUTES.authAction,
     element: (
-      <main className="min-h-screen bg-cream px-4 sm:px-6">
+      <main className="min-h-[100dvh] bg-cream px-4 sm:px-6">
         <Lazy>
           <AuthActionPage />
         </Lazy>
@@ -144,7 +144,7 @@ export const router = createBrowserRouter([
   {
     path: ROUTES.adminLogin,
     element: (
-      <main className="min-h-screen bg-cream px-4 sm:px-6">
+      <main className="min-h-[100dvh] bg-cream px-4 sm:px-6">
         <Lazy>
           <AdminLoginPage />
         </Lazy>
@@ -154,7 +154,7 @@ export const router = createBrowserRouter([
   {
     path: ROUTES.selectCategory,
     element: (
-      <main className="mx-auto min-h-screen max-w-3xl bg-cream px-4 py-8 sm:px-6">
+      <main className="mx-auto min-h-[100dvh] max-w-3xl bg-cream px-4 py-8 sm:px-6">
         <RequireVerified>
           <Lazy>
             <SelectCategoryPage />
@@ -166,7 +166,7 @@ export const router = createBrowserRouter([
   {
     path: ROUTES.selectHostel,
     element: (
-      <main className="mx-auto min-h-screen max-w-3xl bg-cream px-4 py-8 sm:px-6">
+      <main className="mx-auto min-h-[100dvh] max-w-3xl bg-cream px-4 py-8 sm:px-6">
         <RequireVerified>
           <Lazy>
             <SelectHostelPage />

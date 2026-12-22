@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { Card, MealStatusBadge, StatusBadge } from '@/components/ui';
 import { cn } from '@/lib/cn';
+import { buildCloudinarySrcSet, buildCloudinaryUrl } from '@/lib/cloudinaryUrl';
 import type { DailyMenu, MealType } from '@/types/domain';
 import { MEAL_LABELS, buildMenuId, formatTimeWindow } from './istTime';
 import { computeMealVerdict } from './verdict';
@@ -65,9 +66,12 @@ export function MealCard({
         <div className="relative aspect-[16/10] w-full overflow-hidden bg-cream-deep">
           {photoUrl ? (
             <img
-              src={photoUrl}
+              src={buildCloudinaryUrl(photoUrl, 800)}
+              srcSet={buildCloudinarySrcSet(photoUrl)}
+              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
               alt={`${label} at your hostel`}
               loading={isCurrent ? 'eager' : 'lazy'}
+              decoding="async"
               className="h-full w-full object-cover transition-transform duration-300 ease-editorial group-hover:scale-[1.03]"
             />
           ) : (

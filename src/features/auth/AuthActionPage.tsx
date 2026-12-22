@@ -173,7 +173,7 @@ export function AuthActionPage() {
   }
 
   return (
-    <PageMotion className="mx-auto flex min-h-[calc(100vh-4rem)] max-w-md flex-col justify-center py-8">
+    <PageMotion className="mx-auto flex min-h-[calc(100dvh-4rem)] max-w-md flex-col justify-center py-8">
       <div className="mb-6 text-center">
         <span className="font-serif text-xl font-semibold text-burgundy">{APP_NAME}</span>
       </div>
