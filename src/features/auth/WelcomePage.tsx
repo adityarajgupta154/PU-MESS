@@ -1,17 +1,23 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ArrowRight, Camera, Clock, LogIn, ShieldCheck, Star, Trash2 } from 'lucide-react';
+import {
+  ArrowRight,
+  Camera,
+  Clock,
+  LogIn,
+  Menu,
+  ShieldCheck,
+  Star,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { cardStaggerContainer, cardStaggerItem } from '@/components/motion/presets';
 import { APP_DISCLAIMER, APP_NAME, ROUTES } from '@/lib/constants';
 
 function ClocheWatermark({ className }: { className?: string }) {
   return (
-    <svg
-      viewBox="0 0 64 52"
-      fill="none"
-      aria-hidden="true"
-      className={className}
-    >
+    <svg viewBox="0 0 64 52" fill="none" aria-hidden="true" className={className}>
       <circle cx="32" cy="11" r="3.5" stroke="currentColor" strokeWidth="2.8" />
       <path
         d="M11 36 C11 22 20 14.5 32 14.5 C44 14.5 53 22 53 36"
@@ -53,29 +59,48 @@ const HIGHLIGHTS = [
 ] as const;
 
 export function WelcomePage() {
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [menuOpen]);
+
   return (
     <div className="relative flex min-h-[100dvh] w-full flex-col justify-between overflow-x-clip bg-[#F8F6F0]">
       {/* Full-bleed hazy campus background & organic waves */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+        {/* Mobile: campus photo tucked behind heading + panda upper half with smooth bottom fade */}
         <img
           src="/images/home/campus-bg.jpg"
           alt=""
-          className="h-full w-full object-cover object-[center_62%] opacity-90"
+          className="h-[460px] w-full object-cover object-[18%_35%] opacity-90 [mask-image:linear-gradient(to_bottom,black_62%,transparent_100%)] sm:h-full sm:object-[center_62%] sm:[mask-image:none]"
         />
-        {/* Soft warm top-to-bottom blend */}
+        {/* Soft warm top-to-bottom blend (mobile fades cleanly into cream under panda) */}
         <div
-          className="absolute inset-0"
+          className="absolute inset-0 sm:hidden"
+          style={{
+            background:
+              'linear-gradient(180deg, rgba(252,247,240,0.92) 0%, rgba(252,247,240,0.68) 18%, rgba(252,247,240,0.18) 34%, rgba(248,246,240,0.95) 45%, #F8F6F0 52%, #F8F6F0 100%)',
+          }}
+        />
+        <div
+          className="absolute inset-0 hidden sm:block"
           style={{
             background:
               'linear-gradient(180deg, rgba(252,247,240,0.85) 0%, rgba(252,247,240,0.42) 34%, rgba(248,246,240,0.16) 64%, rgba(248,246,240,0.88) 84%, #F8F6F0 100%)',
           }}
         />
 
-        {/* Top sweeping burgundy ribbon wave */}
+        {/* Top sweeping burgundy ribbon wave (desktop/tablet) */}
         <svg
           viewBox="0 0 1440 120"
           preserveAspectRatio="none"
-          className="absolute right-0 top-0 h-[56px] w-[62%] sm:h-[70px] lg:h-[82px] lg:w-[59%]"
+          className="absolute right-0 top-0 hidden h-[68px] w-[62%] sm:block lg:h-[82px] lg:w-[59%]"
         >
           <path
             d="M0,0 C190,64 410,96 720,42 C1010,-8 1220,30 1440,86 L1440,0 Z"
@@ -108,7 +133,7 @@ export function WelcomePage() {
         <svg
           viewBox="0 0 1440 230"
           preserveAspectRatio="none"
-          className="absolute bottom-0 left-0 h-[175px] w-full sm:h-[215px] lg:h-[245px]"
+          className="absolute bottom-0 left-0 hidden h-[215px] w-full sm:block lg:h-[245px]"
         >
           <path
             d="M0,108 C175,48 335,140 570,108 C800,76 965,12 1210,72 C1315,98 1390,94 1440,86 L1440,230 L0,230 Z"
@@ -117,11 +142,27 @@ export function WelcomePage() {
           />
         </svg>
 
-        {/* Bottom-right sweeping burgundy corner wave (layered ABOVE cream wave) */}
+        {/* Bottom sweeping burgundy wave (mobile full-width, desktop right corner) */}
+        <svg
+          viewBox="0 0 420 56"
+          preserveAspectRatio="none"
+          className="absolute bottom-0 left-0 h-[44px] w-full sm:hidden"
+        >
+          <path
+            d="M0,34 C80,10 175,42 275,20 C340,6 385,12 420,24 L420,56 L0,56 Z"
+            fill="#812F35"
+          />
+          <path
+            d="M0,44 C95,26 200,50 300,32 C355,22 395,28 420,36 L420,56 L0,56 Z"
+            fill="#631F24"
+            opacity="0.45"
+          />
+        </svg>
+
         <svg
           viewBox="0 0 520 240"
           preserveAspectRatio="none"
-          className="absolute bottom-0 right-0 h-[56px] w-[125px] sm:h-[165px] sm:w-[360px] lg:h-[195px] lg:w-[440px]"
+          className="absolute bottom-0 right-0 hidden h-[165px] w-[360px] sm:block lg:h-[195px] lg:w-[440px]"
         >
           <path
             d="M520,16 C420,98 330,136 220,148 C120,158 55,198 0,240 L520,240 Z"
@@ -136,9 +177,9 @@ export function WelcomePage() {
       </div>
 
       {/* Main Content Container */}
-      <div className="relative z-10 mx-auto flex w-full max-w-[1320px] flex-1 flex-col px-4 pb-6 pt-3.5 sm:px-8 sm:pt-4 lg:px-14">
-        {/* Top Bar */}
-        <header className="flex items-center justify-between gap-4">
+      <div className="relative z-10 mx-auto flex w-full max-w-[1320px] flex-1 flex-col px-4 pb-12 pt-3.5 sm:px-8 sm:pb-6 sm:pt-4 lg:px-14">
+        {/* Top Bar (logo + divider | Login + hamburger on mobile) */}
+        <header className="relative flex items-center justify-between gap-3 pt-[env(safe-area-inset-top)]">
           <Link
             to={ROUTES.welcome}
             className="flex min-w-0 items-center gap-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-burgundy"
@@ -146,35 +187,88 @@ export function WelcomePage() {
             <img
               src="/images/home/pu-mess-logo.png"
               alt={APP_NAME}
-              className="h-12 w-auto shrink-0 object-contain drop-shadow-sm sm:h-14 lg:h-[62px]"
+              className="h-11 w-auto shrink-0 object-contain drop-shadow-sm sm:h-14 lg:h-[62px]"
             />
-            <span className="hidden h-7 w-px bg-burgundy/25 sm:inline-block" aria-hidden="true" />
+            <span className="h-6 w-px bg-burgundy/25 sm:h-7" aria-hidden="true" />
             <span className="hidden font-serif text-xl font-semibold tracking-[-0.015em] text-burgundy sm:inline lg:text-[22px]">
               {APP_NAME}
             </span>
           </Link>
 
-          <Link
-            to={ROUTES.login}
-            className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-full bg-burgundy px-5 text-sm font-semibold text-white shadow-card transition-colors hover:bg-burgundy-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-burgundy sm:px-6"
-          >
-            <LogIn className="h-4 w-4" aria-hidden="true" />
-            <span>Login</span>
-          </Link>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <Link
+              to={ROUTES.login}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-burgundy px-4 text-sm font-semibold text-white shadow-card transition-colors hover:bg-burgundy-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-burgundy sm:min-h-[44px] sm:gap-2 sm:px-6"
+            >
+              <LogIn className="h-4 w-4" aria-hidden="true" />
+              <span>Login</span>
+            </Link>
+
+            <button
+              type="button"
+              onClick={() => setMenuOpen((prev) => !prev)}
+              aria-label="Open menu"
+              aria-expanded={menuOpen}
+              className="flex h-[44px] w-[44px] items-center justify-center rounded-full text-[#64191E] transition-colors hover:bg-burgundy-soft sm:hidden"
+            >
+              {menuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+            </button>
+          </div>
+
+          {/* Mobile dropdown navigation */}
+          {menuOpen && (
+            <>
+              <button
+                type="button"
+                aria-label="Close menu"
+                onClick={() => setMenuOpen(false)}
+                className="fixed inset-0 z-30 cursor-default bg-transparent sm:hidden"
+              />
+              <nav
+                aria-label="Mobile menu"
+                className="absolute right-0 top-12 z-40 w-52 overflow-hidden rounded-2xl border border-[#E9E0D4] bg-white py-1.5 shadow-elevated sm:hidden"
+              >
+                <Link
+                  to={ROUTES.login}
+                  onClick={() => setMenuOpen(false)}
+                  className="flex min-h-[44px] items-center px-4 text-sm font-semibold text-burgundy hover:bg-cream"
+                >
+                  Login / Sign up
+                </Link>
+                <Link
+                  to={ROUTES.privacy}
+                  onClick={() => setMenuOpen(false)}
+                  className="flex min-h-[44px] items-center px-4 text-sm text-charcoal hover:bg-cream"
+                >
+                  Privacy Policy
+                </Link>
+                <Link
+                  to={ROUTES.rules}
+                  onClick={() => setMenuOpen(false)}
+                  className="flex min-h-[44px] items-center px-4 text-sm text-charcoal hover:bg-cream"
+                >
+                  Community Rules
+                </Link>
+              </nav>
+            </>
+          )}
         </header>
 
-        {/* Hero Row */}
-        <section className="relative mt-5 grid flex-1 items-center gap-6 lg:mt-2 lg:grid-cols-[1.05fr_0.95fr] lg:gap-2">
-          {/* Left Copy & CTAs (indented on desktop so campus building reads cleanly left) */}
-          <div className="relative z-20 space-y-4 lg:pb-6 lg:pl-24 xl:pl-32">
-            <h1 className="font-serif text-[2.2rem] font-bold leading-[1.06] tracking-[-0.03em] text-[#64191E] sm:text-5xl lg:text-[3.35rem]">
+        {/* Hero Section:
+            Mobile = centered headline -> panda+blob -> subtitle -> buttons -> cards (exact mockup!)
+            Desktop = 2-column left copy + right panda */}
+        <section className="relative mt-4 grid flex-1 items-center gap-4 lg:mt-2 lg:grid-cols-[1.05fr_0.95fr] lg:gap-2">
+          {/* Desktop uses single left column; mobile splits heading above panda and copy below panda using `contents lg:block` */}
+          <div className="contents lg:relative lg:z-20 lg:block lg:space-y-4 lg:pb-6 lg:pl-24 xl:pl-32">
+            {/* Heading (order 1 on mobile, centered) */}
+            <h1 className="order-1 text-center font-serif text-[2rem] font-bold leading-[1.08] tracking-[-0.03em] text-[#64191E] sm:text-5xl lg:text-left lg:text-[3.35rem] lg:leading-[1.06]">
               <span className="relative inline-block lg:whitespace-nowrap">
                 See today’s food.
-                {/* Playful 3-ray burgundy burst anchored right beside "food." */}
+                {/* Desktop 3-ray burst beside "food." */}
                 <svg
                   viewBox="0 0 48 48"
                   aria-hidden="true"
-                  className="pointer-events-none absolute -right-10 -top-5 hidden h-10 w-10 text-burgundy sm:block lg:-right-11 lg:-top-5 lg:h-11 lg:w-11"
+                  className="pointer-events-none absolute -right-11 -top-5 hidden h-11 w-11 text-burgundy lg:block"
                 >
                   <path
                     d="M10,36 L16,12 M21,40 L33,19 M23,44 L43,36"
@@ -185,40 +279,58 @@ export function WelcomePage() {
                 </svg>
               </span>
               <br />
-              <span className="lg:whitespace-nowrap">Know before you eat.</span>
+              <span className="relative inline-block lg:whitespace-nowrap">
+                Know before you eat.
+                {/* Subtle mobile burst tucked beside "eat." */}
+                <svg
+                  viewBox="0 0 36 30"
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -right-7 top-1 h-5 w-6 text-burgundy lg:hidden"
+                >
+                  <path
+                    d="M6,22 L12,6 M14,24 L26,11 M16,27 L31,22"
+                    stroke="currentColor"
+                    strokeWidth="3.8"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </span>
             </h1>
 
-            <p className="max-w-[43ch] text-[15px] leading-relaxed text-[#463F39] sm:text-[16.5px]">
-              A calm, student-run menu guide for Parul University hostels. Check today’s dishes,
-              photos, and quick verdicts before deciding to walk down to the mess.
-            </p>
+            {/* Subtitle + Buttons (order 3 on mobile, below panda!) */}
+            <div className="order-3 space-y-3 pt-1 text-center lg:space-y-4 lg:pt-0 lg:text-left">
+              <p className="mx-auto max-w-[38ch] text-[14px] leading-relaxed text-[#463F39] sm:text-[16px] lg:mx-0 lg:max-w-[43ch] lg:text-[16.5px]">
+                A calm, student-run menu guide for Parul University hostels. Check today’s dishes,
+                photos, and quick verdicts before deciding to walk down to the mess.
+              </p>
 
-            <div className="flex flex-col gap-3 pt-1.5 sm:flex-row sm:flex-wrap sm:items-center">
-              <Link
-                to={ROUTES.login}
-                className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-[#7A1E25] px-7 text-[15px] font-semibold text-white shadow-[0_8px_20px_-6px_rgba(122,30,37,0.45)] transition-transform duration-150 hover:bg-[#62171D] active:scale-[0.98] motion-reduce:transition-none sm:w-auto"
-              >
-                <span>Continue</span>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
+              <div className="flex flex-col gap-2.5 pt-1 sm:mx-auto sm:max-w-md lg:mx-0 lg:max-w-none lg:flex-row lg:flex-wrap lg:items-center lg:gap-3 lg:pt-1.5">
+                <Link
+                  to={ROUTES.login}
+                  className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-[#7A1E25] px-7 text-[15px] font-semibold text-white shadow-[0_8px_20px_-6px_rgba(122,30,37,0.45)] transition-transform duration-150 hover:bg-[#62171D] active:scale-[0.98] motion-reduce:transition-none lg:w-auto"
+                >
+                  <span>Continue</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
 
-              <Link
-                to={ROUTES.login}
-                className="inline-flex min-h-[48px] w-full items-center justify-center rounded-full border border-[#7A1E25]/40 bg-white/92 px-6 text-[15px] font-semibold text-[#64191E] backdrop-blur-sm transition-colors hover:border-[#7A1E25] hover:bg-white sm:w-auto"
-              >
-                First-year student login
-              </Link>
+                <Link
+                  to={ROUTES.login}
+                  className="inline-flex min-h-[48px] w-full items-center justify-center rounded-full border border-[#7A1E25]/45 bg-white px-6 text-[15px] font-semibold text-[#64191E] transition-colors hover:border-[#7A1E25] hover:bg-cream lg:w-auto"
+                >
+                  First-year student login
+                </Link>
+              </div>
             </div>
           </div>
 
-          {/* Right Mascot Composition (belly cleanly tucked behind solid Card 3) */}
-          <div className="relative z-10 mx-auto flex w-full max-w-[420px] items-end justify-center lg:mx-0 lg:max-w-none lg:justify-end">
-            <div className="relative w-full max-w-[380px] sm:max-w-[440px] lg:-mb-12 lg:mr-4 lg:max-w-[500px] xl:mr-8 xl:max-w-[540px]">
-              {/* Organic burgundy blob backdrop behind panda (extends smoothly behind top-right of Card 3) */}
+          {/* Right Mascot Composition (order 2 on mobile — sits directly below heading!) */}
+          <div className="relative z-10 order-2 mx-auto flex w-full max-w-[320px] items-end justify-center sm:max-w-[380px] lg:mx-0 lg:max-w-none lg:justify-end">
+            <div className="relative w-full lg:-mb-12 lg:mr-4 lg:max-w-[500px] xl:mr-8 xl:max-w-[540px]">
+              {/* Organic burgundy blob backdrop behind panda */}
               <svg
                 viewBox="0 0 520 440"
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-x-[-10%] bottom-[-8%] top-[2%] h-[106%] w-[120%]"
+                className="pointer-events-none absolute inset-x-[-8%] bottom-[-4%] top-[4%] h-[98%] w-[116%] lg:inset-x-[-10%] lg:bottom-[-8%] lg:top-[2%] lg:h-[106%] lg:w-[120%]"
               >
                 <path
                   d="M92,130 C70,56 156,28 232,48 C292,64 344,12 412,46 C480,80 506,168 480,250 C456,326 392,390 302,412 C210,434 114,400 68,328 C28,266 44,188 92,130 Z"
@@ -232,7 +344,7 @@ export function WelcomePage() {
               <svg
                 viewBox="0 0 60 60"
                 aria-hidden="true"
-                className="pointer-events-none absolute left-[2%] top-[9%] z-20 h-11 w-11 sm:h-14 sm:w-14"
+                className="pointer-events-none absolute left-[1%] top-[8%] z-20 h-9 w-9 sm:h-12 sm:w-12 lg:left-[2%] lg:top-[9%] lg:h-14 lg:w-14"
               >
                 <path
                   d="M22,42 L10,16 L20,13 Z"
@@ -254,7 +366,7 @@ export function WelcomePage() {
               <svg
                 viewBox="0 0 50 50"
                 aria-hidden="true"
-                className="pointer-events-none absolute right-[1%] top-[22%] z-20 h-10 w-10 sm:h-12 sm:w-12"
+                className="pointer-events-none absolute right-[1%] top-[22%] z-20 h-9 w-9 sm:h-11 sm:w-11 lg:h-12 lg:w-12"
               >
                 <path
                   d="M10,36 L14,8 L24,11 Z"
@@ -273,7 +385,7 @@ export function WelcomePage() {
               </svg>
 
               {/* Soft bottom crop keeps the panda's lower waist tucked inside the blob & behind Card 3 */}
-              <div className="relative z-10 overflow-hidden rounded-b-[48%]">
+              <div className="relative z-10 overflow-hidden rounded-b-[46%]">
                 <motion.img
                   src="/images/home/panda-mascot.png"
                   alt="Friendly panda mascot holding a fork and hostel mess thali"
@@ -287,16 +399,16 @@ export function WelcomePage() {
           </div>
         </section>
 
-        {/* 3 Feature Highlight Cards (solid white, overlapping cleanly above panda bottom edge) */}
+        {/* 3 Feature Highlight Cards (100% solid white, clean watermarks) */}
         <motion.div
           variants={cardStaggerContainer}
           initial="initial"
           animate="animate"
-          className="relative z-20 mt-4 grid gap-4 sm:grid-cols-3 lg:-mt-7 lg:max-w-[1090px] lg:gap-5 lg:pl-20 xl:max-w-[1140px] xl:pl-28"
+          className="relative z-20 mt-5 grid gap-3.5 sm:grid-cols-3 lg:-mt-7 lg:max-w-[1090px] lg:gap-5 lg:pl-20 xl:max-w-[1140px] xl:pl-28"
         >
           {HIGHLIGHTS.map(({ icon: Icon, watermark, title, description }) => (
             <motion.div key={title} variants={cardStaggerItem} className="h-full">
-              <div className="relative flex h-full flex-col overflow-hidden rounded-2xl border border-[#E9E0D4] bg-[#FFFFFF] p-5 shadow-[0_12px_28px_-14px_rgba(41,39,36,0.22)] transition-transform duration-200 hover:-translate-y-0.5 motion-reduce:transition-none sm:p-5 lg:min-h-[178px]">
+              <div className="relative flex h-full flex-col overflow-hidden rounded-2xl border border-[#E9E0D4] bg-[#FFFFFF] p-5 shadow-[0_12px_28px_-14px_rgba(41,39,36,0.22)] transition-transform duration-200 hover:-translate-y-0.5 motion-reduce:transition-none lg:min-h-[178px]">
                 <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-burgundy text-white shadow-sm">
                   <Icon className="h-5 w-5" aria-hidden="true" />
                 </div>
@@ -307,7 +419,6 @@ export function WelcomePage() {
                   {description}
                 </p>
 
-                {/* Subtle watermark icon bottom-right (clear of text) */}
                 {watermark === 'cloche' ? (
                   <ClocheWatermark className="pointer-events-none absolute bottom-2.5 right-3.5 h-10 w-12 text-burgundy/[0.18]" />
                 ) : watermark === 'trash' ? (
@@ -324,7 +435,6 @@ export function WelcomePage() {
                   />
                 )}
 
-                {/* Signature burgundy corner wedge */}
                 <span
                   aria-hidden="true"
                   className="pointer-events-none absolute bottom-0 right-0 h-5 w-5 rounded-tl-xl bg-burgundy"
@@ -366,9 +476,9 @@ export function WelcomePage() {
             />
           </svg>
 
-          <div className="space-y-1.5 border-t border-[#E6DDD1] pr-16 pt-3 text-xs leading-relaxed text-[#575049] sm:max-w-[540px] sm:flex-1 sm:pr-0">
+          <div className="space-y-1.5 border-t border-[#E6DDD1] pt-3 text-center text-xs leading-relaxed text-[#575049] sm:max-w-[540px] sm:flex-1 sm:text-left">
             <p>{APP_DISCLAIMER}</p>
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center justify-center gap-3 sm:justify-start">
               <Link
                 to={ROUTES.privacy}
                 className="font-medium text-burgundy underline-offset-2 hover:underline"
