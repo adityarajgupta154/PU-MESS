@@ -32,7 +32,7 @@ import { useDailyMenus } from './useDailyMenus';
 import { computeMealVerdict } from './verdict';
 
 export function DashboardPage() {
-  const { profile, signOut } = useAuth();
+  const { profile, isPending, signOut } = useAuth();
   const navigate = useNavigate();
   const hostelId = profile?.hostelId ?? null;
   const hostelName = resolveHostelName(hostelId);
@@ -175,6 +175,16 @@ export function DashboardPage() {
           </div>
         </div>
       </header>
+
+      {isPending && (
+        <div
+          role="status"
+          className="rounded-xl border border-warning-border bg-warning-soft px-4 py-3 text-xs font-medium text-warning-text"
+        >
+          Waiting for admin approval — you can browse today’s menus and photos, but uploading,
+          voting, commenting, and reporting are locked until approved.
+        </div>
+      )}
 
       {offlineFallback && (
         <div

@@ -35,6 +35,7 @@ export interface VerifiedCaller {
   nickname: string;
   hostelId: string;
   verificationStatus: string;
+  verificationLevel: string;
 }
 
 const MENU_ID_REGEX = /^(\d{4}-\d{2}-\d{2})_([a-z0-9-]+)_(breakfast|lunch|dinner)$/;
@@ -101,6 +102,13 @@ export async function verifyStudentRequest(
   if (user.verificationStatus === 'suspended') {
     return { ok: false, status: 403, error: 'Your account is suspended.' };
   }
+  if (user.verificationStatus === 'pending' || user.verificationStatus === 'incomplete') {
+    return {
+      ok: false,
+      status: 403,
+      error: 'Your account is pending approval. You can browse menus, but posting is disabled.',
+    };
+  }
 
   const hostelId = String(user.hostelId ?? '');
   if (!hostelId) {
@@ -117,6 +125,7 @@ export async function verifyStudentRequest(
       nickname: String(user.nickname ?? 'Student'),
       hostelId,
       verificationStatus: String(user.verificationStatus ?? 'verified'),
+      verificationLevel: String(user.verificationLevel ?? decoded.verificationLevel ?? 'domain_verified'),
     },
   };
 }

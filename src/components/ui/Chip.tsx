@@ -100,6 +100,11 @@ const VERIFICATION_META: Record<
     tone: 'warning',
     icon: <Clock className="h-3.5 w-3.5" />,
   },
+  incomplete: {
+    label: 'Incomplete profile',
+    tone: 'amber',
+    icon: <Clock className="h-3.5 w-3.5" />,
+  },
   suspended: {
     label: 'Suspended',
     tone: 'danger',

@@ -45,7 +45,7 @@ import { useMealDetail } from './useMealDetail';
 
 export function MealDetailPage() {
   const { mealId } = useParams<{ mealId: string }>();
-  const { profile } = useAuth();
+  const { profile, isPending } = useAuth();
   const { showToast } = useToast();
 
   const {
@@ -217,6 +217,16 @@ export function MealDetailPage() {
         )}
       </header>
 
+      {isPending && (
+        <div
+          role="status"
+          className="rounded-xl border border-warning-border bg-warning-soft px-4 py-3 text-xs font-medium text-warning-text"
+        >
+          Waiting for admin approval — browse only. Voting, commenting, uploading, and reporting
+          unlock once approved.
+        </div>
+      )}
+
       {/* Empty slot vs Filled slot */}
       {!activePhoto ? (
         <Card className="space-y-4 py-10 text-center">
@@ -360,10 +370,12 @@ export function MealDetailPage() {
             </div>
           </Card>
 
-          {/* Optional single comment form */}
-          <div id="comment-form">
-            <ReviewForm photoId={activePhoto.id} existingComment={myComment} onSaved={reload} />
-          </div>
+          {/* Optional single comment form (hidden while pending approval) */}
+          {!isPending && (
+            <div id="comment-form">
+              <ReviewForm photoId={activePhoto.id} existingComment={myComment} onSaved={reload} />
+            </div>
+          )}
 
           {/* Hostel-specific real-time comments list (count & list share the same source) */}
           <section aria-label="Student comments" className="space-y-4">

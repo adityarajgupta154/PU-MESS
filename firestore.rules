@@ -67,8 +67,20 @@ service cloud.firestore {
         && request.auth.token.verificationStatus == 'verified';
     }
 
+    function isPendingFirstYear() {
+      return isNotSuspended()
+        && 'accountType' in request.auth.token
+        && request.auth.token.accountType == 'first_year'
+        && 'verificationStatus' in request.auth.token
+        && request.auth.token.verificationStatus == 'pending';
+    }
+
     function isActiveVerified() {
       return isVerifiedParulEmail() || isApprovedFirstYear();
+    }
+
+    function canBrowseMenus() {
+      return isActiveVerified() || isPendingFirstYear() || isAnyAdmin();
     }
 
     function myUserDoc() {
@@ -147,7 +159,7 @@ service cloud.firestore {
             && request.resource.data.updatedAt == request.time
           )
           || (
-            isActiveVerified()
+            (isActiveVerified() || isPendingFirstYear())
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
               'hostelId', 'hostelCategory', 'hostelChangedAt'
             ])
@@ -161,6 +173,19 @@ service cloud.firestore {
     // --------------------------------------------------------------------------
     // Server-only internal collections (never exposed to any client)
     // --------------------------------------------------------------------------
+    match /enrollmentLinks/{enrollment} {
+      allow read, write: if false;
+    }
+
+    match /nicknames/{nick} {
+      allow read, write: if false;
+    }
+
+    match /settings/{settingId} {
+      allow read: if isSuperAdmin();
+      allow write: if false;
+    }
+
     match /enrollmentAllowlist/{enrollment} {
       allow read, write: if false;
     }
@@ -199,7 +224,7 @@ service cloud.firestore {
     // Hostels: verified read; Super Admin only write
     // --------------------------------------------------------------------------
     match /hostels/{hostelId} {
-      allow read: if isActiveVerified() || isAnyAdmin();
+      allow read: if canBrowseMenus();
       allow write: if isSuperAdmin();
     }
 
@@ -207,7 +232,7 @@ service cloud.firestore {
     // Meal configs: verified read; scoped hostel_admin / super_admin write
     // --------------------------------------------------------------------------
     match /mealConfigs/{configId} {
-      allow read: if isActiveVerified() || isAnyAdmin();
+      allow read: if canBrowseMenus();
       allow create, update: if isHostelAdminFor(request.resource.data.hostelId);
       allow delete: if isSuperAdmin();
     }
@@ -217,7 +242,7 @@ service cloud.firestore {
     // Assigned hostel_admin / super_admin may edit menu items/status only.
     // --------------------------------------------------------------------------
     match /dailyMenus/{menuId} {
-      allow read: if isActiveVerified() || isAnyAdmin();
+      allow read: if canBrowseMenus();
       allow create: if isHostelAdminFor(request.resource.data.hostelId)
         && request.resource.data.ratingAvg == 0
         && request.resource.data.ratingCount == 0
@@ -246,7 +271,7 @@ service cloud.firestore {
     // --------------------------------------------------------------------------
     match /photoSlots/{slotId} {
       allow read: if isAnyAdmin()
-        || (isActiveVerified() && resource.data.hostelId == myHostelId());
+        || (canBrowseMenus() && resource.data.hostelId == myHostelId());
       allow write: if false;
     }
 
@@ -268,7 +293,7 @@ service cloud.firestore {
     // --------------------------------------------------------------------------
     match /photoComments/{commentId} {
       allow read: if isAnyAdmin()
-        || (isActiveVerified() && (
+        || (canBrowseMenus() && (
           resource.data.uid == request.auth.uid
           || (resource.data.status == 'visible' && resource.data.hostelId == myHostelId())
         ));
@@ -334,7 +359,7 @@ service cloud.firestore {
     // Food images: strictly hostel-specific & active; NEVER client-writable (`expiresAt` server-only).
     match /foodImages/{imageId} {
       allow read: if isAnyAdmin()
-        || (isActiveVerified()
+        || (canBrowseMenus()
           && resource.data.status == 'active'
           && resource.data.hostelId == myHostelId());
       allow write: if false;

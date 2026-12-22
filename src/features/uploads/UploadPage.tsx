@@ -58,7 +58,7 @@ type UploadStage = 'idle' | 'compressing' | 'signing' | 'uploading' | 'registeri
 
 export function UploadPage() {
   const [searchParams] = useSearchParams();
-  const { profile } = useAuth();
+  const { profile, isPending } = useAuth();
   const { showToast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -271,6 +271,25 @@ export function UploadPage() {
     registering: 'Claiming slot & setting 72h expiry…',
     done: 'Uploaded!',
   };
+
+  if (isPending) {
+    return (
+      <PageMotion className="mx-auto max-w-2xl space-y-4 py-6">
+        <Card className="space-y-3 text-center">
+          <h1 className="font-serif text-2xl font-semibold text-charcoal">
+            Waiting for admin approval
+          </h1>
+          <p className="text-sm text-charcoal-muted">
+            You can browse menus and photos right now, but uploading photos is locked until an
+            admin approves your enrollment number.
+          </p>
+          <Link to={ROUTES.dashboard}>
+            <Button variant="primary">Back to today’s meals</Button>
+          </Link>
+        </Card>
+      </PageMotion>
+    );
+  }
 
   return (
     <PageMotion className="mx-auto max-w-2xl space-y-6">

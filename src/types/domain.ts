@@ -2,7 +2,12 @@
 
 export type UserRole = 'student' | 'moderator' | 'hostel_admin' | 'super_admin';
 export type AccountType = 'email' | 'first_year';
-export type VerificationStatus = 'verified' | 'pending' | 'suspended';
+export type VerificationStatus = 'verified' | 'pending' | 'incomplete' | 'suspended';
+export type VerificationLevel =
+  | 'domain_verified'
+  | 'allowlist_verified'
+  | 'admin_approved'
+  | 'self_declared';
 export type HostelCategory = 'boys' | 'girls';
 export type MealType = 'breakfast' | 'lunch' | 'dinner';
 export type MealStatus = 'scheduled' | 'available' | 'finished' | 'changed' | 'not_served';
@@ -13,8 +18,11 @@ export type VoteValue = 'like' | 'dislike';
 export interface UserProfile {
   uid: string;
   nickname: string;
+  fullName?: string;
+  authProvider?: string;
   accountType: AccountType;
   verificationStatus: VerificationStatus;
+  verificationLevel?: VerificationLevel | null;
   hostelCategory: HostelCategory | null;
   hostelId: string | null;
   hostelChangedAt: string | null;

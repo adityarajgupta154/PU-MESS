@@ -21,6 +21,9 @@ const LoginPage = lazy(() =>
 const VerifyPage = lazy(() =>
   import('@/features/auth/VerifyPage').then((m) => ({ default: m.VerifyPage })),
 );
+const CompleteProfilePage = lazy(() =>
+  import('@/features/auth/CompleteProfilePage').then((m) => ({ default: m.CompleteProfilePage })),
+);
 const AuthActionPage = lazy(() =>
   import('@/features/auth/AuthActionPage').then((m) => ({ default: m.AuthActionPage })),
 );
@@ -68,6 +71,12 @@ const AdminLoginPage = lazy(() =>
 );
 const AdminActivityPage = lazy(() =>
   import('@/features/admin/AdminActivityPage').then((m) => ({ default: m.AdminActivityPage })),
+);
+const AdminApprovalsPage = lazy(() =>
+  import('@/features/admin/AdminApprovalsPage').then((m) => ({ default: m.AdminApprovalsPage })),
+);
+const AdminSettingsPage = lazy(() =>
+  import('@/features/admin/AdminSettingsPage').then((m) => ({ default: m.AdminSettingsPage })),
 );
 const AdminStudentDetailPage = lazy(() =>
   import('@/features/admin/AdminStudentDetailPage').then((m) => ({
@@ -126,6 +135,18 @@ export const router = createBrowserRouter([
         <RequireAuth>
           <Lazy>
             <VerifyPage />
+          </Lazy>
+        </RequireAuth>
+      </main>
+    ),
+  },
+  {
+    path: ROUTES.completeProfile,
+    element: (
+      <main className="min-h-[100dvh] bg-cream px-4 sm:px-6">
+        <RequireAuth>
+          <Lazy>
+            <CompleteProfilePage />
           </Lazy>
         </RequireAuth>
       </main>
@@ -254,6 +275,22 @@ export const router = createBrowserRouter([
             element: (
               <Lazy>
                 <AdminActivityPage />
+              </Lazy>
+            ),
+          },
+          {
+            path: 'approvals',
+            element: (
+              <Lazy>
+                <AdminApprovalsPage />
+              </Lazy>
+            ),
+          },
+          {
+            path: 'settings',
+            element: (
+              <Lazy>
+                <AdminSettingsPage />
               </Lazy>
             ),
           },

@@ -3,10 +3,12 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   Activity,
   Building2,
+  CheckSquare,
   Flag,
   HardDrive,
   LayoutDashboard,
   MessageSquareText,
+  Settings,
   Users,
   UtensilsCrossed,
 } from 'lucide-react';
@@ -29,6 +31,18 @@ const ADMIN_TABS: AdminTab[] = [
     label: 'Activity',
     to: ROUTES.adminActivity,
     icon: Activity,
+    roles: ['super_admin'],
+  },
+  {
+    label: 'Approvals',
+    to: ROUTES.adminApprovals,
+    icon: CheckSquare,
+    roles: ['super_admin'],
+  },
+  {
+    label: 'Settings',
+    to: ROUTES.adminSettings,
+    icon: Settings,
     roles: ['super_admin'],
   },
   {

@@ -22,6 +22,7 @@ export function VerifyPage() {
     profile,
     isSuspended,
     isVerified,
+    needsCompleteProfile,
     needsHostel,
     resendVerificationEmail,
     refreshVerification,
@@ -39,6 +40,9 @@ export function VerifyPage() {
     return () => window.clearTimeout(timer);
   }, [cooldownSeconds]);
 
+  if (needsCompleteProfile) {
+    return <Navigate to={ROUTES.completeProfile} replace />;
+  }
   if (isVerified) {
     return <Navigate to={needsHostel ? ROUTES.selectCategory : ROUTES.dashboard} replace />;
   }
@@ -188,6 +192,15 @@ export function VerifyPage() {
                 {cooldownSeconds > 0
                   ? `Resend email (${cooldownSeconds}s)`
                   : 'Resend email'}
+              </Button>
+            )}
+            {isFirstYear && (
+              <Button
+                variant="outline"
+                fullWidth
+                onClick={() => navigate(needsHostel ? ROUTES.selectCategory : ROUTES.dashboard)}
+              >
+                Browse today’s menu (read-only)
               </Button>
             )}
           </div>

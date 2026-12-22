@@ -45,12 +45,25 @@ export const enforceParulEmailOnSignUp = beforeUserCreated(
     ...(isEmulator ? {} : { secrets: [RATE_LIMIT_SALT] }),
   },
   async (event) => {
-    const email = event.data?.email;
-    const isAdminAllowlisted = isAllowlistedAdminEmail(email);
-    if (!isParulEmail(email) && !isAdminAllowlisted) {
+    const email = (event.data?.email ?? '').trim().toLowerCase();
+    // Always block direct self-registration of legacy synthetic enrollment emails
+    if (email.endsWith('@enroll.pumess.internal')) {
       throw new HttpsError(
         'permission-denied',
-        'Only @paruluniversity.ac.in email addresses can register here.',
+        'Use Google Sign-In instead of enrollment-number passwords.',
+      );
+    }
+
+    const isParul = isParulEmail(email);
+    const isAdminAllowlisted = isAllowlistedAdminEmail(email);
+    const isGoogleSignIn = event.credential?.providerId === 'google.com';
+
+    // Password sign-up still requires @paruluniversity.ac.in (or ADMIN_EMAILS).
+    // Google sign-up with another domain is allowed as an unverified first_year ("incomplete") with NO posting rights.
+    if (!isParul && !isAdminAllowlisted && !isGoogleSignIn) {
+      throw new HttpsError(
+        'permission-denied',
+        'Use Google Sign-In or your @paruluniversity.ac.in email address.',
       );
     }
 
@@ -63,12 +76,15 @@ export const enforceParulEmailOnSignUp = beforeUserCreated(
       salt: process.env.RATE_LIMIT_SALT,
     });
 
+    const isVerifiedParulGoogle = isParul && isGoogleSignIn && event.data?.emailVerified === true;
+
     // Security: NEVER auto-grant super_admin during sign-up. Claim is set only by make-super-admin script.
     return {
       customClaims: {
         role: 'student',
-        accountType: 'email',
-        verificationStatus: 'pending',
+        accountType: isParul ? 'email' : 'first_year',
+        verificationStatus: isVerifiedParulGoogle ? 'verified' : isParul ? 'pending' : 'incomplete',
+        ...(isVerifiedParulGoogle ? { verificationLevel: 'domain_verified' } : {}),
       },
     };
   },

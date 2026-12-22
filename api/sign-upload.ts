@@ -117,7 +117,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       }
     }
 
-    const dailyLimit = bypass ? 50 : DAILY_UPLOAD_LIMIT;
+    const isSelfDeclared = authResult.caller.verificationLevel === 'self_declared';
+    const dailyLimit = bypass ? 50 : isSelfDeclared ? 3 : DAILY_UPLOAD_LIMIT;
     const allowed = await assertRateLimit(
       `upload_day_${dateKey}`,
       authResult.caller.uid,

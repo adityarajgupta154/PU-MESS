@@ -43,7 +43,13 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       });
     }
 
-    const allowed = await assertRateLimit(`comment_${photoId}`, authResult.caller.uid, 10, 3600);
+    const isSelfDeclared = authResult.caller.verificationLevel === 'self_declared';
+    const allowed = await assertRateLimit(
+      `comment_${photoId}`,
+      authResult.caller.uid,
+      isSelfDeclared ? 3 : 10,
+      3600,
+    );
     if (!allowed) {
       return sendJson(res, 429, { error: 'Too many comment attempts. Please wait a bit.' });
     }

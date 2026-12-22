@@ -1,59 +1,83 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, IdCard, Mail, ShieldCheck } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ArrowLeft, Mail, ShieldCheck } from 'lucide-react';
 import { Button, Card, Input, useToast } from '@/components/ui';
 import { PageMotion } from '@/components/motion/PageMotion';
 import { APP_DISCLAIMER, APP_NAME, ROUTES } from '@/lib/constants';
-import { cn } from '@/lib/cn';
 import { useAuth } from './AuthContext';
 import {
   isParulEmail,
-  isValidEnrollment,
   toSafeAuthError,
   validateNickname,
   validatePassword,
 } from './validators';
 
-type AuthMode = 'email' | 'enrollment';
 type AuthAction = 'signin' | 'signup';
 
+function GoogleLogo() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" className="shrink-0">
+      <path
+        fill="#4285F4"
+        d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
+      />
+    </svg>
+  );
+}
+
 export function LoginPage() {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const initialMode: AuthMode = searchParams.get('mode') === 'enrollment' ? 'enrollment' : 'email';
-
-  const [mode, setMode] = useState<AuthMode>(initialMode);
   const [action, setAction] = useState<AuthAction>('signin');
-
   const [email, setEmail] = useState('');
-  const [enrollment, setEnrollment] = useState('');
   const [password, setPassword] = useState('');
   const [nickname, setNickname] = useState('');
-
   const [formError, setFormError] = useState<string | null>(null);
   const [resetSent, setResetSent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
 
   const navigate = useNavigate();
   const { showToast } = useToast();
   const {
+    signInWithGoogle,
     signInWithParulEmail,
     signUpWithParulEmail,
-    signInWithEnrollment,
-    registerWithEnrollment,
     sendParulPasswordReset,
+    pendingLinkEmail,
   } = useAuth();
 
-  function switchMode(nextMode: AuthMode) {
-    setMode(nextMode);
+  async function handleGoogleSignIn() {
     setFormError(null);
-    setResetSent(false);
-    setSearchParams(nextMode === 'enrollment' ? { mode: 'enrollment' } : {}, { replace: true });
-  }
-
-  function switchAction(nextAction: AuthAction) {
-    setAction(nextAction);
-    setFormError(null);
-    setResetSent(false);
+    setGoogleBusy(true);
+    try {
+      const outcome = await signInWithGoogle();
+      if (outcome === 'signed_in') {
+        navigate(ROUTES.dashboard, { replace: true });
+      } else if (outcome === 'needs_link') {
+        setFormError(
+          `An account already exists for ${pendingLinkEmail ?? 'this email'} with a password. Sign in with your Parul email and password below to link Google automatically.`,
+        );
+      } else if (outcome === 'closed') {
+        showToast({ tone: 'info', title: 'Google sign-in cancelled' });
+      }
+    } catch (err) {
+      setFormError(
+        toSafeAuthError(err, 'Could not complete Google sign-in. Check your connection and retry.'),
+      );
+    } finally {
+      setGoogleBusy(false);
+    }
   }
 
   async function handlePasswordReset() {
@@ -85,49 +109,8 @@ export function LoginPage() {
     setFormError(null);
     setResetSent(false);
 
-    if (mode === 'email') {
-      if (!isParulEmail(email)) {
-        setFormError('Use your official email ending with @paruluniversity.ac.in.');
-        return;
-      }
-      const pwError = validatePassword(password);
-      if (action === 'signup' && pwError) {
-        setFormError(pwError);
-        return;
-      }
-      if (action === 'signup' && nickname.trim().length > 0) {
-        const nickError = validateNickname(nickname);
-        if (nickError) {
-          setFormError(nickError);
-          return;
-        }
-      }
-
-      setSubmitting(true);
-      try {
-        if (action === 'signup') {
-          await signUpWithParulEmail(email, password, nickname.trim() || undefined);
-          showToast({
-            tone: 'success',
-            title: 'Verification email sent',
-            description: 'Open your Parul inbox to verify your account before viewing menus.',
-          });
-          navigate(ROUTES.verify, { replace: true });
-        } else {
-          await signInWithParulEmail(email, password);
-          navigate(ROUTES.dashboard, { replace: true });
-        }
-      } catch (error) {
-        setFormError(toSafeAuthError(error));
-      } finally {
-        setSubmitting(false);
-      }
-      return;
-    }
-
-    // First-year enrollment path (`26UG` + 6 digits)
-    if (!isValidEnrollment(enrollment)) {
-      setFormError('Enter 26UG followed by 6 digits (for example 26UG050693).');
+    if (!isParulEmail(email)) {
+      setFormError('Use your official email ending with @paruluniversity.ac.in.');
       return;
     }
     const pwError = validatePassword(password);
@@ -146,29 +129,15 @@ export function LoginPage() {
     setSubmitting(true);
     try {
       if (action === 'signup') {
-        const status = await registerWithEnrollment(
-          enrollment,
-          password,
-          nickname.trim() || undefined,
-        );
-        if (status === 'verified') {
-          showToast({
-            tone: 'success',
-            title: 'Account created',
-            description: 'Choose your hostel category to view today’s menu.',
-          });
-          navigate(ROUTES.selectCategory, { replace: true });
-        } else {
-          showToast({
-            tone: 'info',
-            title: 'Account pending approval',
-            description:
-              'An admin needs to approve your enrollment before you can post or view menus.',
-          });
-          navigate(ROUTES.verify, { replace: true });
-        }
+        await signUpWithParulEmail(email, password, nickname.trim() || undefined);
+        showToast({
+          tone: 'success',
+          title: 'Verification email sent',
+          description: 'Open your Parul inbox to verify your account before posting.',
+        });
+        navigate(ROUTES.verify, { replace: true });
       } else {
-        await signInWithEnrollment(enrollment, password);
+        await signInWithParulEmail(email, password);
         navigate(ROUTES.dashboard, { replace: true });
       }
     } catch (error) {
@@ -179,7 +148,7 @@ export function LoginPage() {
   }
 
   return (
-    <PageMotion className="mx-auto flex min-h-[calc(100vh-4rem)] max-w-md flex-col justify-center py-6 sm:py-10">
+    <PageMotion className="mx-auto flex min-h-[calc(100dvh-4rem)] max-w-md flex-col justify-center py-6 sm:py-10">
       <Link
         to={ROUTES.welcome}
         className="mb-5 inline-flex min-h-[44px] w-fit items-center gap-1.5 rounded-xl px-2 text-sm font-medium text-charcoal-muted transition-colors hover:text-burgundy"
@@ -188,94 +157,63 @@ export function LoginPage() {
         Back to {APP_NAME}
       </Link>
 
-      <Card padding="lg" className="space-y-6">
+      <Card padding="lg" className="space-y-5">
         <header>
           <h1 className="font-serif text-2xl font-semibold text-charcoal sm:text-3xl">
             {action === 'signin' ? 'Sign in' : 'Create your account'}
           </h1>
           <p className="mt-1.5 text-sm text-charcoal-muted">
-            Verified students only. Your email and enrollment number stay private and are never
-            shown on reviews.
+            Your email and enrollment number stay private and are never shown to other students.
           </p>
         </header>
 
-        {/* Two-mode selector: Parul email vs First-year enrollment */}
-        <div
-          role="tablist"
-          aria-label="Login method"
-          className="grid grid-cols-2 gap-1 rounded-xl bg-cream-deep p-1"
-        >
+        {/* Primary option: Google Sign-In */}
+        <div className="space-y-2">
           <button
             type="button"
-            role="tab"
-            aria-selected={mode === 'email'}
-            onClick={() => switchMode('email')}
-            className={cn(
-              'flex min-h-[44px] items-center justify-center gap-2 rounded-lg px-2 text-sm font-medium transition-colors',
-              mode === 'email'
-                ? 'bg-white text-burgundy shadow-card'
-                : 'text-charcoal-muted hover:text-charcoal',
-            )}
+            disabled={googleBusy || submitting}
+            onClick={() => void handleGoogleSignIn()}
+            className="flex min-h-[48px] w-full items-center justify-center gap-3 rounded-xl border border-[#dadce0] bg-white px-4 text-sm font-semibold text-[#3c4043] shadow-sm transition-colors hover:bg-[#f8f9fa] active:bg-[#f1f3f4] disabled:cursor-not-allowed disabled:opacity-60"
           >
-            <Mail className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Parul email</span>
+            <GoogleLogo />
+            <span>{googleBusy ? 'Connecting to Google…' : 'Continue with Google'}</span>
           </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'enrollment'}
-            onClick={() => switchMode('enrollment')}
-            className={cn(
-              'flex min-h-[44px] items-center justify-center gap-2 rounded-lg px-2 text-sm font-medium transition-colors',
-              mode === 'enrollment'
-                ? 'bg-white text-burgundy shadow-card'
-                : 'text-charcoal-muted hover:text-charcoal',
-            )}
-          >
-            <IdCard className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>First-year</span>
-          </button>
+          <p className="text-center text-xs leading-relaxed text-charcoal-muted">
+            First-year student and no Parul email yet? Continue with Google and add your enrollment
+            number.
+          </p>
         </div>
 
+        <div className="relative flex items-center py-1">
+          <div className="flex-1 border-t border-cream-border" />
+          <span className="px-3 text-xs text-charcoal-subtle">or Parul email and password</span>
+          <div className="flex-1 border-t border-cream-border" />
+        </div>
+
+        {/* Secondary option: Existing Parul email + password */}
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-          {mode === 'email' ? (
-            <Input
-              label="Parul University email"
-              type="email"
-              inputMode="email"
-              autoComplete="email"
-              placeholder="2503051050624@paruluniversity.ac.in"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              leftIcon={<Mail className="h-4 w-4" />}
-              required
-              helperText="Must end with @paruluniversity.ac.in."
-            />
-          ) : (
-            <Input
-              label="Enrollment number"
-              type="text"
-              autoComplete="username"
-              autoCapitalize="characters"
-              placeholder="26UG050693"
-              maxLength={10}
-              value={enrollment}
-              onChange={(e) => setEnrollment(e.target.value.toUpperCase())}
-              leftIcon={<IdCard className="h-4 w-4" />}
-              required
-              helperText="Format: 26UG followed by 6 digits. Verified against the campus allowlist."
-            />
-          )}
+          <Input
+            label="Parul University email"
+            type="email"
+            inputMode="email"
+            autoComplete="email"
+            placeholder="2503051050624@paruluniversity.ac.in"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            leftIcon={<Mail className="h-4 w-4" />}
+            required
+            helperText="Must end with @paruluniversity.ac.in."
+          />
 
           {action === 'signup' && (
             <Input
               label="Public nickname (optional)"
               type="text"
               placeholder="e.g. Aarav_R"
-              maxLength={24}
+              maxLength={20}
               value={nickname}
               onChange={(e) => setNickname(e.target.value)}
-              helperText="Shown beside your reviews. Leave blank for a generated nickname."
+              helperText="Shown beside your comments. Leave blank for a generated nickname."
             />
           )}
 
@@ -307,13 +245,13 @@ export function LoginPage() {
             </div>
           )}
 
-          <Button type="submit" size="lg" fullWidth loading={submitting}>
-            {action === 'signin' ? 'Sign in' : 'Create account'}
+          <Button type="submit" variant="primary" size="lg" fullWidth loading={submitting}>
+            {action === 'signin' ? 'Sign in with email' : 'Create email account'}
           </Button>
         </form>
 
-        <div className="space-y-3 border-t border-cream-border pt-4 text-center text-sm">
-          {action === 'signin' && mode === 'email' && (
+        <div className="space-y-2 border-t border-cream-border pt-4 text-center text-sm">
+          {action === 'signin' && (
             <button
               type="button"
               onClick={handlePasswordReset}
@@ -324,19 +262,14 @@ export function LoginPage() {
             </button>
           )}
 
-          {action === 'signin' && mode === 'enrollment' && (
-            <p className="rounded-xl bg-cream px-3 py-2.5 text-left text-xs leading-relaxed text-charcoal-muted">
-              Forgot a first-year password? Ask a campus Super Admin for an assisted reset, or link
-              your <span className="font-medium text-charcoal">@paruluniversity.ac.in</span> email
-              once issued.
-            </p>
-          )}
-
           <p className="text-charcoal-muted">
-            {action === 'signin' ? 'New here? ' : 'Already have an account? '}
+            {action === 'signin' ? 'New here with a Parul email? ' : 'Already have an account? '}
             <button
               type="button"
-              onClick={() => switchAction(action === 'signin' ? 'signup' : 'signin')}
+              onClick={() => {
+                setAction(action === 'signin' ? 'signup' : 'signin');
+                setFormError(null);
+              }}
               className="min-h-[44px] px-1 font-semibold text-burgundy underline-offset-2 hover:underline"
             >
               {action === 'signin' ? 'Create an account' : 'Sign in instead'}
@@ -348,7 +281,7 @@ export function LoginPage() {
       <div className="mt-5 space-y-2 text-center text-xs text-charcoal-muted">
         <p className="inline-flex items-center justify-center gap-1.5">
           <ShieldCheck className="h-3.5 w-3.5 text-sage" aria-hidden="true" />
-          Protected with server-side domain checks &amp; rate limiting.
+          Protected with server-side trust verification &amp; rate limiting.
         </p>
         <p>{APP_DISCLAIMER}</p>
         <div className="flex justify-center gap-4">

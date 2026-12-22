@@ -31,23 +31,30 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
-/** Requires signed-in + verified student (for /select-category and /select-hostel). */
+/** Requires signed-in + verified OR pending first-year (after completing enrollment). */
 export function RequireVerified({ children }: { children: ReactNode }) {
-  const { loading, isAuthenticated, isVerified } = useAuth();
+  const { loading, isAuthenticated, isVerified, isPending, isIncomplete, profile } = useAuth();
 
   if (loading) return <AuthLoadingFallback />;
   if (!isAuthenticated) return <Navigate to={ROUTES.login} replace />;
-  if (!isVerified) return <Navigate to={ROUTES.verify} replace />;
+  if (isIncomplete) return <Navigate to={ROUTES.completeProfile} replace />;
+  if (!isVerified && !(isPending && profile?.accountType === 'first_year')) {
+    return <Navigate to={ROUTES.verify} replace />;
+  }
   return <>{children}</>;
 }
 
-/** Requires signed-in + verified + hostel selected (for /dashboard, /menu, /upload, etc.). */
+/** Requires signed-in + hostel selected. Pending first-year users may browse read-only. */
 export function RequireHostel({ children }: { children: ReactNode }) {
-  const { loading, isAuthenticated, isVerified, needsHostel } = useAuth();
+  const { loading, isAuthenticated, isVerified, isPending, isIncomplete, needsHostel, profile } =
+    useAuth();
 
   if (loading) return <AuthLoadingFallback />;
   if (!isAuthenticated) return <Navigate to={ROUTES.login} replace />;
-  if (!isVerified) return <Navigate to={ROUTES.verify} replace />;
+  if (isIncomplete) return <Navigate to={ROUTES.completeProfile} replace />;
+  if (!isVerified && !(isPending && profile?.accountType === 'first_year')) {
+    return <Navigate to={ROUTES.verify} replace />;
+  }
   if (needsHostel) return <Navigate to={ROUTES.selectCategory} replace />;
   return <>{children}</>;
 }
@@ -96,10 +103,13 @@ export function RequireAdmin({ children }: { children: ReactNode }) {
 
 /** Returning verified users skip onboarding and land directly on /dashboard (PRD §3.8). */
 export function PublicEntryGuard({ children }: { children: ReactNode }) {
-  const { loading, isAuthenticated, isVerified, needsHostel } = useAuth();
+  const { loading, isAuthenticated, isVerified, isIncomplete, needsHostel } = useAuth();
 
-  if (!loading && isAuthenticated && isVerified) {
-    return <Navigate to={needsHostel ? ROUTES.selectCategory : ROUTES.dashboard} replace />;
+  if (!loading && isAuthenticated) {
+    if (isIncomplete) return <Navigate to={ROUTES.completeProfile} replace />;
+    if (isVerified) {
+      return <Navigate to={needsHostel ? ROUTES.selectCategory : ROUTES.dashboard} replace />;
+    }
   }
   return <>{children}</>;
 }

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Ban, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, Ban, CheckCircle2, Edit3, XCircle } from 'lucide-react';
 import {
   Button,
   Card,
   EmptyState,
   ErrorState,
+  Input,
   Skeleton,
   StatusBadge,
   useToast,
@@ -46,6 +47,8 @@ export function AdminStudentDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [newEnroll, setNewEnroll] = useState('');
+  const [editReason, setEditReason] = useState('');
 
   const load = useCallback(async () => {
     if (!uid) return;
@@ -86,6 +89,52 @@ export function AdminStudentDetailPage() {
       await load();
     } catch (err) {
       showToast({ tone: 'error', title: 'Action failed', description: toSafeAuthError(err) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleApproveOrReject(mode: 'approve' | 'reject') {
+    if (!profile) return;
+    setBusy(true);
+    try {
+      await callFreeApi('/api/admin-approvals', { action: mode, uid: profile.uid });
+      showToast({
+        tone: 'success',
+        title: mode === 'approve' ? 'Student approved' : 'Student rejected',
+      });
+      await load();
+    } catch (err) {
+      showToast({ tone: 'error', title: 'Action failed', description: toSafeAuthError(err) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleEditEnrollment() {
+    if (!profile) return;
+    if (!/^26UG\d{6}$/i.test(newEnroll.trim()) || editReason.trim().length < 3) {
+      showToast({
+        tone: 'error',
+        title: 'Invalid input',
+        description: 'Enter a valid 26UGxxxxxx number and a brief reason.',
+      });
+      return;
+    }
+    setBusy(true);
+    try {
+      await callFreeApi('/api/admin-approvals', {
+        action: 'edit_enrollment',
+        uid: profile.uid,
+        enrollmentNumber: newEnroll.trim().toUpperCase(),
+        reason: editReason.trim(),
+      });
+      showToast({ tone: 'success', title: 'Enrollment updated & logged to auditLogs' });
+      setNewEnroll('');
+      setEditReason('');
+      await load();
+    } catch (err) {
+      showToast({ tone: 'error', title: 'Update failed', description: toSafeAuthError(err) });
     } finally {
       setBusy(false);
     }
@@ -150,6 +199,50 @@ export function AdminStudentDetailPage() {
               {profile.disabled || profile.verificationStatus === 'suspended'
                 ? 'Reactivate'
                 : 'Suspend'}
+            </Button>
+            {profile.verificationStatus !== 'verified' && (
+              <Button
+                size="sm"
+                loading={busy}
+                variant="secondary"
+                leftIcon={<CheckCircle2 className="h-4 w-4" />}
+                onClick={() => void handleApproveOrReject('approve')}
+              >
+                Approve
+              </Button>
+            )}
+            <Button
+              size="sm"
+              loading={busy}
+              variant="outline"
+              leftIcon={<XCircle className="h-4 w-4" />}
+              onClick={() => void handleApproveOrReject('reject')}
+            >
+              Reject
+            </Button>
+          </div>
+
+          <div className="mt-4 grid w-full gap-2 border-t border-cream-border pt-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+            <Input
+              label="Edit enrollment number"
+              placeholder="26UG050693"
+              maxLength={10}
+              value={newEnroll}
+              onChange={(e) => setNewEnroll(e.target.value.toUpperCase())}
+            />
+            <Input
+              label="Reason (required for audit log)"
+              placeholder="ID card verified manually"
+              value={editReason}
+              onChange={(e) => setEditReason(e.target.value)}
+            />
+            <Button
+              variant="outline"
+              loading={busy}
+              leftIcon={<Edit3 className="h-4 w-4" />}
+              onClick={() => void handleEditEnrollment()}
+            >
+              Save
             </Button>
           </div>
         </Card>
