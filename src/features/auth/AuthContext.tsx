@@ -17,6 +17,7 @@ import {
 import { Timestamp, doc, getDoc, onSnapshot } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
 import { callFreeApi } from '@/lib/apiClient';
+import { env } from '@/lib/env';
 import type {
   AccountType,
   HostelCategory,
@@ -24,7 +25,7 @@ import type {
   VerificationLevel,
   VerificationStatus,
 } from '@/types/domain';
-import { isParulEmail, normalizeEmail } from './validators';
+import { isParulEmail, normalizeEmail, toSafeAuthError } from './validators';
 
 export interface SafeUserProfile {
   uid: string;
@@ -67,6 +68,9 @@ interface AuthContextValue {
   needsHostel: boolean;
   pendingGoogleCredential: AuthCredential | null;
   pendingLinkEmail: string | null;
+  finishingRedirect: boolean;
+  authRedirectError: string | null;
+  clearAuthRedirectError: () => void;
   clearPendingGoogleLink: () => void;
   signInWithGoogle: () => Promise<'signed_in' | 'redirecting' | 'needs_link' | 'closed'>;
   signUpWithParulEmail: (email: string, password: string, nickname?: string) => Promise<void>;
@@ -100,11 +104,39 @@ async function dispatchVerificationEmail(user: User) {
   await sendEmailVerification(user, { url: getActionUrl(), handleCodeInApp: false });
 }
 
+const REDIRECT_PENDING_KEY = 'pumess_google_redirect_pending';
+
+function readRedirectFlag(): boolean {
+  try {
+    return window.sessionStorage.getItem(REDIRECT_PENDING_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function setRedirectFlag(active: boolean) {
+  try {
+    if (active) {
+      window.sessionStorage.setItem(REDIRECT_PENDING_KEY, '1');
+    } else {
+      window.sessionStorage.removeItem(REDIRECT_PENDING_KEY);
+    }
+  } catch {
+    // Ignore storage access errors in restricted webviews.
+  }
+}
+
 function shouldPreferRedirect(): boolean {
   if (typeof window === 'undefined') return false;
-  const isStandalone = window.matchMedia('(display-mode: standalone)').matches;
   const isInApp = /FBAN|FBAV|Instagram|Line|WebView|wv\)/i.test(navigator.userAgent);
-  return isStandalone || isInApp;
+  if (isInApp) return true;
+  // On standalone PWAs, only auto-prefer redirect when the same-origin `/__/auth/*`
+  // reverse proxy is active (authDomain === current host). Otherwise Chrome's
+  // third-party storage partitioning breaks cross-origin redirect and causes a
+  // silent refresh loop; signInWithPopup works reliably in Android Chrome PWAs.
+  const isStandalone = window.matchMedia('(display-mode: standalone)').matches;
+  const isSameOriginAuth = env.firebase.authDomain === window.location.hostname;
+  return isStandalone && isSameOriginAuth;
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -115,6 +147,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     null,
   );
   const [pendingLinkEmail, setPendingLinkEmail] = useState<string | null>(null);
+  const [finishingRedirect, setFinishingRedirect] = useState(false);
+  const [authRedirectError, setAuthRedirectError] = useState<string | null>(null);
 
   const loadServerProfile = useCallback(async (user: User, nickname?: string) => {
     // 1. Server-authoritative trust-level sync (works on free Vercel stack)
@@ -207,21 +241,85 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    void getRedirectResult(auth).catch(() => undefined);
+    let cancelled = false;
+    let unsubscribe: (() => void) | undefined;
 
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      setFirebaseUser(user);
-      if (!user) {
-        setProfile(null);
-        setLoading(false);
-        return;
+    async function bootstrapAuth() {
+      const hadRedirectFlag = readRedirectFlag();
+      if (hadRedirectFlag) {
+        setFinishingRedirect(true);
       }
 
-      await loadServerProfile(user);
-      setLoading(false);
-    });
+      let redirectUser: User | null = null;
+      try {
+        const result = await Promise.race([
+          getRedirectResult(auth),
+          new Promise<null>((resolve) => {
+            window.setTimeout(() => resolve(null), 10000);
+          }),
+        ]);
+        if (result?.user) {
+          redirectUser = result.user;
+        }
+      } catch (err) {
+        if (!cancelled) {
+          const code = (err as { code?: string })?.code ?? '';
+          if (code === 'auth/account-exists-with-different-credential') {
+            const pendingCred = GoogleAuthProvider.credentialFromError(
+              err as Parameters<typeof GoogleAuthProvider.credentialFromError>[0],
+            );
+            const email = ((err as { customData?: { email?: string } })?.customData?.email) ?? null;
+            if (pendingCred) {
+              setPendingGoogleCredential(pendingCred);
+              setPendingLinkEmail(email);
+            }
+            setAuthRedirectError(
+              `An account already exists for ${email ?? 'this email'} with a password. Sign in with your Parul email and password below to link Google automatically.`,
+            );
+          } else {
+            setAuthRedirectError(
+              toSafeAuthError(
+                err,
+                'Google sign-in could not complete after returning to the app. Please try again.',
+              ),
+            );
+          }
+        }
+      } finally {
+        if (hadRedirectFlag) {
+          setRedirectFlag(false);
+          if (!cancelled) setFinishingRedirect(false);
+        }
+      }
 
-    return () => unsubscribe();
+      if (cancelled) return;
+
+      if (hadRedirectFlag && !redirectUser && !auth.currentUser) {
+        setAuthRedirectError(
+          'Google sign-in did not finish because this browser blocked redirect storage. Please tap "Continue with Google" again (or open in Chrome).',
+        );
+      }
+
+      unsubscribe = onAuthStateChanged(auth, async (user) => {
+        if (cancelled) return;
+        setFirebaseUser(user);
+        if (!user) {
+          setProfile(null);
+          setLoading(false);
+          return;
+        }
+
+        await loadServerProfile(user);
+        if (!cancelled) setLoading(false);
+      });
+    }
+
+    void bootstrapAuth();
+
+    return () => {
+      cancelled = true;
+      unsubscribe?.();
+    };
   }, [loadServerProfile]);
 
   // Live listener on owner's own users/{uid} doc so admin approval unlocks posting
@@ -283,7 +381,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     provider.addScope('profile');
     provider.setCustomParameters({ prompt: 'select_account' });
 
+    setAuthRedirectError(null);
+
     if (shouldPreferRedirect()) {
+      setRedirectFlag(true);
       await signInWithRedirect(auth, provider);
       return 'redirecting';
     }
@@ -297,7 +398,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
         return 'closed';
       }
-      if (code === 'auth/popup-blocked') {
+      if (
+        code === 'auth/popup-blocked' ||
+        code === 'auth/operation-not-supported-in-this-environment'
+      ) {
+        setRedirectFlag(true);
         await signInWithRedirect(auth, provider);
         return 'redirecting';
       }
@@ -342,6 +447,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     [loadServerProfile, pendingGoogleCredential],
   );
+
+  const clearAuthRedirectError = useCallback(() => {
+    setAuthRedirectError(null);
+  }, []);
 
   const clearPendingGoogleLink = useCallback(() => {
     setPendingGoogleCredential(null);
@@ -409,6 +518,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         needsHostel,
         pendingGoogleCredential,
         pendingLinkEmail,
+        finishingRedirect,
+        authRedirectError,
+        clearAuthRedirectError,
         clearPendingGoogleLink,
         signInWithGoogle,
         signUpWithParulEmail,

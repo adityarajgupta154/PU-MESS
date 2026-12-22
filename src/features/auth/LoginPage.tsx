@@ -1,9 +1,10 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, Eye, EyeOff, Lock, Mail } from 'lucide-react';
 import { useToast } from '@/components/ui';
 import { APP_NAME, ROUTES } from '@/lib/constants';
+import { auth } from '@/lib/firebase';
 import { useAuth } from './AuthContext';
 import {
   isParulEmail,
@@ -47,6 +48,8 @@ export function LoginPage() {
   const [resetSent, setResetSent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
+  const [showCancelHint, setShowCancelHint] = useState(false);
+  const googleAttemptRef = useRef(0);
 
   const navigate = useNavigate();
   const { showToast } = useToast();
@@ -56,13 +59,80 @@ export function LoginPage() {
     signUpWithParulEmail,
     sendParulPasswordReset,
     pendingLinkEmail,
+    finishingRedirect,
+    authRedirectError,
+    clearAuthRedirectError,
   } = useAuth();
+
+  // Surface any error from a returning Google redirect instead of failing silently.
+  useEffect(() => {
+    if (authRedirectError) {
+      setFormError(authRedirectError);
+    }
+  }, [authRedirectError]);
+
+  // Android Chrome / COOP safety net:
+  // When Google's OAuth popup sets Cross-Origin-Opener-Policy, Chrome blocks `window.closed`,
+  // so `signInWithPopup` can hang forever after the user closes/backs out of the popup.
+  // Release the stuck "Connecting to Google…" state cleanly once the user returns to this tab.
+  useEffect(() => {
+    if (!googleBusy) {
+      setShowCancelHint(false);
+      return;
+    }
+
+    const hintTimer = window.setTimeout(() => setShowCancelHint(true), 4000);
+    let returnTimer: number | undefined;
+    let leftPage = false;
+
+    const handleLeave = () => {
+      leftPage = true;
+      if (returnTimer) window.clearTimeout(returnTimer);
+    };
+
+    const handleReturn = () => {
+      if (!leftPage || document.visibilityState !== 'visible') return;
+      if (returnTimer) window.clearTimeout(returnTimer);
+      returnTimer = window.setTimeout(() => {
+        if (!auth.currentUser) {
+          googleAttemptRef.current += 1;
+          setGoogleBusy(false);
+        }
+      }, 3000);
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') handleLeave();
+      else handleReturn();
+    };
+
+    window.addEventListener('blur', handleLeave);
+    window.addEventListener('focus', handleReturn);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    return () => {
+      window.clearTimeout(hintTimer);
+      if (returnTimer) window.clearTimeout(returnTimer);
+      window.removeEventListener('blur', handleLeave);
+      window.removeEventListener('focus', handleReturn);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [googleBusy]);
+
+  function handleCancelGoogle() {
+    googleAttemptRef.current += 1;
+    setGoogleBusy(false);
+    setShowCancelHint(false);
+  }
 
   async function handleGoogleSignIn() {
     setFormError(null);
+    clearAuthRedirectError();
+    const attemptId = ++googleAttemptRef.current;
     setGoogleBusy(true);
     try {
       const outcome = await signInWithGoogle();
+      if (attemptId !== googleAttemptRef.current) return;
       if (outcome === 'signed_in') {
         navigate(ROUTES.dashboard, { replace: true });
       } else if (outcome === 'needs_link') {
@@ -72,11 +142,14 @@ export function LoginPage() {
       } else if (outcome === 'closed') {
         showToast({ tone: 'info', title: 'Google sign-in cancelled' });
       }
+      if (outcome !== 'redirecting') {
+        setGoogleBusy(false);
+      }
     } catch (err) {
+      if (attemptId !== googleAttemptRef.current) return;
       setFormError(
         toSafeAuthError(err, 'Could not complete Google sign-in. Check your connection and retry.'),
       );
-    } finally {
       setGoogleBusy(false);
     }
   }
@@ -340,13 +413,31 @@ export function LoginPage() {
               <div className="mt-5 space-y-2.5">
                 <button
                   type="button"
-                  disabled={googleBusy || submitting}
+                  disabled={googleBusy || finishingRedirect || submitting}
                   onClick={() => void handleGoogleSignIn()}
                   className="flex min-h-[48px] w-full items-center justify-center gap-3 rounded-full border border-[#D9CFC2] bg-white px-5 text-[14.5px] font-semibold text-[#2E2A26] shadow-[0_2px_8px_rgba(41,39,36,0.06)] transition-colors hover:border-[#812F35]/40 hover:bg-[#FAF8F4] active:bg-[#F3EFE8] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <GoogleLogo />
-                  <span>{googleBusy ? 'Connecting to Google…' : 'Continue with Google'}</span>
+                  <span>
+                    {finishingRedirect
+                      ? 'Finishing Google sign-in…'
+                      : googleBusy
+                        ? 'Connecting to Google…'
+                        : 'Continue with Google'}
+                  </span>
                 </button>
+                {googleBusy && showCancelHint ? (
+                  <p className="text-center text-[12px] text-[#575049]">
+                    Popup didn&apos;t open or already closed?{' '}
+                    <button
+                      type="button"
+                      onClick={handleCancelGoogle}
+                      className="font-semibold text-[#812F35] underline underline-offset-2"
+                    >
+                      Cancel and retry
+                    </button>
+                  </p>
+                ) : null}
                 <p className="text-center text-[12px] leading-relaxed text-[#575049]">
                   First-year student and no Parul email yet? Continue with Google and add your
                   enrollment number.

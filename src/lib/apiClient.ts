@@ -11,14 +11,29 @@ export async function callFreeApi<T>(path: string, body: unknown): Promise<T> {
   }
 
   const idToken = await user.getIdToken();
-  const res = await fetch(path, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${idToken}`,
-    },
-    body: JSON.stringify(body),
-  });
+  const controller = new AbortController();
+  const timeoutId = globalThis.setTimeout(() => controller.abort(), 15000);
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${idToken}`,
+      },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+  } catch (err) {
+    if ((err as { name?: string })?.name === 'AbortError') {
+      throw Object.assign(new Error('Request timed out. Check your connection and try again.'), {
+        code: 'functions/deadline-exceeded',
+      });
+    }
+    throw err;
+  } finally {
+    globalThis.clearTimeout(timeoutId);
+  }
 
   const contentType = res.headers.get('content-type') ?? '';
   if (!contentType.includes('application/json')) {

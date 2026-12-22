@@ -98,6 +98,21 @@ export function toSafeAuthError(
   if (code === 'auth/unauthorized-domain') {
     return 'This domain is not authorized in Firebase Auth. Open http://localhost:5173/ or add this host in Firebase Console.';
   }
+  if (code === 'auth/popup-blocked') {
+    return 'Your browser blocked the sign-in window. Allow popups for this site and tap Continue with Google again.';
+  }
+  if (
+    code === 'auth/missing-initial-state' ||
+    code === 'auth/web-storage-unsupported'
+  ) {
+    return 'Your browser blocked sign-in redirect storage. Try opening PU Mess Today in Chrome or tap Continue with Google again.';
+  }
+  if (code === 'auth/operation-not-supported-in-this-environment') {
+    return 'Google sign-in is blocked inside this in-app browser. Open the link in Chrome or Safari.';
+  }
+  if (code === 'auth/account-exists-with-different-credential') {
+    return 'An account already exists for this email with a password. Sign in with your Parul email and password below.';
+  }
   if (code === 'functions/unauthenticated') {
     return 'Your session expired. Please sign in again.';
   }
