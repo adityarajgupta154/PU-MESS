@@ -10,6 +10,11 @@ window.addEventListener('vite:preloadError', (event) => {
   tryRecoverFromStaleChunk();
 });
 
+// Purge legacy opaque Cloudinary runtime cache that could trap failed mobile/PWA loads.
+if ('caches' in window) {
+  void window.caches.delete('cloudinary-food-images-24h').catch(() => undefined);
+}
+
 const rootElement = document.getElementById('root');
 
 if (!rootElement) {

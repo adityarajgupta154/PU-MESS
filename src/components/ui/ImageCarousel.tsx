@@ -5,6 +5,7 @@ import {
   ChevronRight,
   ImageOff,
   Maximize2,
+  RefreshCw,
   X,
   ZoomIn,
   ZoomOut,
@@ -33,6 +34,14 @@ export interface ImageCarouselProps {
  * Tap any photo to open a full-screen viewer with native pinch-zoom + 2x toggle.
  * Uses Cloudinary f_auto,q_auto responsive widths automatically.
  */
+type ImageLoadStage = 'optimized' | 'raw' | 'failed';
+
+function withRetryParam(url: string, retryCount: number): string {
+  if (retryCount <= 0) return url;
+  const sep = url.includes('?') ? '&' : '?';
+  return `${url}${sep}_r=${retryCount}`;
+}
+
 export function ImageCarousel({
   images,
   aspectClassName = 'aspect-[16/10]',
@@ -41,9 +50,20 @@ export function ImageCarousel({
 }: ImageCarouselProps) {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const [activeIndex, setActiveIndex] = useState(0);
-  const [failedIds, setFailedIds] = useState<Set<string>>(() => new Set());
+  const [stages, setStages] = useState<Record<string, ImageLoadStage>>({});
+  const [retries, setRetries] = useState<Record<string, number>>({});
+  const [lightboxRawFallback, setLightboxRawFallback] = useState(false);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [zoomed, setZoomed] = useState(false);
+
+  const imagesSignature = images.map((img) => `${img.id}:${img.url}`).join('|');
+
+  // Reset fallback/error state whenever a new photo URL arrives.
+  useEffect(() => {
+    setStages({});
+    setRetries({});
+    setLightboxRawFallback(false);
+  }, [imagesSignature]);
 
   const scrollToSlide = useCallback(
     (index: number) => {
@@ -130,59 +150,91 @@ export function ImageCarousel({
             }}
             className="no-scrollbar flex w-full snap-x snap-mandatory overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-burgundy"
           >
-            {images.map((image, idx) => (
-              <div
-                key={image.id}
-                className={cn(
-                  'relative w-full shrink-0 snap-center overflow-hidden',
-                  aspectClassName,
-                )}
-                role="group"
-                aria-roledescription="slide"
-                aria-label={`${idx + 1} of ${images.length}`}
-              >
-                {failedIds.has(image.id) ? (
-                  <div className="flex h-full w-full flex-col items-center justify-center bg-cream-deep text-charcoal-muted">
-                    <ImageOff className="mb-1.5 h-6 w-6" aria-hidden="true" />
-                    <span className="text-xs">Photo unavailable or expired</span>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveIndex(idx);
-                      setZoomed(false);
-                      setLightboxOpen(true);
-                    }}
-                    aria-label="Open full-screen photo viewer"
-                    className="group relative block h-full w-full cursor-zoom-in"
-                  >
-                    <img
-                      src={buildCloudinaryUrl(image.url, 800)}
-                      srcSet={buildCloudinarySrcSet(image.url)}
-                      sizes="(max-width: 768px) 100vw, 768px"
-                      alt={image.alt}
-                      loading={idx === 0 ? 'eager' : 'lazy'}
-                      decoding="async"
-                      onError={() =>
-                        setFailedIds((prev) => {
-                          const next = new Set(prev);
-                          next.add(image.id);
-                          return next;
-                        })
-                      }
-                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
-                    />
-                    <span
-                      aria-hidden="true"
-                      className="absolute bottom-2.5 right-2.5 flex h-9 w-9 items-center justify-center rounded-full bg-charcoal/70 text-white backdrop-blur"
+            {images.map((image, idx) => {
+              const stage: ImageLoadStage = stages[image.id] ?? 'optimized';
+              const retryCount = retries[image.id] ?? 0;
+              const optimizedUrl = buildCloudinaryUrl(image.url, 800);
+              const hasOptimizedVariant = optimizedUrl !== image.url;
+              const resolvedSrc = withRetryParam(
+                stage === 'optimized' ? optimizedUrl : image.url,
+                retryCount,
+              );
+              const resolvedSrcSet =
+                stage === 'optimized' && retryCount === 0
+                  ? buildCloudinarySrcSet(image.url)
+                  : undefined;
+
+              return (
+                <div
+                  key={image.id}
+                  className={cn(
+                    'relative w-full shrink-0 snap-center overflow-hidden',
+                    aspectClassName,
+                  )}
+                  role="group"
+                  aria-roledescription="slide"
+                  aria-label={`${idx + 1} of ${images.length}`}
+                >
+                  {stage === 'failed' ? (
+                    <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-cream-deep px-4 text-center text-charcoal-muted">
+                      <ImageOff className="h-6 w-6" aria-hidden="true" />
+                      <span className="text-xs">Photo unavailable or expired</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRetries((prev) => ({
+                            ...prev,
+                            [image.id]: (prev[image.id] ?? 0) + 1,
+                          }));
+                          setStages((prev) => ({ ...prev, [image.id]: 'raw' }));
+                        }}
+                        className="mt-1 inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-cream-border bg-white px-3.5 text-xs font-semibold text-burgundy shadow-card transition-colors hover:bg-burgundy-soft"
+                      >
+                        <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Tap to retry</span>
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveIndex(idx);
+                        setZoomed(false);
+                        setLightboxRawFallback(stage === 'raw');
+                        setLightboxOpen(true);
+                      }}
+                      aria-label="Open full-screen photo viewer"
+                      className="group relative block h-full w-full cursor-zoom-in"
                     >
-                      <Maximize2 className="h-4 w-4" />
-                    </span>
-                  </button>
-                )}
-              </div>
-            ))}
+                      <img
+                        src={resolvedSrc}
+                        srcSet={resolvedSrcSet}
+                        sizes={resolvedSrcSet ? '(max-width: 768px) 100vw, 768px' : undefined}
+                        alt={image.alt}
+                        loading={idx === 0 ? 'eager' : 'lazy'}
+                        decoding="async"
+                        onError={() => {
+                          setStages((prev) => {
+                            const current = prev[image.id] ?? 'optimized';
+                            if (current === 'optimized' && hasOptimizedVariant) {
+                              return { ...prev, [image.id]: 'raw' };
+                            }
+                            return { ...prev, [image.id]: 'failed' };
+                          });
+                        }}
+                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                      />
+                      <span
+                        aria-hidden="true"
+                        className="absolute bottom-2.5 right-2.5 flex h-9 w-9 items-center justify-center rounded-full bg-charcoal/70 text-white backdrop-blur"
+                      >
+                        <Maximize2 className="h-4 w-4" />
+                      </span>
+                    </button>
+                  )}
+                </div>
+              );
+            })}
           </div>
 
           {images.length > 1 && (
@@ -302,8 +354,15 @@ export function ImageCarousel({
             style={{ touchAction: 'pinch-zoom pan-x pan-y' }}
           >
             <img
-              src={buildCloudinaryUrl(activeImage.url, 1200)}
+              src={
+                lightboxRawFallback
+                  ? activeImage.url
+                  : buildCloudinaryUrl(activeImage.url, 1200)
+              }
               alt={activeImage.alt}
+              onError={() => {
+                if (!lightboxRawFallback) setLightboxRawFallback(true);
+              }}
               onClick={() => setZoomed((z) => !z)}
               className={cn(
                 'max-h-full max-w-full select-none rounded-lg object-contain transition-transform duration-200',

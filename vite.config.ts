@@ -93,18 +93,20 @@ export default defineConfig({
               url.hostname.includes('firebaseappcheck.googleapis.com'),
             handler: 'NetworkOnly',
           },
-          // Cloudinary food images: StaleWhileRevalidate capped at 24h (well under 72h deletion!)
+          // Cloudinary food images: NetworkFirst with HTTP 200 only (never cache opaque status-0 errors!).
+          // Renamed cache drops any previously poisoned opaque entries on installed PWAs.
           {
             urlPattern: ({ url }) => url.hostname === 'res.cloudinary.com',
-            handler: 'StaleWhileRevalidate',
+            handler: 'NetworkFirst',
             options: {
-              cacheName: 'cloudinary-food-images-24h',
+              cacheName: 'cloudinary-food-images-v2-24h',
+              networkTimeoutSeconds: 6,
               expiration: {
                 maxEntries: 40,
-                maxAgeSeconds: 24 * 60 * 60, // 24 hours max
+                maxAgeSeconds: 24 * 60 * 60, // 24 hours max (well under 72h deletion!)
               },
               cacheableResponse: {
-                statuses: [0, 200],
+                statuses: [200],
               },
             },
           },

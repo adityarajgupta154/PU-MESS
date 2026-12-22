@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Camera,
@@ -48,6 +49,17 @@ export function MealCard({
   const label = MEAL_LABELS[mealType];
   const photoUrl = coverPhotoUrl ?? menu?.officialImageUrl;
   const hasActivePhoto = Boolean(coverPhotoUrl);
+  const [imgStage, setImgStage] = useState<'optimized' | 'raw' | 'failed'>('optimized');
+
+  useEffect(() => {
+    setImgStage('optimized');
+  }, [photoUrl]);
+
+  const optimizedUrl = photoUrl ? buildCloudinaryUrl(photoUrl, 800) : '';
+  const hasOptimizedVariant = Boolean(photoUrl && optimizedUrl !== photoUrl);
+  const resolvedSrc = imgStage === 'optimized' ? optimizedUrl : (photoUrl ?? '');
+  const resolvedSrcSet =
+    imgStage === 'optimized' && photoUrl ? buildCloudinarySrcSet(photoUrl) : undefined;
   const likeCount = menu?.likeCount ?? 0;
   const dislikeCount = menu?.dislikeCount ?? 0;
   const commentCount = menu?.commentCount ?? 0;
@@ -65,14 +77,21 @@ export function MealCard({
         className="flex h-full flex-col overflow-hidden"
       >
         <div className="relative aspect-[16/10] w-full overflow-hidden bg-cream-deep">
-          {photoUrl ? (
+          {photoUrl && imgStage !== 'failed' ? (
             <img
-              src={buildCloudinaryUrl(photoUrl, 800)}
-              srcSet={buildCloudinarySrcSet(photoUrl)}
-              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+              src={resolvedSrc}
+              srcSet={resolvedSrcSet}
+              sizes={resolvedSrcSet ? '(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw' : undefined}
               alt={`${label} at your hostel`}
               loading={isCurrent ? 'eager' : 'lazy'}
               decoding="async"
+              onError={() => {
+                if (imgStage === 'optimized' && hasOptimizedVariant) {
+                  setImgStage('raw');
+                } else {
+                  setImgStage('failed');
+                }
+              }}
               className="h-full w-full object-cover transition-transform duration-300 ease-editorial group-hover:scale-[1.03]"
             />
           ) : (
