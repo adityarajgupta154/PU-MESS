@@ -556,7 +556,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         ...(userRecord.customClaims ?? {}),
         verificationStatus: isSuspend ? 'suspended' : 'verified',
       });
-      await getAdminAuth().revokeRefreshTokens(targetUid);
+      if (isSuspend) {
+        await getAdminAuth().revokeRefreshTokens(targetUid);
+      }
       await db
         .collection('users')
         .doc(targetUid)

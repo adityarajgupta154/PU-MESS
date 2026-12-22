@@ -14,7 +14,7 @@ import {
   type AuthCredential,
   type User,
 } from 'firebase/auth';
-import { Timestamp, doc, getDoc } from 'firebase/firestore';
+import { Timestamp, doc, getDoc, onSnapshot } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
 import { callFreeApi } from '@/lib/apiClient';
 import type {
@@ -223,6 +223,57 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     return () => unsubscribe();
   }, [loadServerProfile]);
+
+  // Live listener on owner's own users/{uid} doc so admin approval unlocks posting
+  // immediately without logging the student out or requiring a manual refresh.
+  useEffect(() => {
+    if (!firebaseUser) return;
+    const unsubscribe = onSnapshot(
+      doc(db, 'users', firebaseUser.uid),
+      (snap) => {
+        if (!snap.exists()) return;
+        const data = snap.data();
+        const nextStatus =
+          data.verificationStatus === 'suspended'
+            ? 'suspended'
+            : data.verificationStatus === 'verified'
+              ? 'verified'
+              : data.verificationStatus === 'incomplete'
+                ? 'incomplete'
+                : 'pending';
+        const nextLevel =
+          (data.verificationLevel as VerificationLevel | null | undefined) ?? null;
+
+        setProfile((prev) => {
+          if (!prev) return prev;
+          const statusChanged = prev.verificationStatus !== nextStatus;
+          if (statusChanged && nextStatus === 'verified') {
+            // Refresh Firebase ID token in background so new custom claim is active immediately
+            void firebaseUser.getIdToken(true).catch(() => undefined);
+          }
+          if (
+            prev.verificationStatus === nextStatus &&
+            prev.verificationLevel === nextLevel &&
+            prev.hostelId === (typeof data.hostelId === 'string' ? data.hostelId : prev.hostelId)
+          ) {
+            return prev;
+          }
+          return {
+            ...prev,
+            verificationStatus: nextStatus,
+            verificationLevel: nextLevel ?? prev.verificationLevel,
+            hostelId: typeof data.hostelId === 'string' ? data.hostelId : prev.hostelId,
+            hostelCategory:
+              data.hostelCategory === 'boys' || data.hostelCategory === 'girls'
+                ? data.hostelCategory
+                : prev.hostelCategory,
+          };
+        });
+      },
+      () => undefined,
+    );
+    return () => unsubscribe();
+  }, [firebaseUser]);
 
   const signInWithGoogle = useCallback(async (): Promise<
     'signed_in' | 'redirecting' | 'needs_link' | 'closed'

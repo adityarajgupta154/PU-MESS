@@ -134,7 +134,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
             verificationStatus: 'verified',
             verificationLevel: 'admin_approved',
           });
-          await auth.revokeRefreshTokens(targetUid);
+          // Do NOT revoke refresh tokens on approval — students stay signed in and
+          // their client listener refreshes the ID token live in place.
         }
         await db.collection('users').doc(targetUid).set(
           {

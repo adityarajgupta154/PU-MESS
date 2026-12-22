@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Check, Search, X } from 'lucide-react';
 import {
@@ -29,6 +29,7 @@ export function SelectHostelPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
 
   const navigate = useNavigate();
   const { showToast } = useToast();
@@ -46,7 +47,8 @@ export function SelectHostelPage() {
   }
 
   async function handleConfirm() {
-    if (!selectedId || !category || !profile) return;
+    if (!selectedId || !category || !profile || savingRef.current) return;
+    savingRef.current = true;
     setSaving(true);
     try {
       await saveUserHostel({
@@ -62,6 +64,7 @@ export function SelectHostelPage() {
         description: 'You can change your hostel once every 30 days in Settings.',
       });
       navigate(ROUTES.dashboard, { replace: true });
+      return;
     } catch (err) {
       const code = (err as { code?: string })?.code ?? '';
       const cooldown = getHostelCooldownStatus(
@@ -96,6 +99,7 @@ export function SelectHostelPage() {
         description,
       });
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   }
