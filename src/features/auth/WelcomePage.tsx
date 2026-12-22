@@ -113,22 +113,6 @@ export function WelcomePage() {
           />
         </svg>
 
-        {/* Subtle dashed arc behind the mascot on desktop */}
-        <svg
-          viewBox="0 0 320 320"
-          className="absolute right-[-36px] top-[76px] hidden h-[280px] w-[280px] lg:block"
-        >
-          <path
-            d="M300,20 C190,60 120,160 95,295"
-            fill="none"
-            stroke="#812F35"
-            strokeOpacity="0.16"
-            strokeWidth="2.5"
-            strokeDasharray="10 10"
-            strokeLinecap="round"
-          />
-        </svg>
-
         {/* Bottom cream organic wave rising smoothly behind highlight cards */}
         <svg
           viewBox="0 0 1440 230"
