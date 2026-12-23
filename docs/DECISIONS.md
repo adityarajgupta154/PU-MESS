@@ -144,3 +144,14 @@
 - **30-minute window.** Posting a new photo for a meal already reviewed updates that review while the window is open. After it closes the photo is still saved, and the student is told why the review was not changed.
 - **Retry safety.** Registering the same Cloudinary asset twice returns the existing photo. A caller can no longer have another student's registered asset deleted by sending its `public_id`.
 - **Not changed:** meal-window checks, one photo per slot, 72-hour expiry, daily upload limits, and client write denial.
+
+---
+
+## D-45: Open from saved data, refresh in the background (2026-12-23)
+
+- **Saved profile.** A verified student's public profile (no email, enrollment number, or full name) is kept in `localStorage` so their screens can be drawn before Firebase restores the session. It decides only what is drawn. Firestore rules and `/api` still check every request, admin pages still check the ID token claim, and a missing session clears it and returns to sign-in. Tests in `tests/e2e/emulator/session.spec.mjs` cover a made-up profile and a made-up admin role.
+- **Small in-memory cache instead of TanStack Query.** `src/lib/screenCache.ts` keeps what each screen last showed. Data is considered fresh for 30 seconds, and any vote, comment, upload, or delete marks everything stale. This avoids a dependency of about 13 KB.
+- **Google sign-in preparation is skipped for signed-in students.** Phones block a sign-in popup that was not prepared before the tap, so the sign-in page reloads once after signing out.
+- **App Check is unchanged in effect.** It starts with the Firestore or Functions module, always before their first request, instead of with the first download.
+- **Region.** `vercel.json` runs `/api` in Mumbai (`bom1`), next to Firestore in `asia-south1` (D-26). If the live Firestore database is in another region, change this value to match.
+- **Fonts.** Inter and Fraunces are self-hosted (SIL Open Font License, text in `src/assets/fonts/LICENSE.txt`), so the Google Fonts hosts were removed from the Content-Security-Policy.

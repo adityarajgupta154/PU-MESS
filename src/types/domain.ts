@@ -27,6 +27,21 @@ export interface UserProfile {
   createdAt: string;
 }
 
+/** The signed-in student's own profile, without email or enrollment number. */
+export interface SafeUserProfile {
+  uid: string;
+  nickname: string;
+  fullName?: string;
+  accountType: AccountType;
+  verificationStatus: VerificationStatus;
+  verificationLevel: VerificationLevel | null;
+  hostelCategory: HostelCategory | null;
+  hostelId: string | null;
+  hostelChangedAt: number | null;
+  needsGoogleMigration?: boolean;
+  role: UserRole;
+}
+
 export interface Hostel {
   id: string;
   name: string;

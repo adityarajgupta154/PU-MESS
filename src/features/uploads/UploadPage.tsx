@@ -4,7 +4,7 @@ import { Timestamp, collection, doc, getDoc, getDocs, query, where } from 'fireb
 import { Camera, Clock, ImagePlus, Lock, RotateCcw, ShieldCheck, Star, Trash2 } from 'lucide-react';
 import { Button, Card, Chip, StatusBadge, useToast } from '@/components/ui';
 import { PageMotion } from '@/components/motion/PageMotion';
-import { db } from '@/lib/firebase';
+import { db } from '@/lib/firestore';
 import { env } from '@/lib/env';
 import { callFreeApi } from '@/lib/apiClient';
 import { ROUTES } from '@/lib/constants';
@@ -31,6 +31,8 @@ import {
   parseMenuId,
   resolveMealTimes,
 } from '@/features/menu/istTime';
+import { readCachedDashboard } from '@/features/menu/useDailyMenus';
+import { useMinuteClock } from '@/features/menu/useMinuteClock';
 import type { MealConfig, MealType } from '@/types/domain';
 import { compressAndHashImage, formatFileSize, type ProcessedImage } from './imageProcessing';
 import { postPhoto, type PendingUpload, type PostStage } from './postPhoto';
@@ -73,11 +75,14 @@ export function UploadPage() {
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
 
+  useMinuteClock();
   const dateKey = getIstDateKey();
   const hostelId = profile?.hostelId ?? '';
   const hostelName = resolveHostelName(hostelId);
 
-  const [configs, setConfigs] = useState<Partial<Record<MealType, MealConfig>>>({});
+  const [configs, setConfigs] = useState<Partial<Record<MealType, MealConfig>>>(
+    () => readCachedDashboard(hostelId, dateKey)?.configs ?? {},
+  );
   const [slotFilled, setSlotFilled] = useState(false);
   const [slotBanned, setSlotBanned] = useState(false);
   const [checkingSlot, setCheckingSlot] = useState(false);

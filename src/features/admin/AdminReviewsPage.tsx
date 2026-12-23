@@ -10,7 +10,7 @@ import {
   StatusBadge,
   useToast,
 } from '@/components/ui';
-import { db } from '@/lib/firebase';
+import { db } from '@/lib/firestore';
 import { callFreeApi } from '@/lib/apiClient';
 import { toSafeAuthError } from '@/features/auth/validators';
 

@@ -31,6 +31,7 @@ import {
 } from './istTime';
 import { MealCard } from './MealCard';
 import { useDailyMenus } from './useDailyMenus';
+import { useMinuteClock } from './useMinuteClock';
 import { computeMealVerdict } from './verdict';
 import { VoteReactionBar } from '@/features/reviews/VoteReactionBar';
 
@@ -46,7 +47,8 @@ export function DashboardPage() {
   const navigate = useNavigate();
   const hostelId = profile?.hostelId ?? null;
   const hostelName = resolveHostelName(hostelId);
-  const displayDate = useMemo(() => getIstDisplayDate(), []);
+  useMinuteClock();
+  const displayDate = getIstDisplayDate();
 
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
@@ -72,7 +74,7 @@ export function DashboardPage() {
     reload,
   } = useDailyMenus(hostelId);
 
-  const { currentMeal, nextMeal } = useMemo(() => getServingMealInfo(configs), [configs]);
+  const { currentMeal, nextMeal } = getServingMealInfo(configs);
 
   const featuredMealType = currentMeal ?? nextMeal ?? 'dinner';
   const featuredMenu = menus[featuredMealType];
@@ -113,8 +115,11 @@ export function DashboardPage() {
           </svg>
 
           <img
-            src="/images/auth/chef-panda-mobile.png"
+            src="/images/auth/chef-panda-mobile.webp"
             alt="Friendly winking chef panda mascot holding a wooden spoon"
+            width={520}
+            height={612}
+            loading="lazy"
             className="mb-[-14%] block h-auto w-full object-contain"
           />
         </div>
@@ -388,11 +393,9 @@ export function DashboardPage() {
         </div>
       </div>
 
-      <AnnouncementsModal
-        open={notifOpen}
-        onClose={() => setNotifOpen(false)}
-        hostelName={hostelName}
-      />
+      {notifOpen && (
+        <AnnouncementsModal open onClose={() => setNotifOpen(false)} hostelName={hostelName} />
+      )}
     </div>
   );
 }

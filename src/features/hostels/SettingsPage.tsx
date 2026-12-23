@@ -13,7 +13,7 @@ import {
 } from '@/components/ui';
 import { PageMotion } from '@/components/motion/PageMotion';
 import { callFreeApi } from '@/lib/apiClient';
-import { db } from '@/lib/firebase';
+import { db } from '@/lib/firestore';
 import { APP_VERSION, ROUTES } from '@/lib/constants';
 import { useAuth } from '@/features/auth/AuthContext';
 import { toSafeAuthError, validateNickname } from '@/features/auth/validators';

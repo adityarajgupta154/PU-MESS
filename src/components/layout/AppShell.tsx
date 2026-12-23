@@ -1,12 +1,18 @@
-import { useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { Bell } from 'lucide-react';
 import { APP_DISCLAIMER, APP_NAME, ROUTES } from '@/lib/constants';
 import { env } from '@/lib/env';
 import { cn } from '@/lib/cn';
-import { AnnouncementsModal } from '@/features/notifications/AnnouncementsModal';
+import { preloadStudentPages } from '@/app/pages';
 import { BottomNav } from './BottomNav';
 import { SideNav } from './SideNav';
+
+const AnnouncementsModal = lazy(() =>
+  import('@/features/notifications/AnnouncementsModal').then((m) => ({
+    default: m.AnnouncementsModal,
+  })),
+);
 
 /**
  * Responsive application shell:
@@ -17,6 +23,8 @@ export function AppShell() {
   const [notifOpen, setNotifOpen] = useState(false);
   const { pathname } = useLocation();
   const isDashboard = pathname === ROUTES.dashboard;
+
+  useEffect(preloadStudentPages, []);
 
   return (
     <div className="relative flex min-h-[100dvh] overflow-x-clip bg-[#FCF7F0] text-charcoal">
@@ -65,8 +73,10 @@ export function AppShell() {
             <div className="mx-auto flex h-[58px] max-w-5xl items-center justify-between gap-3 px-4">
               <Link to={ROUTES.welcome} className="flex min-w-0 items-center">
                 <img
-                  src="/images/home/pu-mess-logo.png"
+                  src="/images/home/pu-mess-logo.webp"
                   alt={APP_NAME}
+                  width={384}
+                  height={256}
                   className="h-11 w-auto shrink-0 object-contain"
                 />
               </Link>
@@ -113,7 +123,11 @@ export function AppShell() {
       </div>
 
       <BottomNav />
-      <AnnouncementsModal open={notifOpen} onClose={() => setNotifOpen(false)} />
+      {notifOpen && (
+        <Suspense fallback={null}>
+          <AnnouncementsModal open onClose={() => setNotifOpen(false)} />
+        </Suspense>
+      )}
     </div>
   );
 }

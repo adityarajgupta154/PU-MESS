@@ -1,3 +1,18 @@
+/* Self-hosted variable fonts, cut down to Latin text. Licences: assets/fonts/LICENSE.txt */
+@font-face {
+  font-family: 'Inter';
+  src: url('./assets/fonts/inter.woff2') format('woff2');
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Fraunces';
+  src: url('./assets/fonts/fraunces.woff2') format('woff2');
+  font-weight: 600 700;
+  font-display: swap;
+}
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;

@@ -13,12 +13,18 @@ import {
   RequireVerified,
 } from '@/features/auth/RouteGuards';
 import { ROUTES } from '@/lib/constants';
+import {
+  DashboardPage,
+  LoginPage,
+  MealDetailPage,
+  ProfilePage,
+  ReviewsPage,
+  SettingsPage,
+  UploadPage,
+} from './pages';
 
 // Route-level code splitting: students never download admin bundles (PRD §11 & §10 perf).
 // WelcomePage is eagerly bundled for instant FCP/LCP on `/`.
-const LoginPage = lazyWithRetry(() =>
-  import('@/features/auth/LoginPage').then((m) => ({ default: m.LoginPage })),
-);
 const VerifyPage = lazyWithRetry(() =>
   import('@/features/auth/VerifyPage').then((m) => ({ default: m.VerifyPage })),
 );
@@ -33,24 +39,6 @@ const SelectCategoryPage = lazyWithRetry(() =>
 );
 const SelectHostelPage = lazyWithRetry(() =>
   import('@/features/hostels/SelectHostelPage').then((m) => ({ default: m.SelectHostelPage })),
-);
-const DashboardPage = lazyWithRetry(() =>
-  import('@/features/menu/DashboardPage').then((m) => ({ default: m.DashboardPage })),
-);
-const MealDetailPage = lazyWithRetry(() =>
-  import('@/features/reviews/MealDetailPage').then((m) => ({ default: m.MealDetailPage })),
-);
-const ReviewsPage = lazyWithRetry(() =>
-  import('@/features/reviews/ReviewsPage').then((m) => ({ default: m.ReviewsPage })),
-);
-const UploadPage = lazyWithRetry(() =>
-  import('@/features/uploads/UploadPage').then((m) => ({ default: m.UploadPage })),
-);
-const ProfilePage = lazyWithRetry(() =>
-  import('@/features/profile/ProfilePage').then((m) => ({ default: m.ProfilePage })),
-);
-const SettingsPage = lazyWithRetry(() =>
-  import('@/features/hostels/SettingsPage').then((m) => ({ default: m.SettingsPage })),
 );
 const PrivacyPage = lazyWithRetry(() =>
   import('@/features/profile/PrivacyPage').then((m) => ({ default: m.PrivacyPage })),

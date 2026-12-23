@@ -1,11 +1,17 @@
 import { auth } from './firebase';
+import { markScreensStale } from './screenCache';
 import { syncServerTimeFromHeader } from './serverTime';
+
+/** Calls that change nothing another screen shows. */
+const READ_ONLY_PATHS = new Set(['/api/auth-sync', '/api/sign-upload']);
 
 /**
  * Authenticated fetch wrapper for free Vercel Serverless `/api/*` routes.
  * Sends the real Firebase ID token so the server verifies identity & hostel scope.
  */
 export async function callFreeApi<T>(path: string, body: unknown): Promise<T> {
+  // A returning student's screens are drawn before Firebase has restored the session.
+  await auth.authStateReady();
   const user = auth.currentUser;
   if (!user) {
     throw Object.assign(new Error('Please sign in first.'), { code: 'functions/unauthenticated' });
@@ -66,5 +72,6 @@ export async function callFreeApi<T>(path: string, body: unknown): Promise<T> {
     throw Object.assign(new Error(data.error ?? `Request failed (${res.status})`), { code });
   }
 
+  if (!READ_ONLY_PATHS.has(path)) markScreensStale();
   return data;
 }

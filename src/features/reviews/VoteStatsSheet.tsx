@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { collection, onSnapshot, orderBy, query } from 'firebase/firestore';
 import { X } from 'lucide-react';
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui';
-import { db } from '@/lib/firebase';
+import { db } from '@/lib/firestore';
 import type { VoteBucket } from '@/types/domain';
 
 interface VoteStatsSheetProps {

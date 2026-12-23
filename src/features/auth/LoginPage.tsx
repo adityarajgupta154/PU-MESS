@@ -2,8 +2,10 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Eye, EyeOff, Lock, Mail } from 'lucide-react';
 import { useToast } from '@/components/ui';
+import { CampusPhoto } from '@/components/common/CampusPhoto';
 import { APP_NAME, ROUTES } from '@/lib/constants';
-import { auth } from '@/lib/firebase';
+import { auth, startedSignedIn } from '@/lib/firebase';
+import { hasCachedProfile } from '@/lib/profileCache';
 import { useAuth } from './AuthContext';
 import { isParulEmail, toSafeAuthError, validateNickname, validatePassword } from './validators';
 
@@ -57,6 +59,12 @@ export function LoginPage() {
     authRedirectError,
     clearAuthRedirectError,
   } = useAuth();
+
+  // A page that opened signed in skipped preparing Google sign-in. Phones block a sign-in popup
+  // that is not prepared before the tap, so start the page again after signing out.
+  useEffect(() => {
+    if (startedSignedIn && !hasCachedProfile()) window.location.reload();
+  }, []);
 
   // Surface any error from a returning Google redirect instead of failing silently.
   useEffect(() => {
@@ -219,11 +227,7 @@ export function LoginPage() {
     <div className="relative flex min-h-[100dvh] w-full flex-col justify-between overflow-x-clip bg-[#F8F6F0]">
       {/* Background campus photo + organic burgundy waves */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-        <img
-          src="/images/home/campus-bg.jpg"
-          alt=""
-          className="h-[340px] w-full object-cover object-[20%_32%] opacity-85 lg:h-full lg:object-[center_60%] lg:opacity-90"
-        />
+        <CampusPhoto className="h-[340px] w-full object-cover object-[20%_32%] opacity-85 lg:h-full lg:object-[center_60%] lg:opacity-90" />
         {/* Warm veil */}
         <div
           className="absolute inset-0 lg:hidden"
@@ -295,8 +299,10 @@ export function LoginPage() {
             className="flex shrink-0 items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-burgundy lg:ml-4 lg:mt-6"
           >
             <img
-              src="/images/home/pu-mess-logo.png"
+              src="/images/home/pu-mess-logo.webp"
               alt={APP_NAME}
+              width={384}
+              height={256}
               className="h-14 w-auto shrink-0 object-contain sm:h-16 lg:h-[76px]"
             />
           </Link>
@@ -339,7 +345,10 @@ export function LoginPage() {
               />
             </svg>
             <img
-              src="/images/auth/panda-peeking.png"
+              src="/images/auth/panda-peeking.webp"
+              width={560}
+              height={578}
+              loading="lazy"
               alt="Friendly winking panda mascot peeking over the sign in card"
               className="mb-[-23.2%] block h-auto w-full object-contain"
             />
@@ -348,7 +357,10 @@ export function LoginPage() {
           {/* DESKTOP Full-body Standing Panda (matches Image 3: shoes clearly above slim bottom wave) */}
           <div className="pointer-events-none relative z-10 hidden select-none lg:mb-4 lg:block lg:w-[390px] lg:shrink-0 lg:self-end xl:mb-5 xl:w-[440px]">
             <img
-              src="/images/auth/panda-thumbs-up.png"
+              src="/images/auth/panda-thumbs-up.webp"
+              width={420}
+              height={540}
+              loading="lazy"
               alt="Friendly winking panda mascot giving a thumbs up"
               className="block h-auto w-full object-contain"
             />

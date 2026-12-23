@@ -1,5 +1,5 @@
 import { httpsCallable } from 'firebase/functions';
-import { functions } from '@/lib/firebase';
+import { functions } from '@/lib/functions';
 import type { HostelCategory, MealStatus, MealType, UserRole } from '@/types/domain';
 
 export const adminSaveMenuFn = httpsCallable<

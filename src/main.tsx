@@ -1,7 +1,9 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from '@/app/App';
+import { preloadPage } from '@/app/pages';
 import { tryRecoverFromStaleChunk } from '@/components/common/lazyWithRetry';
+import { startedSignedIn } from '@/lib/firebase';
 import './index.css';
 
 // Recover once if Vite fails to preload a hashed JS chunk after a fresh deploy.
@@ -18,6 +20,11 @@ if ('caches' in window) {
   void window.caches.delete('daily-menus-cache').catch(() => undefined);
   void window.caches.delete('local-branding-images').catch(() => undefined);
   void window.caches.delete('google-fonts-cache').catch(() => undefined);
+}
+
+// A returning student goes straight to their page: download it along with the app.
+if (startedSignedIn) {
+  preloadPage(window.location.pathname === '/' ? '/dashboard' : window.location.pathname);
 }
 
 const rootElement = document.getElementById('root');

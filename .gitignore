@@ -5,6 +5,7 @@ functions/node_modules/
 # Build outputs
 dist/
 dist-ssr/
+dist-emulator/
 functions/lib/
 
 # Environment variables & secrets (NEVER commit)

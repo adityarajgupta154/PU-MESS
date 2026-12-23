@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Camera,
@@ -10,6 +10,7 @@ import {
   ThumbsDown,
   ThumbsUp,
 } from 'lucide-react';
+import { preloadOnIntent } from '@/app/pages';
 import { MealStatusBadge } from '@/components/ui';
 import { cn } from '@/lib/cn';
 import { buildCloudinarySrcSet, buildCloudinaryUrl } from '@/lib/cloudinaryUrl';
@@ -42,7 +43,7 @@ function badgeStyle(tone: string): string {
   return 'border-[#EBD4B4] bg-[#FBEAD6] text-[#7A4E16]';
 }
 
-export function MealCard({
+export const MealCard = memo(function MealCard({
   dateKey,
   hostelId,
   mealType,
@@ -77,6 +78,7 @@ export function MealCard({
   return (
     <Link
       to={`/menu/${menuId}`}
+      {...preloadOnIntent('/menu')}
       className="group block h-full min-w-0 rounded-[22px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-burgundy"
     >
       <div
@@ -246,4 +248,4 @@ export function MealCard({
       </div>
     </Link>
   );
-}
+});

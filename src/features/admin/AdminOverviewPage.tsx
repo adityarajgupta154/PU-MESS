@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Timestamp, collection, getDocs, limit, orderBy, query, where } from 'firebase/firestore';
 import { Card, EmptyState, ErrorState, Skeleton, StatusBadge } from '@/components/ui';
-import { db } from '@/lib/firebase';
+import { db } from '@/lib/firestore';
 import { useAuth } from '@/features/auth/AuthContext';
 
 interface AuditRow {

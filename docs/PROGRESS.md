@@ -135,3 +135,9 @@
 - Tested on local emulators: rules 23/23, API 14/14 (`npm run test:api`), signed-in browser flow at 360 px 5/5 (`npm run test:e2e:emulator`), unit 34/34.
 - Not tested: real Cloudinary uploads and a real phone camera (no access to the live accounts).
 - Owner step: deploy `firestore.rules` (adds `uploaderReview` to the server-only fields).
+
+### Item 2: fast loading and navigation
+- Done: see `docs/PERFORMANCE.md` for before and after numbers. Home page Lighthouse 69 to 99, signed-in first load 10.3 s to 4.6 s, reopening the app 6.3 s to 0.7 s, every section under 100 ms.
+- Bugs fixed on the way: the dashboard date and "Serving now" stay right when the app is left open; the Reviews tab is highlighted; "today's reviews" uses the hostel's own meal times; being offline no longer sends a student to hostel selection; old saved menus are removed.
+- Tested on local emulators: rules 23/23, API 14/14, unit 34/34, signed-in browser tests 10/10 (5 new).
+- Not tested: Google sign-in with a real account, and the live site.

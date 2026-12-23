@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Camera, Clock, LogIn, Menu, ShieldCheck, Star, Trash2, X } from 'lucide-react';
+import { CampusPhoto } from '@/components/common/CampusPhoto';
 import { APP_DISCLAIMER, APP_NAME, ROUTES } from '@/lib/constants';
 
 function ClocheWatermark({ className }: { className?: string }) {
@@ -63,11 +64,7 @@ export function WelcomePage() {
       {/* Full-bleed hazy campus background & organic waves */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
         {/* Mobile: campus photo tucked behind heading + panda upper half with smooth bottom fade */}
-        <img
-          src="/images/home/campus-bg.jpg"
-          alt=""
-          className="h-[460px] w-full object-cover object-[18%_35%] opacity-90 [mask-image:linear-gradient(to_bottom,black_62%,transparent_100%)] sm:h-full sm:object-[center_62%] sm:[mask-image:none]"
-        />
+        <CampusPhoto className="h-[460px] w-full object-cover object-[18%_35%] opacity-90 [mask-image:linear-gradient(to_bottom,black_62%,transparent_100%)] sm:h-full sm:object-[center_62%] sm:[mask-image:none]" />
         {/* Soft warm top-to-bottom blend (mobile fades cleanly into cream under panda) */}
         <div
           className="absolute inset-0 sm:hidden"
@@ -154,8 +151,10 @@ export function WelcomePage() {
             className="flex min-w-0 shrink-0 items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-burgundy"
           >
             <img
-              src="/images/home/pu-mess-logo.png"
+              src="/images/home/pu-mess-logo.webp"
               alt={APP_NAME}
+              width={384}
+              height={256}
               className="h-14 w-auto shrink-0 object-contain sm:h-16 lg:h-[74px]"
             />
           </Link>
@@ -352,7 +351,11 @@ export function WelcomePage() {
               {/* Soft bottom crop keeps the panda's lower waist tucked inside the blob & behind Card 3 */}
               <div className="relative z-10 overflow-hidden rounded-b-[46%]">
                 <img
-                  src="/images/home/panda-mascot.png"
+                  src="/images/home/panda-mascot.webp"
+                  srcSet="/images/home/panda-mascot-640.webp 640w, /images/home/panda-mascot.webp 900w"
+                  sizes="(max-width: 1023px) 320px, 540px"
+                  width={900}
+                  height={676}
                   alt="Friendly panda mascot holding a fork and hostel mess thali"
                   className="-mb-[10%] h-auto w-full select-none object-contain lg:-mb-[12%]"
                 />

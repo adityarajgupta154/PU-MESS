@@ -168,8 +168,10 @@ export function CompleteProfilePage() {
             className="flex shrink-0 items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-burgundy lg:ml-4 lg:mt-12"
           >
             <img
-              src="/images/home/pu-mess-logo.png"
+              src="/images/home/pu-mess-logo.webp"
               alt={APP_NAME}
+              width={384}
+              height={256}
               className="h-14 w-auto shrink-0 object-contain sm:h-16 lg:h-[84px]"
             />
           </Link>
@@ -201,7 +203,10 @@ export function CompleteProfilePage() {
             {/* Half-body Chef Panda with Wooden Spoon */}
             <div className="relative z-10 mx-auto w-[235px] max-w-[66vw] select-none sm:w-[260px]">
               <img
-                src="/images/auth/chef-panda-mobile.png"
+                src="/images/auth/chef-panda-mobile.webp"
+                width={520}
+                height={612}
+                loading="lazy"
                 alt="Friendly winking chef panda mascot holding a wooden spoon"
                 className="mb-[-18%] block h-auto w-full object-contain"
               />
@@ -239,7 +244,10 @@ export function CompleteProfilePage() {
             </svg>
 
             <img
-              src="/images/auth/chef-panda-desktop.png"
+              src="/images/auth/chef-panda-desktop.webp"
+              width={600}
+              height={910}
+              loading="lazy"
               alt="Friendly winking chef panda mascot wearing a chef hat and holding a wooden spoon"
               className="block h-auto w-full object-contain"
             />

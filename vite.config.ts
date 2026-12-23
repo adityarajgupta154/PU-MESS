@@ -54,7 +54,7 @@ export default defineConfig({
         // Keep precache small (code shell + fonts) so mobile updates don't drag 4+ MB of PNGs.
         // Local marketing images are cached smoothly at runtime via StaleWhileRevalidate below.
         globPatterns: ['**/*.{js,css,html,ico,woff2}'],
-        globIgnores: ['google*.html'],
+        globIgnores: ['google*.html', 'assets/Admin*.js', 'assets/admin*.js'],
         // Must be /index.html for SPAs — /offline.html causes Workbox to serve
         // the offline page on EVERY online route refresh!
         navigateFallback: '/index.html',
@@ -118,13 +118,8 @@ export default defineConfig({
       output: {
         manualChunks: {
           'vendor-react': ['react', 'react-dom', 'react-router-dom'],
-          'vendor-firebase': [
-            'firebase/app',
-            'firebase/auth',
-            'firebase/firestore',
-            'firebase/functions',
-            'firebase/app-check',
-          ],
+          'vendor-firebase-auth': ['firebase/app', 'firebase/auth'],
+          'vendor-firestore': ['firebase/firestore'],
           'vendor-icons': ['lucide-react'],
         },
       },

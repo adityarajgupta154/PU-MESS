@@ -1,4 +1,4 @@
-import { Link, NavLink } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import {
   Camera,
   Home,
@@ -9,9 +9,11 @@ import {
   ShieldCheck,
   User,
 } from 'lucide-react';
+import { preloadOnIntent } from '@/app/pages';
 import { cn } from '@/lib/cn';
 import { APP_DISCLAIMER, APP_NAME, ROUTES } from '@/lib/constants';
 import { useAuth } from '@/features/auth/AuthContext';
+import { isInSection } from './navSection';
 
 const PRIMARY_ITEMS = [
   { label: 'Home', to: ROUTES.dashboard, icon: Home },
@@ -30,6 +32,7 @@ const SECONDARY_ITEMS = [
 /** Desktop sidebar navigation (>= 1024px) styled with curved burgundy header wave. */
 export function SideNav({ className }: { className?: string }) {
   const { profile } = useAuth();
+  const { pathname } = useLocation();
   const isAdmin = Boolean(
     profile && ['super_admin', 'hostel_admin', 'moderator'].includes(profile.role),
   );
@@ -69,8 +72,10 @@ export function SideNav({ className }: { className?: string }) {
           className="relative z-10 flex items-center justify-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
         >
           <img
-            src="/images/home/pu-mess-logo.png"
+            src="/images/home/pu-mess-logo.webp"
             alt={APP_NAME}
+            width={384}
+            height={256}
             className="h-[84px] w-auto object-contain"
           />
         </Link>
@@ -79,41 +84,41 @@ export function SideNav({ className }: { className?: string }) {
       <div className="flex flex-1 flex-col px-3.5 pb-16 pt-1">
         <nav className="flex flex-1 flex-col gap-1" aria-label="Main">
           {PRIMARY_ITEMS.map(({ label, to, icon: Icon }) => (
-            <NavLink
+            <Link
               key={to}
               to={to}
-              className={({ isActive }) =>
-                cn(
-                  'flex min-h-[44px] items-center gap-3 rounded-xl px-3.5 text-[14.5px] font-medium',
-                  isActive
-                    ? 'bg-[#F8E7E8] font-semibold text-[#7A1E25]'
-                    : 'text-[#3D3732] hover:bg-[#FCF7F0] hover:text-[#7A1E25]',
-                )
-              }
+              aria-current={isInSection(pathname, to) ? 'page' : undefined}
+              {...preloadOnIntent(to)}
+              className={cn(
+                'flex min-h-[44px] items-center gap-3 rounded-xl px-3.5 text-[14.5px] font-medium',
+                isInSection(pathname, to)
+                  ? 'bg-[#F8E7E8] font-semibold text-[#7A1E25]'
+                  : 'text-[#3D3732] hover:bg-[#FCF7F0] hover:text-[#7A1E25]',
+              )}
             >
               <Icon className="h-[19px] w-[19px] shrink-0" aria-hidden="true" />
               <span>{label}</span>
-            </NavLink>
+            </Link>
           ))}
 
           <div className="my-4 border-t border-[#EEE6DC]" />
 
           {secondaryItems.map(({ label, to, icon: Icon }) => (
-            <NavLink
+            <Link
               key={to}
               to={to}
-              className={({ isActive }) =>
-                cn(
-                  'flex min-h-[44px] items-center gap-3 rounded-xl px-3.5 text-[14.5px] font-medium',
-                  isActive
-                    ? 'bg-[#F8E7E8] font-semibold text-[#7A1E25]'
-                    : 'text-[#3D3732] hover:bg-[#FCF7F0] hover:text-[#7A1E25]',
-                )
-              }
+              aria-current={isInSection(pathname, to) ? 'page' : undefined}
+              {...preloadOnIntent(to)}
+              className={cn(
+                'flex min-h-[44px] items-center gap-3 rounded-xl px-3.5 text-[14.5px] font-medium',
+                isInSection(pathname, to)
+                  ? 'bg-[#F8E7E8] font-semibold text-[#7A1E25]'
+                  : 'text-[#3D3732] hover:bg-[#FCF7F0] hover:text-[#7A1E25]',
+              )}
             >
               <Icon className="h-[19px] w-[19px] shrink-0" aria-hidden="true" />
               <span>{label}</span>
-            </NavLink>
+            </Link>
           ))}
         </nav>
 

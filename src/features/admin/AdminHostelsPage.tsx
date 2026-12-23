@@ -9,7 +9,7 @@ import {
   StatusBadge,
   useToast,
 } from '@/components/ui';
-import { db } from '@/lib/firebase';
+import { db } from '@/lib/firestore';
 import { toSafeAuthError } from '@/features/auth/validators';
 import type { Hostel } from '@/types/domain';
 import { adminUpdateHostelFn } from './adminCallables';

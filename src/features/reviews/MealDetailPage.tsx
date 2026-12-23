@@ -27,7 +27,7 @@ import {
 } from '@/components/ui';
 import { PageMotion } from '@/components/motion/PageMotion';
 import { callFreeApi } from '@/lib/apiClient';
-import { db } from '@/lib/firebase';
+import { db } from '@/lib/firestore';
 import { env } from '@/lib/env';
 import { cn } from '@/lib/cn';
 import { ROUTES } from '@/lib/constants';
@@ -40,6 +40,7 @@ import {
   getIstDateKey,
   isMealWindowOpenNow,
 } from '@/features/menu/istTime';
+import { useMinuteClock } from '@/features/menu/useMinuteClock';
 import { aggregateMealReaction, computeMealVerdict } from '@/features/menu/verdict';
 import { formatRelativeTime } from './helpers';
 import { ReportModal } from './ReportModal';
@@ -56,6 +57,11 @@ const USE_DIRECT_IMAGE_VOTES = import.meta.env.VITE_USE_DIRECT_IMAGE_VOTES === '
 
 export function MealDetailPage() {
   const { mealId } = useParams<{ mealId: string }>();
+  return <MealDetail key={mealId} mealId={mealId} />;
+}
+
+function MealDetail({ mealId }: { mealId: string | undefined }) {
+  useMinuteClock();
   const { profile, isPending } = useAuth();
   const { showToast } = useToast();
 

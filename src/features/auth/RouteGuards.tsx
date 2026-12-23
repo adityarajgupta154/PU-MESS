@@ -65,14 +65,15 @@ export function RequireHostel({ children }: { children: ReactNode }) {
  * True security is enforced by the same custom claim in Firestore rules & server API routes.
  */
 export function RequireAdmin({ children }: { children: ReactNode }) {
-  const { loading, isAuthenticated, firebaseUser } = useAuth();
+  const { loading, isAuthenticated } = useAuth();
   const [claimState, setClaimState] = useState<'checking' | 'allowed' | 'denied'>('checking');
 
   useEffect(() => {
     let active = true;
     async function verifyClaim() {
       if (loading) return;
-      if (!isAuthenticated || !firebaseUser || !auth.currentUser) {
+      await auth.authStateReady();
+      if (!isAuthenticated || !auth.currentUser) {
         if (active) setClaimState('denied');
         return;
       }
@@ -93,7 +94,7 @@ export function RequireAdmin({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, [loading, isAuthenticated, firebaseUser]);
+  }, [loading, isAuthenticated]);
 
   if (loading || claimState === 'checking') return <AuthLoadingFallback />;
   if (!isAuthenticated) return <Navigate to={ROUTES.adminLogin} replace />;
