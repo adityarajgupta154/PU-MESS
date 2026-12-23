@@ -144,6 +144,77 @@
   scroll-behavior: auto !important;
 }
 
+/* Text slide between the home and sign-in pages (src/features/auth/textSlide.ts). The old text
+   is gone before the new one is readable, because they can overlap on a phone. */
+.text-slide {
+  will-change: transform, opacity;
+  animation: 0.36s ease-out both;
+}
+
+.text-slide-second {
+  animation-delay: 0.05s;
+}
+
+.text-out-left {
+  animation-name: text-out-left;
+}
+
+.text-out-right {
+  animation-name: text-out-right;
+}
+
+.text-in-left {
+  animation-name: text-in-left;
+}
+
+.text-in-right {
+  animation-name: text-in-right;
+}
+
+@keyframes text-out-left {
+  55% {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 0;
+    transform: translateX(-7rem);
+  }
+}
+
+@keyframes text-out-right {
+  55% {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 0;
+    transform: translateX(7rem);
+  }
+}
+
+@keyframes text-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-7rem);
+  }
+
+  30% {
+    opacity: 0;
+  }
+}
+
+@keyframes text-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(7rem);
+  }
+
+  30% {
+    opacity: 0;
+  }
+}
+
 /* Static grey skeleton placeholder (no shimmer animation) */
 .skeleton-track {
   background-color: var(--cream-deep);

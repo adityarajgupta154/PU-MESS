@@ -168,3 +168,12 @@
 - **Once per session** (`sessionStorage`), and never with reduced motion.
 - **Security header.** Its one inline script is allowed by hash in `vercel.json`, not with `unsafe-inline`. `tests/unit/curtain.test.mjs` fails, and prints the new hash, when the script changes.
 - **Android start screen.** The manifest background is now burgundy `#812F35` and the maskable icon is the logo on the same colour, so the system start screen runs into the curtain. An installed app picks this up only after Android refreshes it or it is installed again.
+
+---
+
+## D-47: Text slide between home and sign-in (2026-12-23)
+
+- **One small hook instead of the View Transitions API** (`src/features/auth/textSlide.ts`). That API holds back drawing until the next page is ready and needs a second method for browsers without it. The hook opens the new page at once and works the same everywhere: a copy of the old texts slides out over the new page while its own texts slide in.
+- **Only the heading and the paragraph move.** The spec named "buttons" in the slide, and also asked for buttons and fields to be in place without effects. The second was chosen, so the form can be used at once.
+- 360 ms, with 50 ms between heading and paragraph. Off with reduced motion, and never for any other pair of pages.
+- **Scroll position** (`src/app/Root.tsx`): a page used to open at the scroll position of the page before it. It now opens at the top, and going back returns to the old position.

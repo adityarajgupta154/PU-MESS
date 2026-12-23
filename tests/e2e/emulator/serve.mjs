@@ -67,7 +67,13 @@ async function seedDemo() {
   const slotId = `${date}_${HOSTEL}_dinner`;
   const imageUrl = 'https://res.cloudinary.com/demo-cloud/image/upload/v1/demo.jpg';
   const expiresAt = Timestamp.fromMillis(Date.now() + 72 * 3_600_000);
-  const base = { slotId, hostelId: HOSTEL, status: 'visible', authorVerified: true, helpfulCount: 0 };
+  const base = {
+    slotId,
+    hostelId: HOSTEL,
+    status: 'visible',
+    authorVerified: true,
+    helpfulCount: 0,
+  };
   const ratings = { taste: 5, appearance: 4, freshness: 4 };
   const batch = db.batch();
   batch.set(db.doc('foodImages/demo-photo'), {
@@ -131,7 +137,9 @@ async function seedDemo() {
       photoExpiresAt: expiresAt,
       photoThumbnailUrl: uploader ? imageUrl : null,
       ...(uploader ? { ratings } : {}),
-      comment: uploader ? 'Hot dal and soft roti today' : `Comment ${i}: fresh food, good portion size.`,
+      comment: uploader
+        ? 'Hot dal and soft roti today'
+        : `Comment ${i}: fresh food, good portion size.`,
       createdAt: Timestamp.fromMillis(Date.now() - i * 60_000),
       updatedAt: Timestamp.fromMillis(Date.now() - i * 60_000),
       editableUntil: Timestamp.fromMillis(Date.now() - 1000),

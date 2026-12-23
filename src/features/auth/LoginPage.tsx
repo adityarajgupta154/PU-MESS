@@ -8,6 +8,7 @@ import { Logo } from '@/components/common/Logo';
 import { auth, startedSignedIn } from '@/lib/firebase';
 import { hasCachedProfile } from '@/lib/profileCache';
 import { useAuth } from './AuthContext';
+import { useTextSlide } from './textSlide';
 import { isParulEmail, toSafeAuthError, validateNickname, validatePassword } from './validators';
 
 type AuthAction = 'signin' | 'signup';
@@ -60,6 +61,8 @@ export function LoginPage() {
     authRedirectError,
     clearAuthRedirectError,
   } = useAuth();
+
+  useTextSlide('signin');
 
   // A page that opened signed in skipped preparing Google sign-in. Phones block a sign-in popup
   // that is not prepared before the tap, so start the page again after signing out.
@@ -375,7 +378,7 @@ export function LoginPage() {
 
             <div className="rounded-[28px] border border-[#EFE7DB] bg-[#FFFFFF] px-6 pb-7 pt-10 shadow-[0_18px_46px_-18px_rgba(41,39,36,0.2)] sm:px-8 sm:pb-8 lg:pt-9">
               <header className="text-center lg:text-left">
-                <div className="inline-block">
+                <div data-slide className="inline-block">
                   <h1 className="font-serif text-[2.1rem] font-bold leading-tight tracking-[-0.025em] text-[#6E1E24] sm:text-[2.35rem]">
                     {action === 'signin' ? 'Sign in' : 'Create account'}
                   </h1>
@@ -395,7 +398,7 @@ export function LoginPage() {
                   </svg>
                 </div>
 
-                <p className="mt-2.5 text-[13.5px] leading-relaxed text-[#4E463F]">
+                <p data-slide className="mt-2.5 text-[13.5px] leading-relaxed text-[#4E463F]">
                   Your email and enrollment number stay private and are never shown to other
                   students.
                 </p>

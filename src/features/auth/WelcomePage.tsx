@@ -4,6 +4,9 @@ import { ArrowRight, Camera, Clock, LogIn, Menu, ShieldCheck, Star, Trash2, X } 
 import { CampusPhoto } from '@/components/common/CampusPhoto';
 import { APP_DISCLAIMER, ROUTES } from '@/lib/constants';
 import { Logo } from '@/components/common/Logo';
+import { preloadPage } from '@/app/pages';
+import { whenIdle } from '@/lib/whenIdle';
+import { useTextSlide } from './textSlide';
 
 function ClocheWatermark({ className }: { className?: string }) {
   return (
@@ -50,6 +53,9 @@ const HIGHLIGHTS = [
 
 export function WelcomePage() {
   const [menuOpen, setMenuOpen] = useState(false);
+  useTextSlide('home');
+
+  useEffect(() => whenIdle(() => void preloadPage(ROUTES.login)), []);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -220,7 +226,10 @@ export function WelcomePage() {
           {/* Desktop uses single left column; mobile splits heading above panda and copy below panda using `contents lg:block` */}
           <div className="contents lg:relative lg:z-20 lg:block lg:space-y-4 lg:pb-6 lg:pl-24 xl:pl-32">
             {/* Heading (order 1 on mobile, centered) */}
-            <h1 className="order-1 text-center font-serif text-[2rem] font-bold leading-[1.08] tracking-[-0.03em] text-[#64191E] sm:text-5xl lg:text-left lg:text-[3.35rem] lg:leading-[1.06]">
+            <h1
+              data-slide
+              className="order-1 text-center font-serif text-[2rem] font-bold leading-[1.08] tracking-[-0.03em] text-[#64191E] sm:text-5xl lg:text-left lg:text-[3.35rem] lg:leading-[1.06]"
+            >
               <span className="relative inline-block lg:whitespace-nowrap">
                 See today’s food.
                 {/* Desktop 3-ray burst beside "food." */}
@@ -258,7 +267,10 @@ export function WelcomePage() {
 
             {/* Subtitle + Buttons (order 3 on mobile, below panda!) */}
             <div className="order-3 space-y-3 pt-1 text-center lg:space-y-4 lg:pt-0 lg:text-left">
-              <p className="mx-auto max-w-[38ch] text-[14px] leading-relaxed text-[#463F39] sm:text-[16px] lg:mx-0 lg:max-w-[43ch] lg:text-[16.5px]">
+              <p
+                data-slide
+                className="mx-auto max-w-[38ch] text-[14px] leading-relaxed text-[#463F39] sm:text-[16px] lg:mx-0 lg:max-w-[43ch] lg:text-[16.5px]"
+              >
                 A calm, student-run menu guide for Parul University hostels. Check today’s dishes,
                 photos, and quick verdicts before deciding to walk down to the mess.
               </p>

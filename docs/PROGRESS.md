@@ -143,7 +143,12 @@
 - Not tested: Google sign-in with a real account, and the live site.
 
 ### Item 3: intro curtain
-- Done: curtain with the original logo, once per session, skipped with reduced motion, 4 second limit; burgundy start screen; new maskable icon made from the logo; app icons reduced from 944 KB to 205 KB. The original logo file is unchanged.
+- Done: curtain with the original logo, once per session, skipped with reduced motion, 4 second limit; burgundy start screen; new maskable icon made from the logo; app icons reduced from 988 KB to 203 KB. The original logo file is unchanged.
 - Measured: curtain gone 1.46 s after opening the page, no layout shift, no long task while it moves. Lighthouse stays at 99, first paint 0.76 s to 0.60 s, LCP 2.11 s to 2.19 s.
 - Tested on local emulators: rules 23/23, API 14/14, unit 35/35, browser tests 13/13 (3 new), and with the real security header from `vercel.json`.
 - Not tested: the start screen of the installed app on a real Android phone.
+
+### Item 4: text slide between home and sign-in
+- Done: slides left going to sign-in and mirrored coming back, including the browser's back button. The sign-in page is on screen within 10 ms of the tap and its fields work during the slide.
+- Bug fixed on the way: pages opened at the previous page's scroll position.
+- Tested on local emulators: rules 23/23, API 14/14, unit 35/35, browser tests 16/16 (3 new).

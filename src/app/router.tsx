@@ -22,6 +22,7 @@ import {
   SettingsPage,
   UploadPage,
 } from './pages';
+import { Root } from './Root';
 
 // Route-level code splitting: students never download admin bundles (PRD §11 & §10 perf).
 // WelcomePage is eagerly bundled for instant FCP/LCP on `/`.
@@ -96,307 +97,312 @@ const AdminStoragePage = lazyWithRetry(() =>
 
 export const router = createBrowserRouter([
   {
-    path: ROUTES.welcome,
-    errorElement: <RouteErrorBoundary />,
-    element: (
-      <main className="min-h-[100dvh] w-full overflow-x-hidden bg-cream">
-        <PublicEntryGuard>
-          <WelcomePage />
-        </PublicEntryGuard>
-      </main>
-    ),
-  },
-  {
-    path: ROUTES.login,
-    errorElement: <RouteErrorBoundary />,
-    element: (
-      <main className="min-h-[100dvh] w-full overflow-x-hidden bg-cream">
-        <PublicEntryGuard>
-          <Lazy>
-            <LoginPage />
-          </Lazy>
-        </PublicEntryGuard>
-      </main>
-    ),
-  },
-  {
-    path: ROUTES.verify,
-    errorElement: <RouteErrorBoundary />,
-    element: (
-      <main className="min-h-[100dvh] bg-cream px-4 sm:px-6">
-        <RequireAuth>
-          <Lazy>
-            <VerifyPage />
-          </Lazy>
-        </RequireAuth>
-      </main>
-    ),
-  },
-  {
-    path: ROUTES.completeProfile,
-    errorElement: <RouteErrorBoundary />,
-    element: (
-      <main className="min-h-[100dvh] w-full overflow-x-hidden bg-cream">
-        <RequireAuth>
-          <Lazy>
-            <CompleteProfilePage />
-          </Lazy>
-        </RequireAuth>
-      </main>
-    ),
-  },
-  {
-    path: ROUTES.authAction,
-    errorElement: <RouteErrorBoundary />,
-    element: (
-      <main className="min-h-[100dvh] bg-cream px-4 sm:px-6">
-        <Lazy>
-          <AuthActionPage />
-        </Lazy>
-      </main>
-    ),
-  },
-  {
-    path: ROUTES.adminLogin,
-    errorElement: <RouteErrorBoundary />,
-    element: (
-      <main className="min-h-[100dvh] bg-cream px-4 sm:px-6">
-        <Lazy>
-          <AdminLoginPage />
-        </Lazy>
-      </main>
-    ),
-  },
-  {
-    path: ROUTES.selectCategory,
-    errorElement: <RouteErrorBoundary />,
-    element: (
-      <main className="mx-auto min-h-[100dvh] max-w-3xl bg-cream px-4 py-8 sm:px-6">
-        <RequireVerified>
-          <Lazy>
-            <SelectCategoryPage />
-          </Lazy>
-        </RequireVerified>
-      </main>
-    ),
-  },
-  {
-    path: ROUTES.selectHostel,
-    errorElement: <RouteErrorBoundary />,
-    element: (
-      <main className="mx-auto min-h-[100dvh] max-w-3xl bg-cream px-4 py-8 sm:px-6">
-        <RequireVerified>
-          <Lazy>
-            <SelectHostelPage />
-          </Lazy>
-        </RequireVerified>
-      </main>
-    ),
-  },
-  {
-    element: <AppShell />,
-    errorElement: <RouteErrorBoundary />,
+    element: <Root />,
     children: [
       {
-        path: ROUTES.dashboard,
+        path: ROUTES.welcome,
+        errorElement: <RouteErrorBoundary />,
         element: (
-          <RequireHostel>
-            <Lazy>
-              <DashboardPage />
-            </Lazy>
-          </RequireHostel>
+          <main className="min-h-[100dvh] w-full overflow-x-hidden bg-cream">
+            <PublicEntryGuard>
+              <WelcomePage />
+            </PublicEntryGuard>
+          </main>
         ),
       },
       {
-        path: ROUTES.menuDetail,
+        path: ROUTES.login,
+        errorElement: <RouteErrorBoundary />,
         element: (
-          <RequireHostel>
-            <Lazy>
-              <MealDetailPage />
-            </Lazy>
-          </RequireHostel>
+          <main className="min-h-[100dvh] w-full overflow-x-hidden bg-cream">
+            <PublicEntryGuard>
+              <Lazy>
+                <LoginPage />
+              </Lazy>
+            </PublicEntryGuard>
+          </main>
         ),
       },
       {
-        path: ROUTES.reviews,
+        path: ROUTES.verify,
+        errorElement: <RouteErrorBoundary />,
         element: (
-          <RequireHostel>
-            <Lazy>
-              <ReviewsPage />
-            </Lazy>
-          </RequireHostel>
+          <main className="min-h-[100dvh] bg-cream px-4 sm:px-6">
+            <RequireAuth>
+              <Lazy>
+                <VerifyPage />
+              </Lazy>
+            </RequireAuth>
+          </main>
         ),
       },
       {
-        path: ROUTES.upload,
+        path: ROUTES.completeProfile,
+        errorElement: <RouteErrorBoundary />,
         element: (
-          <RequireHostel>
-            <Lazy>
-              <UploadPage />
-            </Lazy>
-          </RequireHostel>
+          <main className="min-h-[100dvh] w-full overflow-x-hidden bg-cream">
+            <RequireAuth>
+              <Lazy>
+                <CompleteProfilePage />
+              </Lazy>
+            </RequireAuth>
+          </main>
         ),
       },
       {
-        path: ROUTES.profile,
+        path: ROUTES.authAction,
+        errorElement: <RouteErrorBoundary />,
         element: (
-          <RequireVerified>
+          <main className="min-h-[100dvh] bg-cream px-4 sm:px-6">
             <Lazy>
-              <ProfilePage />
+              <AuthActionPage />
             </Lazy>
-          </RequireVerified>
+          </main>
         ),
       },
       {
-        path: ROUTES.settings,
+        path: ROUTES.adminLogin,
+        errorElement: <RouteErrorBoundary />,
         element: (
-          <RequireVerified>
+          <main className="min-h-[100dvh] bg-cream px-4 sm:px-6">
             <Lazy>
-              <SettingsPage />
+              <AdminLoginPage />
             </Lazy>
-          </RequireVerified>
+          </main>
         ),
       },
       {
-        path: ROUTES.admin,
+        path: ROUTES.selectCategory,
+        errorElement: <RouteErrorBoundary />,
         element: (
-          <RequireAdmin>
-            <Lazy>
-              <AdminLayout />
-            </Lazy>
-          </RequireAdmin>
+          <main className="mx-auto min-h-[100dvh] max-w-3xl bg-cream px-4 py-8 sm:px-6">
+            <RequireVerified>
+              <Lazy>
+                <SelectCategoryPage />
+              </Lazy>
+            </RequireVerified>
+          </main>
         ),
+      },
+      {
+        path: ROUTES.selectHostel,
+        errorElement: <RouteErrorBoundary />,
+        element: (
+          <main className="mx-auto min-h-[100dvh] max-w-3xl bg-cream px-4 py-8 sm:px-6">
+            <RequireVerified>
+              <Lazy>
+                <SelectHostelPage />
+              </Lazy>
+            </RequireVerified>
+          </main>
+        ),
+      },
+      {
+        element: <AppShell />,
+        errorElement: <RouteErrorBoundary />,
         children: [
-          { index: true, element: <Navigate to={ROUTES.adminActivity} replace /> },
           {
-            path: 'activity',
+            path: ROUTES.dashboard,
+            element: (
+              <RequireHostel>
+                <Lazy>
+                  <DashboardPage />
+                </Lazy>
+              </RequireHostel>
+            ),
+          },
+          {
+            path: ROUTES.menuDetail,
+            element: (
+              <RequireHostel>
+                <Lazy>
+                  <MealDetailPage />
+                </Lazy>
+              </RequireHostel>
+            ),
+          },
+          {
+            path: ROUTES.reviews,
+            element: (
+              <RequireHostel>
+                <Lazy>
+                  <ReviewsPage />
+                </Lazy>
+              </RequireHostel>
+            ),
+          },
+          {
+            path: ROUTES.upload,
+            element: (
+              <RequireHostel>
+                <Lazy>
+                  <UploadPage />
+                </Lazy>
+              </RequireHostel>
+            ),
+          },
+          {
+            path: ROUTES.profile,
+            element: (
+              <RequireVerified>
+                <Lazy>
+                  <ProfilePage />
+                </Lazy>
+              </RequireVerified>
+            ),
+          },
+          {
+            path: ROUTES.settings,
+            element: (
+              <RequireVerified>
+                <Lazy>
+                  <SettingsPage />
+                </Lazy>
+              </RequireVerified>
+            ),
+          },
+          {
+            path: ROUTES.admin,
+            element: (
+              <RequireAdmin>
+                <Lazy>
+                  <AdminLayout />
+                </Lazy>
+              </RequireAdmin>
+            ),
+            children: [
+              { index: true, element: <Navigate to={ROUTES.adminActivity} replace /> },
+              {
+                path: 'activity',
+                element: (
+                  <Lazy>
+                    <AdminActivityPage />
+                  </Lazy>
+                ),
+              },
+              {
+                path: 'approvals',
+                element: (
+                  <Lazy>
+                    <AdminApprovalsPage />
+                  </Lazy>
+                ),
+              },
+              {
+                path: 'settings',
+                element: (
+                  <Lazy>
+                    <AdminSettingsPage />
+                  </Lazy>
+                ),
+              },
+              {
+                path: 'overview',
+                element: (
+                  <Lazy>
+                    <AdminOverviewPage />
+                  </Lazy>
+                ),
+              },
+              {
+                path: 'menus',
+                element: (
+                  <Lazy>
+                    <AdminMenusPage />
+                  </Lazy>
+                ),
+              },
+              {
+                path: 'reviews',
+                element: (
+                  <Lazy>
+                    <AdminReviewsPage />
+                  </Lazy>
+                ),
+              },
+              {
+                path: 'reports',
+                element: (
+                  <Lazy>
+                    <AdminReportsPage />
+                  </Lazy>
+                ),
+              },
+              {
+                path: 'students',
+                element: (
+                  <Lazy>
+                    <AdminStudentsPage />
+                  </Lazy>
+                ),
+              },
+              {
+                path: 'students/:uid',
+                element: (
+                  <Lazy>
+                    <AdminStudentDetailPage />
+                  </Lazy>
+                ),
+              },
+              {
+                path: 'hostels',
+                element: (
+                  <Lazy>
+                    <AdminHostelsPage />
+                  </Lazy>
+                ),
+              },
+              {
+                path: 'storage',
+                element: (
+                  <Lazy>
+                    <AdminStoragePage />
+                  </Lazy>
+                ),
+              },
+            ],
+          },
+          {
+            path: ROUTES.privacy,
             element: (
               <Lazy>
-                <AdminActivityPage />
+                <PrivacyPage />
               </Lazy>
             ),
           },
           {
-            path: 'approvals',
+            path: ROUTES.rules,
             element: (
               <Lazy>
-                <AdminApprovalsPage />
+                <CommunityRulesPage />
               </Lazy>
             ),
           },
+          ...(import.meta.env.DEV
+            ? [
+                {
+                  path: ROUTES.designSystem,
+                  element: (
+                    <Lazy>
+                      <DesignSystemPage />
+                    </Lazy>
+                  ),
+                },
+              ]
+            : []),
           {
-            path: 'settings',
+            path: '*',
             element: (
-              <Lazy>
-                <AdminSettingsPage />
-              </Lazy>
-            ),
-          },
-          {
-            path: 'overview',
-            element: (
-              <Lazy>
-                <AdminOverviewPage />
-              </Lazy>
-            ),
-          },
-          {
-            path: 'menus',
-            element: (
-              <Lazy>
-                <AdminMenusPage />
-              </Lazy>
-            ),
-          },
-          {
-            path: 'reviews',
-            element: (
-              <Lazy>
-                <AdminReviewsPage />
-              </Lazy>
-            ),
-          },
-          {
-            path: 'reports',
-            element: (
-              <Lazy>
-                <AdminReportsPage />
-              </Lazy>
-            ),
-          },
-          {
-            path: 'students',
-            element: (
-              <Lazy>
-                <AdminStudentsPage />
-              </Lazy>
-            ),
-          },
-          {
-            path: 'students/:uid',
-            element: (
-              <Lazy>
-                <AdminStudentDetailPage />
-              </Lazy>
-            ),
-          },
-          {
-            path: 'hostels',
-            element: (
-              <Lazy>
-                <AdminHostelsPage />
-              </Lazy>
-            ),
-          },
-          {
-            path: 'storage',
-            element: (
-              <Lazy>
-                <AdminStoragePage />
-              </Lazy>
+              <RoutePlaceholder
+                title="Page not found"
+                route="*"
+                taskLabel="404"
+                description="The page you asked for does not exist. Head back to the welcome screen."
+                showRouteIndex
+              />
             ),
           },
         ],
-      },
-      {
-        path: ROUTES.privacy,
-        element: (
-          <Lazy>
-            <PrivacyPage />
-          </Lazy>
-        ),
-      },
-      {
-        path: ROUTES.rules,
-        element: (
-          <Lazy>
-            <CommunityRulesPage />
-          </Lazy>
-        ),
-      },
-      ...(import.meta.env.DEV
-        ? [
-            {
-              path: ROUTES.designSystem,
-              element: (
-                <Lazy>
-                  <DesignSystemPage />
-                </Lazy>
-              ),
-            },
-          ]
-        : []),
-      {
-        path: '*',
-        element: (
-          <RoutePlaceholder
-            title="Page not found"
-            route="*"
-            taskLabel="404"
-            description="The page you asked for does not exist. Head back to the welcome screen."
-            showRouteIndex
-          />
-        ),
       },
     ],
   },

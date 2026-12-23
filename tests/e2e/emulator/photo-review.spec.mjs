@@ -10,7 +10,10 @@ async function signIn(page, uid) {
   await page.goto('/login');
   await page.getByLabel(/Parul University email/i).fill(`${uid}@paruluniversity.ac.in`);
   await page.getByLabel(/^Password/i).fill('emulator-only-password');
-  await page.getByRole('button', { name: /sign in/i }).last().click();
+  await page
+    .getByRole('button', { name: /sign in/i })
+    .last()
+    .click();
   await expect(page).toHaveURL(/\/dashboard/, { timeout: 15_000 });
 }
 
@@ -24,7 +27,11 @@ async function choosePhoto(page) {
 }
 
 const rate = (page, label, stars) =>
-  page.getByRole('radiogroup', { name: label }).getByRole('radio').nth(stars - 1).click();
+  page
+    .getByRole('radiogroup', { name: label })
+    .getByRole('radio')
+    .nth(stars - 1)
+    .click();
 
 async function rateAll(page) {
   await rate(page, 'Taste', 5);
@@ -52,7 +59,9 @@ test.beforeEach(async ({ page, request }) => {
 test('photo and review go live together and show on the dashboard', async ({ page }) => {
   await choosePhoto(page);
   await rateAll(page);
-  await page.getByLabel(/Short comment/).fill('Hot dal and soft roti, but the rice was a little dry');
+  await page
+    .getByLabel(/Short comment/)
+    .fill('Hot dal and soft roti, but the rice was a little dry');
   await expect(page.getByText('52/500')).toBeVisible();
   expect(await noSidewaysScroll(page)).toBe(true);
   await page.getByRole('button', { name: 'Post photo and review' }).click();

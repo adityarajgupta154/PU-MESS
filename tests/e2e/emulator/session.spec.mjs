@@ -6,7 +6,10 @@ const nav = (page) => page.getByRole('navigation', { name: 'Mobile navigation' }
 async function signIn(page, uid = 'asha') {
   await page.getByLabel(/Parul University email/i).fill(`${uid}@paruluniversity.ac.in`);
   await page.getByLabel(/^Password/i).fill('emulator-only-password');
-  await page.getByRole('button', { name: /sign in/i }).last().click();
+  await page
+    .getByRole('button', { name: /sign in/i })
+    .last()
+    .click();
   await expect(page).toHaveURL(/\/dashboard/, { timeout: 15_000 });
   await expect(page.getByText('Photo by Bharat')).toBeVisible();
 }
