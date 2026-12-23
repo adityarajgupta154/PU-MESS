@@ -157,3 +157,9 @@
 - Done: see `docs/CLEANUP.md`. Published site 5.4 MB to 2.0 MB. A plain "Page not found" screen instead of a list of internal routes. Admin lists show 20 rows at a time.
 - Tested: rules 23/23, API 14/14, unit 35/35, browser tests 18/18 on the emulators, and the public browser tests 10/10. Two of those had been failing since the sign-in page was redesigned and now match it.
 - Found, not changed: several admin buttons call Cloud Functions that are not deployed (`docs/CLEANUP.md`).
+
+### Item 6: README
+- Done: new `README.md` with an animated banner, five phone screenshots, seven Mermaid diagrams, and two animated drawings in `docs/assets`. New `SECURITY.md` for reporting a problem. New command `npm run dev:local` runs the app without any account.
+- The screenshots show made-up students from the emulator data and an illustrated plate.
+- Checked: all seven diagrams render with Mermaid 11 and every local link and image exists.
+- `docs/SECURITY.md` is no longer in git (D-49). No license was added; the owner has not chosen one.

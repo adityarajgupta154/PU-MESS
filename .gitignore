@@ -45,3 +45,8 @@ Thumbs.db
 .env*
 
 AUDIT.md
+
+# Internal lists of security findings
+/AUDIT.md
+/docs/AUDIT.md
+/docs/SECURITY.md

@@ -185,3 +185,11 @@
 - Scrolling is the browser's own. The photo carousel uses `IntersectionObserver` instead of a scroll listener that set state on every frame, and its arrows jump instead of gliding (D-46 allows no other motion).
 - Long lists show 20 rows and a "Show more" button: comments, and in the admin area photos, reports, students, approvals, storage, and a student's timeline (`PagedList.tsx`). No list draws more than 100 rows at once unless an admin keeps opening more, so no virtualisation library was added.
 - What was deleted, and what still needs a decision, is in `docs/CLEANUP.md`.
+
+## D-49: README drawings, and security findings stay out of git (2026-12-23)
+
+- The README uses Mermaid, which GitHub draws itself, and hand-made animated SVG files. The "archify" skill was looked at but not installed: its main output is an interactive HTML page, which a GitHub README cannot show, and installing it would change the developer's own Claude setup.
+- The drawings show what really runs: Vercel `/api` and GitHub Actions. Cloud Functions and Cloud Scheduler appear only as "prepared, not deployed".
+- The animations in the README drawings are not part of the app, so the two-animations rule is unaffected. They stop with `prefers-reduced-motion`.
+- `docs/SECURITY.md` lists open findings and an admin email, so it is ignored by git from now on and stays only on the computers that have it. It is still visible in the git history. `SECURITY.md` in the main folder says how to report a problem.
+- No `LICENSE` file until the owner chooses one.

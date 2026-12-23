@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "vite",
+    "dev:local": "firebase emulators:exec --project demo-pu-mess-today --only auth,firestore \"node tests/e2e/emulator/serve.mjs\"",
     "build": "tsc -b && vite build",
     "build:emulator": "node tests/perf/buildEmulator.mjs",
     "preview": "vite preview",
