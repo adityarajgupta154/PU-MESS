@@ -11,6 +11,7 @@ import {
 } from './_lib/auth.js';
 import { deleteCloudinaryResources, getCloudinaryConfig } from './_lib/cloudinary.js';
 import { getIstDateKey } from './_lib/mealWindow.js';
+import { buildUploaderReviewSummary } from './_lib/review.js';
 
 interface IdentityRecord {
   uid: string;
@@ -528,6 +529,38 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         });
       }
 
+      // Keep the canonical review and the dashboard summary in step with the comment.
+      const reviewId = typeof data.reviewId === 'string' ? data.reviewId : '';
+      if (reviewId) {
+        const reviewRef = db.collection('foodReviews').doc(reviewId);
+        if (mode === 'delete') {
+          await reviewRef.delete();
+        } else {
+          await reviewRef
+            .update({
+              status: mode === 'hide' ? 'hidden' : 'visible',
+              updatedAt: FieldValue.serverTimestamp(),
+            })
+            .catch(() => undefined);
+        }
+
+        const menuRef = db.collection('dailyMenus').doc(slotId);
+        const menuSnap = slotId ? await menuRef.get() : null;
+        if (menuSnap?.data()?.activePhotoId === photoId) {
+          await menuRef.update({
+            uploaderReview:
+              mode === 'restore'
+                ? buildUploaderReviewSummary({
+                    taste: Number(data.ratings?.taste ?? 0),
+                    appearance: Number(data.ratings?.appearance ?? 0),
+                    freshness: Number(data.ratings?.freshness ?? 0),
+                    comment: String(data.comment ?? ''),
+                  })
+                : null,
+          });
+        }
+      }
+
       if (photoId) {
         const visibleSnap = await db
           .collection('photoComments')
@@ -603,6 +636,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
                 activePhotoUploaderNickname: null,
                 activePhotoUploadedAt: null,
                 activePhotoExpiresAt: null,
+                uploaderReview: null,
                 likeCount: 0,
                 dislikeCount: 0,
                 commentCount: 0,

@@ -170,6 +170,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
               activePhotoUploaderNickname: null,
               activePhotoUploadedAt: null,
               activePhotoExpiresAt: null,
+              uploaderReview: null,
               likeCount: 0,
               dislikeCount: 0,
               commentCount: 0,

@@ -37,6 +37,7 @@ import { resolveHostelName } from '@/features/hostels/useHostels';
 import {
   MEAL_LABELS,
   formatTimeWindow,
+  getIstDateKey,
   isMealWindowOpenNow,
 } from '@/features/menu/istTime';
 import { aggregateMealReaction, computeMealVerdict } from '@/features/menu/verdict';
@@ -139,13 +140,12 @@ export function MealDetailPage() {
   const hostelName = resolveHostelName(menu.hostelId);
   const mealLabel = MEAL_LABELS[menu.mealType];
   const windowOpen =
-    env.bypassMealWindow || isMealWindowOpenNow({ [menu.mealType]: mealTimes }, menu.mealType);
+    menu.date === getIstDateKey() &&
+    (env.bypassMealWindow || isMealWindowOpenNow({ [menu.mealType]: mealTimes }, menu.mealType));
   const isUploader = Boolean(activePhoto && profile && activePhoto.uploadedBy === profile.uid);
 
   // Prefer live distributed shard sum when present; otherwise use summary doc counts + optimistic delta
-  const baseLikes = shardTotals.hasShards
-    ? shardTotals.likeCount
-    : (activePhoto?.likeCount ?? 0);
+  const baseLikes = shardTotals.hasShards ? shardTotals.likeCount : (activePhoto?.likeCount ?? 0);
   const baseDislikes = shardTotals.hasShards
     ? shardTotals.dislikeCount
     : (activePhoto?.dislikeCount ?? 0);
@@ -343,7 +343,12 @@ export function MealDetailPage() {
                   </Button>
                 </Link>
               ) : (
-                <Button variant="secondary" size="lg" disabled leftIcon={<Clock className="h-4 w-4" />}>
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  disabled
+                  leftIcon={<Clock className="h-4 w-4" />}
+                >
                   Opens {formatTimeWindow(mealTimes.startTime, mealTimes.endTime)} IST
                 </Button>
               )}
@@ -410,7 +415,11 @@ export function MealDetailPage() {
                 <VoteReactionBar
                   likeCount={liveLikes}
                   dislikeCount={liveDislikes}
-                  loading={shardsLoading && !shardTotals.hasShards && activePhoto.likeCount + activePhoto.dislikeCount === 0}
+                  loading={
+                    shardsLoading &&
+                    !shardTotals.hasShards &&
+                    activePhoto.likeCount + activePhoto.dislikeCount === 0
+                  }
                   error={shardsError}
                   onRetry={retryShards}
                   onOpenStats={() => setStatsOpen(true)}
@@ -468,14 +477,19 @@ export function MealDetailPage() {
           {isUploader && !myComment && !isPending && (
             <div className="flex items-start gap-2.5 rounded-xl border border-amber-border bg-amber-soft px-4 py-3 text-sm text-amber-text">
               <Sparkles className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-              <p>Add your review so others know what this photo is about.</p>
+              <p>Add your review below so others know how the food was.</p>
             </div>
           )}
 
           {/* Optional single comment form (hidden while pending approval) */}
           {!isPending && (
             <div id="comment-form">
-              <ReviewForm photoId={activePhoto.id} existingComment={myComment} onSaved={reload} />
+              <ReviewForm
+                photoId={activePhoto.id}
+                isUploader={isUploader}
+                existingComment={myComment}
+                onSaved={reload}
+              />
             </div>
           )}
 

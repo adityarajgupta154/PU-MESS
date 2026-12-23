@@ -130,3 +130,17 @@
 - `src/features/hostels/SettingsPage.tsx`: shows app version (`v1.2.0`) and **Clear app cache and reload** action.
 - Removed `framer-motion` from `package.json` & all 14 importing files, deleted `src/components/motion/presets.ts`, stripped all `animate-*` / `transition-*` / `backdrop-blur` classes, added global `animation/transition/scroll-behavior: none/auto !important` safety net, static skeletons, `touch-action: manipulation`, `content-visibility: auto` on `.long-list`, `React.memo` on `ReviewCard`, explicit `width`/`height` on images, and lazy-loaded `VoteStatsSheet`.
 - `npm run test:rules` requires local Java JDK 17+ (runs in `.github/workflows/ci.yml`); not modified or weakened.
+
+---
+
+## D-44: Photo and star review in one form (2026-12-23)
+
+**Owner decision (supersedes the part of D-36 that removed star ratings and made `foodReviews` a read-only archive).**
+
+- **One request, one transaction.** The spec asked for a callable such as `submitPhotoWithReview`. The live stack is Vercel `/api` on the Hobby plan, which allows 12 functions, and all 12 are in use. `POST /api/register-image` therefore accepts an optional `review` and writes `foodImages/{id}`, `photoSlots`, `dailyMenus`, `foodReviews/{uid}_{menuId}`, and the pinned comment in one Firestore transaction. An invalid review rejects the whole request and removes the unused Cloudinary upload.
+- **`foodReviews` is canonical, `photoComments` is its display copy.** The meal page already streams and pins `photoComments`, so the review is copied there with `ratings` and `reviewId`. No new query or index is needed. Every write path (edit, moderation, photo removal) keeps the copies equal.
+- **Dashboard line.** `dailyMenus.uploaderReview` (`overall`, `snippet`) lets the card show photo, uploader, and first line of the review without another read. It is server-only in `firestore.rules`.
+- **Adding or retrying a review later** goes through `POST /api/comment-photo` with `review`. Only the uploader of that photo may send it.
+- **30-minute window.** Posting a new photo for a meal already reviewed updates that review while the window is open. After it closes the photo is still saved, and the student is told why the review was not changed.
+- **Retry safety.** Registering the same Cloudinary asset twice returns the existing photo. A caller can no longer have another student's registered asset deleted by sending its `public_id`.
+- **Not changed:** meal-window checks, one photo per slot, 72-hour expiry, daily upload limits, and client write denial.

@@ -124,3 +124,14 @@
   - Precache size: `1216.24 KiB` → `1172.85 KiB` (even with Firestore persistent local cache added)
 - **Zero-animation proof:** `document.getAnimations({ subtree: true }).length === 0` on `/` and `/login` (390×844 mobile viewport, zero overflow, zero broken images).
 - Note: `npm run test:rules` requires Java JDK 17+ (not installed locally); Firestore rules were untouched. Real Android phone `chrome://inspect`, Slow 4G Lighthouse mobile run, and 5-try median Google login timing require owner verification on device.
+
+
+## Six improvements (branch `feat/six-improvements`, started 2026-12-23)
+
+### Item 1: photo and review in one form
+- Done: one form on `/upload` (also opened from the meal page) with photo, meal, stars, comment, "Post photo and review", and "Skip review for now"; inline review after a photo-only post; Retry that keeps the typed text; drafts survive a page reload; pinned review shows stars; dashboard card shows photo, uploader, and first review line.
+- Bugs fixed on the way: posting a comment no longer reloads the whole meal page into a skeleton; an old meal no longer says its upload window is open; a failed photo change no longer breaks the current preview; being offline is no longer shown as "No photo yet"; empty meal times fall back to the defaults.
+- The rules test that expected pending first-year accounts to be blocked from menus was out of date with D-41 and failed on the emulator. It now checks that they can browse but never write.
+- Tested on local emulators: rules 23/23, API 14/14 (`npm run test:api`), signed-in browser flow at 360 px 5/5 (`npm run test:e2e:emulator`), unit 34/34.
+- Not tested: real Cloudinary uploads and a real phone camera (no access to the live accounts).
+- Owner step: deploy `firestore.rules` (adds `uploaderReview` to the server-only fields).

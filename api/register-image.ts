@@ -9,6 +9,14 @@ import {
   type ApiResponse,
 } from './_lib/auth.js';
 import {
+  buildReviewId,
+  buildUploaderReviewSummary,
+  getReviewLock,
+  millisOf,
+  parseReviewInput,
+  writeUploaderReview,
+} from './_lib/review.js';
+import {
   ALLOWED_IMAGE_FORMATS,
   MAX_IMAGE_BYTES,
   deleteCloudinaryResources,
@@ -33,6 +41,36 @@ import {
 
 const SLOT_TAKEN_MESSAGE = 'A photo for this meal was just uploaded. You can vote on it.';
 
+/** Returns the photo document that already uses this Cloudinary asset, if any. */
+async function findPhotoByPublicId(publicId: string) {
+  const snap = await getAdminDb()
+    .collection('foodImages')
+    .where('cloudinaryPublicId', '==', publicId)
+    .limit(1)
+    .get();
+  return snap.empty ? null : snap.docs[0];
+}
+
+/**
+ * Deletes an upload that never became a photo. A caller can send any public_id, so an asset that
+ * belongs to a registered photo must never be removed here.
+ */
+async function deleteUnregisteredAsset(
+  config: ReturnType<typeof getCloudinaryConfig>,
+  publicId: string,
+) {
+  try {
+    if (await findPhotoByPublicId(publicId)) return;
+    await deleteCloudinaryResources(config, [publicId]);
+  } catch {
+    // The daily orphan reconciliation removes anything left behind.
+  }
+}
+
+/**
+ * Registers an uploaded photo and, when the student wrote one, their review. Both are written in
+ * one transaction, so a failure can never leave half of the pair behind.
+ */
 export default async function handler(req: ApiRequest, res: ApiResponse) {
   if (!enforceAllowedOrigin(req, res)) return;
   if (req.method !== 'POST') {
@@ -53,10 +91,10 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       mealType?: string;
       sha256?: string;
       dHash?: string;
+      review?: unknown;
     }>(req);
 
     const publicId = String(body.publicId ?? '').trim();
-    uploadedPublicId = publicId;
     const sha256 = typeof body.sha256 === 'string' ? body.sha256.trim() : '';
     const dHash = typeof body.dHash === 'string' ? body.dHash.trim() : '';
 
@@ -79,10 +117,22 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
     const config = getCloudinaryConfig();
     cloudinaryConfig = config;
+    uploadedPublicId = publicId;
 
-    const cleanupOrphanAsset = async () => {
-      await deleteCloudinaryResources(config, [publicId]).catch(() => undefined);
-    };
+    const cleanupOrphanAsset = () => deleteUnregisteredAsset(config, publicId);
+
+    // A retry after a lost response sends the same asset again. Anyone else's photo is refused.
+    const registeredPhoto = await findPhotoByPublicId(publicId);
+    if (registeredPhoto && registeredPhoto.data().uploadedBy !== authResult.caller.uid) {
+      return sendJson(res, 403, { error: 'This photo was already posted.' });
+    }
+
+    const parsedReview = parseReviewInput(body.review);
+    if (!parsedReview.ok) {
+      await cleanupOrphanAsset();
+      return sendJson(res, 400, { error: parsedReview.error });
+    }
+    const review = parsedReview.review;
 
     // Derive mealType strictly on the server (allow override ONLY when BYPASS_MEAL_WINDOW=true)
     const configs = await resolveHostelMealConfigs(db, hostelId);
@@ -148,17 +198,27 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     const newPhotoRef = db.collection('foodImages').doc();
     const slotRef = db.collection('photoSlots').doc(slotId);
     const menuRef = db.collection('dailyMenus').doc(slotId);
+    const reviewRef = db
+      .collection('foodReviews')
+      .doc(buildReviewId(authResult.caller.uid, slotId));
 
     // Atomic first-upload-wins transaction
     const txOutcome = await db.runTransaction(async (tx) => {
-      const [slotSnap, menuSnap] = await Promise.all([tx.get(slotRef), tx.get(menuRef)]);
+      const [slotSnap, menuSnap, reviewSnap] = await Promise.all([
+        tx.get(slotRef),
+        tx.get(menuRef),
+        tx.get(reviewRef),
+      ]);
+      const reviewLock = review ? getReviewLock(reviewSnap.data(), nowMs) : null;
 
-      const existingHidden = slotSnap.exists && Array.isArray(slotSnap.data()?.hiddenUploaderUids)
-        ? (slotSnap.data()!.hiddenUploaderUids as string[])
-        : [];
-      const menuHidden = menuSnap.exists && Array.isArray(menuSnap.data()?.hiddenUploaderUids)
-        ? (menuSnap.data()!.hiddenUploaderUids as string[])
-        : [];
+      const existingHidden =
+        slotSnap.exists && Array.isArray(slotSnap.data()?.hiddenUploaderUids)
+          ? (slotSnap.data()!.hiddenUploaderUids as string[])
+          : [];
+      const menuHidden =
+        menuSnap.exists && Array.isArray(menuSnap.data()?.hiddenUploaderUids)
+          ? (menuSnap.data()!.hiddenUploaderUids as string[])
+          : [];
       const hiddenUploaderUids = Array.from(new Set([...existingHidden, ...menuHidden]));
 
       if (hiddenUploaderUids.includes(authResult.caller.uid)) {
@@ -174,13 +234,28 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         const activePhotoSnap = await tx.get(db.collection('foodImages').doc(activePhotoId));
         if (activePhotoSnap.exists) {
           const p = activePhotoSnap.data()!;
-          const expiresAtMs =
-            typeof p.expiresAt?.toMillis === 'function' ? p.expiresAt.toMillis() : 0;
+          const expiresAtMs = millisOf(p.expiresAt);
           if (p.status === 'active' && expiresAtMs > nowMs) {
+            if (p.cloudinaryPublicId === publicId && p.uploadedBy === authResult.caller.uid) {
+              return {
+                ok: true as const,
+                retried: true as const,
+                photoId: activePhotoId,
+                expiresAtMs,
+              };
+            }
             return { ok: false as const, reason: 'slot_taken' as const, activePhotoId };
           }
         }
       }
+
+      if (registeredPhoto) {
+        return { ok: false as const, reason: 'already_used' as const };
+      }
+
+      const savesReview = Boolean(review && !reviewLock);
+      const summary = review && savesReview ? buildUploaderReviewSummary(review) : null;
+      const expiresAt = Timestamp.fromDate(expiresAtDate);
 
       // All reads complete — claim slot, create foodImages doc, ensure dailyMenus doc exists
       tx.set(newPhotoRef, {
@@ -195,12 +270,13 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         authorNickname: authResult.caller.nickname,
         authorVerified: true,
         uploadedAt: FieldValue.serverTimestamp(),
-        expiresAt: Timestamp.fromDate(expiresAtDate), // server-set only (72h prod)
+        expiresAt, // server-set only (72h prod)
         expiryTag,
         status: 'active',
+        reviewId: savesReview ? reviewRef.id : null,
         likeCount: 0,
         dislikeCount: 0,
-        commentCount: 0,
+        commentCount: savesReview ? 1 : 0,
         reportCount: 0,
         deleteAttempts: 0,
         sha256: sha256 || null,
@@ -230,10 +306,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         activePhotoUploaderUid: authResult.caller.uid,
         activePhotoUploaderNickname: authResult.caller.nickname,
         activePhotoUploadedAt: FieldValue.serverTimestamp(),
-        activePhotoExpiresAt: Timestamp.fromDate(expiresAtDate),
+        activePhotoExpiresAt: expiresAt,
+        uploaderReview: summary,
         likeCount: 0,
         dislikeCount: 0,
-        commentCount: 0,
+        commentCount: savesReview ? 1 : 0,
         hiddenUploaderUids,
         updatedAt: FieldValue.serverTimestamp(),
       };
@@ -257,7 +334,37 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         tx.set(menuRef, snapshotFields, { merge: true });
       }
 
-      return { ok: true as const };
+      const saved =
+        review && savesReview
+          ? writeUploaderReview(tx, db, {
+              caller: authResult.caller,
+              review,
+              photo: {
+                id: newPhotoRef.id,
+                slotId,
+                hostelId,
+                date: dateKey,
+                mealType,
+                imageUrl: asset.secure_url,
+                expiresAt,
+              },
+              reviewSnap,
+              commentExists: false,
+              nowMs,
+            })
+          : null;
+
+      return {
+        ok: true as const,
+        retried: false as const,
+        photoId: newPhotoRef.id,
+        expiresAtMs: expiresAtDate.getTime(),
+        reviewResult: saved
+          ? { saved: true, edited: saved.edited, editableUntilMs: saved.editableUntilMs }
+          : reviewLock
+            ? { saved: false, code: reviewLock.code, error: reviewLock.error }
+            : null,
+      };
     });
 
     if (!txOutcome.ok) {
@@ -268,10 +375,33 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
             'Your previous photo for this meal was hidden, so you cannot upload again for this slot.',
         });
       }
+      if (txOutcome.reason === 'already_used') {
+        return sendJson(res, 409, { error: 'This photo was already used. Take a new one.' });
+      }
       return sendJson(res, 409, {
         error: SLOT_TAKEN_MESSAGE,
         slotId,
         activePhotoId: txOutcome.activePhotoId,
+      });
+    }
+
+    if (txOutcome.retried) {
+      const savedReview = await reviewRef.get();
+      const reviewSaved = savedReview.data()?.imageId === txOutcome.photoId;
+      return sendJson(res, 200, {
+        imageId: txOutcome.photoId,
+        slotId,
+        mealType,
+        date: dateKey,
+        hostelId,
+        imageUrl: asset.secure_url,
+        expiresAtMs: txOutcome.expiresAtMs,
+        ttlMinutes,
+        review: review
+          ? reviewSaved
+            ? { saved: true, edited: false }
+            : { saved: false, code: 'retry', error: 'Your photo is saved, but the review is not.' }
+          : null,
       });
     }
 
@@ -281,19 +411,20 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     ]).catch(() => undefined);
 
     return sendJson(res, 200, {
-      imageId: newPhotoRef.id,
+      imageId: txOutcome.photoId,
       slotId,
       mealType,
       date: dateKey,
       hostelId,
       imageUrl: asset.secure_url,
-      expiresAtMs: expiresAtDate.getTime(),
+      expiresAtMs: txOutcome.expiresAtMs,
       ttlMinutes,
+      review: txOutcome.reviewResult,
     });
   } catch (err) {
     console.error('[api/register-image]', err);
     if (uploadedPublicId && cloudinaryConfig) {
-      await deleteCloudinaryResources(cloudinaryConfig, [uploadedPublicId]).catch(() => undefined);
+      await deleteUnregisteredAsset(cloudinaryConfig, uploadedPublicId);
     }
     return sendJson(res, 500, {
       error: 'Could not register uploaded photo. Please try again later.',

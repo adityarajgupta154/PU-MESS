@@ -176,6 +176,7 @@ async function main() {
                 updates.activePhotoUploaderNickname = null;
                 updates.activePhotoUploadedAt = null;
                 updates.activePhotoExpiresAt = null;
+                updates.uploaderReview = null;
                 updates.likeCount = 0;
                 updates.dislikeCount = 0;
                 updates.commentCount = 0;

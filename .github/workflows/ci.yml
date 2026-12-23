@@ -41,11 +41,13 @@ jobs:
       - name: Run unit tests
         run: node --test tests/unit/*.test.mjs
 
-      - name: Install Firebase CLI & rules test helper
+      - name: Install Firebase CLI (v15 still supports Java 21)
         run: |
-          npm install -g firebase-tools
-          npm install --no-save @firebase/rules-unit-testing
+          npm install -g firebase-tools@15
 
       - name: Run Firestore security rules tests (Emulator Suite)
         run: |
-          firebase emulators:exec --project demo-pu-mess-today --only firestore "node --test tests/rules/*.rules.test.mjs"
+          firebase emulators:exec --project demo-pu-mess-today --only firestore "node --test --test-concurrency=1 tests/rules/*.rules.test.mjs"
+
+      - name: Run API tests (Auth + Firestore emulators)
+        run: npm run test:api

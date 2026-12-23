@@ -101,8 +101,9 @@ export function resolveMealTimes(
   const cfg = configs[mealType];
   const fallback = DEFAULT_MEAL_TIMES[mealType];
   return {
-    startTime: cfg?.startTime ?? fallback.startTime,
-    endTime: cfg?.endTime ?? fallback.endTime,
+    // Missing times are stored as empty strings, so `||` is intended.
+    startTime: cfg?.startTime || fallback.startTime,
+    endTime: cfg?.endTime || fallback.endTime,
     enabled: cfg?.enabled ?? true,
   };
 }
@@ -134,6 +135,15 @@ export function getServingMealInfo(
   return { currentMeal, nextMeal };
 }
 
+/** Meal to preselect: the one being served, else the next one, else today's last meal. */
+export function getDefaultMeal(
+  configs: Parameters<typeof getServingMealInfo>[0],
+  now: Date = new Date(),
+): MealType {
+  const { currentMeal, nextMeal } = getServingMealInfo(configs, now);
+  return currentMeal ?? nextMeal ?? 'dinner';
+}
+
 export function isMealWindowOpenNow(
   configs: Partial<Record<MealType, Pick<MealConfig, 'startTime' | 'endTime' | 'enabled'>>>,
   mealType: MealType,
@@ -150,10 +160,7 @@ export function isMealWindowOpenNow(
  */
 export const IMAGE_EXPIRY_GRACE_MS = 5 * 60 * 1000;
 
-export function isImageVisibleNow(
-  expiresAtMs: number | null | undefined,
-  nowMs?: number,
-): boolean {
+export function isImageVisibleNow(expiresAtMs: number | null | undefined, nowMs?: number): boolean {
   if (!expiresAtMs || !Number.isFinite(expiresAtMs)) return false;
   if (typeof nowMs === 'number') {
     return expiresAtMs > nowMs + IMAGE_EXPIRY_GRACE_MS;

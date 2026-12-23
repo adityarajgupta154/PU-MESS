@@ -41,8 +41,9 @@ export async function callFreeApi<T>(path: string, body: unknown): Promise<T> {
   if (!contentType.includes('application/json')) {
     const msg =
       res.status >= 500
-        ? `Server error (${res.status}). Check Vercel logs and server environment variables.`
-        : 'Serverless API route is unavailable locally. Open https://pumesstoday.vercel.app (or run `vercel dev`).';
+        ? 'The server had a problem. Please try again in a moment.'
+        : 'This action is not available right now. Please try again later.';
+    if (import.meta.env.DEV) console.error(`[api] ${path} returned ${res.status} without JSON`);
     throw Object.assign(new Error(msg), {
       code: res.status >= 500 ? 'functions/internal' : 'functions/not-found',
     });

@@ -133,6 +133,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
           menuUpdate.activePhotoUploaderNickname = null;
           menuUpdate.activePhotoUploadedAt = null;
           menuUpdate.activePhotoExpiresAt = null;
+          menuUpdate.uploaderReview = null;
           menuUpdate.likeCount = 0;
           menuUpdate.dislikeCount = 0;
           menuUpdate.commentCount = 0;

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Timestamp,
   collection,
@@ -45,6 +45,23 @@ function withTimeout<T>(promise: Promise<T>, ms = MEAL_LOAD_TIMEOUT_MS): Promise
   });
 }
 
+/**
+ * Rules answer "permission-denied" for documents that do not exist yet (for example the slot of a
+ * meal without a photo), so that means "nothing there". Being offline is still an error.
+ */
+function orNull<T>(promise: Promise<T>): Promise<T | null> {
+  return promise.catch((err: unknown) => {
+    if ((err as { code?: string })?.code === 'unavailable') throw err;
+    return null;
+  });
+}
+
+function parseRatings(raw: unknown): PhotoComment['ratings'] {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const { taste, appearance, freshness } = raw as Record<string, unknown>;
+  return { taste: Number(taste), appearance: Number(appearance), freshness: Number(freshness) };
+}
+
 function toMillis(val: unknown): number {
   if (val instanceof Timestamp) return val.toMillis();
   if (typeof val === 'number' && Number.isFinite(val)) return val;
@@ -76,6 +93,7 @@ function parseCommentDoc(
     helpfulCount: Math.max(0, Math.round(Number(d.helpfulCount ?? 0))),
     photoExpiresAtMs: toNullableMillis(d.photoExpiresAt),
     photoThumbnailUrl: typeof d.photoThumbnailUrl === 'string' ? d.photoThumbnailUrl : null,
+    ratings: parseRatings(d.ratings),
     comment: String(d.comment ?? ''),
     status: (d.status as PhotoComment['status']) ?? 'visible',
     createdAtMs: toMillis(d.createdAt),
@@ -122,6 +140,8 @@ export function useMealDetail(
   const [isBannedFromSlot, setIsBannedFromSlot] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  /** Meal already on screen. Refreshing it must not replace the page with a skeleton. */
+  const shownMealId = useRef<string | null>(null);
 
   const load = useCallback(async () => {
     if (!mealId || !userUid || !userHostelId) {
@@ -147,18 +167,19 @@ export function useMealDetail(
       return;
     }
 
-    setLoading(true);
+    const isRefresh = shownMealId.current === mealId;
+    if (!isRefresh) setLoading(true);
     setError(null);
     setWrongHostel(false);
 
     try {
       const [menuSnap, slotSnap, configSnap] = await withTimeout(
         Promise.all([
-          getDoc(doc(db, 'dailyMenus', mealId)).catch(() => null),
-          getDoc(doc(db, 'photoSlots', mealId)).catch(() => null),
-          getDocs(query(collection(db, 'mealConfigs'), where('hostelId', '==', userHostelId))).catch(
-            () => null,
-          ),
+          orNull(getDoc(doc(db, 'dailyMenus', mealId))),
+          orNull(getDoc(doc(db, 'photoSlots', mealId))),
+          getDocs(
+            query(collection(db, 'mealConfigs'), where('hostelId', '==', userHostelId)),
+          ).catch(() => null),
         ]),
       );
 
@@ -197,7 +218,8 @@ export function useMealDetail(
         foodItems: Array.isArray(md?.foodItems) ? md.foodItems.map(String) : [],
         status: (md?.status as MealStatus) ?? 'available',
         menuGroupId: typeof md?.menuGroupId === 'string' ? md.menuGroupId : undefined,
-        officialImageUrl: typeof md?.officialImageUrl === 'string' ? md.officialImageUrl : undefined,
+        officialImageUrl:
+          typeof md?.officialImageUrl === 'string' ? md.officialImageUrl : undefined,
         activePhotoId: typeof sd?.activePhotoId === 'string' ? sd.activePhotoId : null,
         likeCount: Math.max(0, Number(md?.likeCount ?? 0)),
         dislikeCount: Math.max(0, Number(md?.dislikeCount ?? 0)),
@@ -219,7 +241,7 @@ export function useMealDetail(
 
       let loadedPhoto: MealPhoto | null = null;
       if (activePhotoId) {
-        const pSnap = await withTimeout(getDoc(doc(db, 'foodImages', activePhotoId))).catch(() => null);
+        const pSnap = await withTimeout(orNull(getDoc(doc(db, 'foodImages', activePhotoId))));
         if (pSnap?.exists()) {
           const pd = pSnap.data();
           const expiresAtMs =
@@ -286,11 +308,13 @@ export function useMealDetail(
         setCommentsError(null);
         setMyComment(null);
       }
+      shownMealId.current = mealId;
     } catch (err) {
       const code = (err as { code?: string })?.code ?? '';
       if (import.meta.env.DEV) {
         console.error('[useMealDetail load error]', { code, err });
       }
+      if (isRefresh) return;
       setError(
         code === 'deadline-exceeded'
           ? 'Loading took too long. Check your connection and tap Retry.'
@@ -407,7 +431,9 @@ export function useMealDetail(
     let receivedSnapshot = false;
     const timeoutId = window.setTimeout(() => {
       if (!receivedSnapshot) {
-        setCommentsError('Comments are taking too long to load. Check your connection and tap Retry.');
+        setCommentsError(
+          'Comments are taking too long to load. Check your connection and tap Retry.',
+        );
         setCommentsLoading(false);
       }
     }, MEAL_LOAD_TIMEOUT_MS);

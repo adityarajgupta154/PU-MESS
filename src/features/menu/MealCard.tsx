@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Clock,
   MessageSquare,
+  Star,
   ThumbsDown,
   ThumbsUp,
 } from 'lucide-react';
@@ -76,7 +77,7 @@ export function MealCard({
   return (
     <Link
       to={`/menu/${menuId}`}
-      className="group block h-full rounded-[22px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-burgundy"
+      className="group block h-full min-w-0 rounded-[22px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-burgundy"
     >
       <div
         className={cn(
@@ -95,7 +96,11 @@ export function MealCard({
             <img
               src={resolvedSrc}
               srcSet={resolvedSrcSet}
-              sizes={resolvedSrcSet ? '(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw' : undefined}
+              sizes={
+                resolvedSrcSet
+                  ? '(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw'
+                  : undefined
+              }
               alt={`${label} at your hostel`}
               width={800}
               height={500}
@@ -175,17 +180,35 @@ export function MealCard({
               <p className="line-clamp-2 text-[13px] leading-relaxed text-[#575049]">
                 {menu.foodItems.join(' · ')}
               </p>
-            ) : hasActivePhoto ? (
-              <p className="text-[12.5px] text-[#575049]">
-                Uploaded by{' '}
-                <strong className="text-[#1F1C19]">
-                  {menu?.activePhotoUploaderNickname ?? 'Student'}
-                </strong>
-              </p>
-            ) : (
+            ) : hasActivePhoto ? null : (
               <p className="text-[12px] text-[#575049]">
                 Upload window: {formatTimeWindow(startTime, endTime)} IST
               </p>
+            )}
+
+            {hasActivePhoto && (
+              <div className="min-w-0 text-[12.5px] text-[#575049]">
+                <p className="flex flex-wrap items-center gap-x-2">
+                  <span>
+                    Photo by{' '}
+                    <strong className="text-[#1F1C19]">
+                      {menu?.activePhotoUploaderNickname ?? 'Student'}
+                    </strong>
+                  </span>
+                  {menu?.uploaderReview && (
+                    <span className="inline-flex items-center gap-1 font-semibold tabular-nums text-[#1F1C19]">
+                      <Star className="h-3.5 w-3.5 fill-amber text-amber" aria-hidden="true" />
+                      {menu.uploaderReview.overall.toFixed(1)}
+                      <span className="sr-only">out of 5</span>
+                    </span>
+                  )}
+                </p>
+                {menu?.uploaderReview?.snippet && (
+                  <p className="line-clamp-1 break-words text-[13px] text-[#1F1C19]">
+                    “{menu.uploaderReview.snippet}”
+                  </p>
+                )}
+              </div>
             )}
           </div>
 

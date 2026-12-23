@@ -85,6 +85,18 @@ beforeEach(async () => {
       comment: 'Hot and fresh!',
       status: 'visible',
     });
+    for (const [uid, hostelId, slot] of [
+      ['alice', 'shastri-bhawan-a', SLOT_A],
+      ['bob', 'shastri-bhawan-b', SLOT_B],
+    ]) {
+      await setDoc(doc(db, `foodReviews/${uid}_${slot}`), {
+        uid,
+        hostelId,
+        menuId: slot,
+        taste: 5,
+        status: 'visible',
+      });
+    }
     await setDoc(doc(db, 'photoComments/photoB_bob'), {
       photoId: 'photoB',
       hostelId: 'shastri-bhawan-b',
@@ -115,7 +127,10 @@ test('same-hostel read allowed, cross-hostel read denied, all client writes deni
   await assertSucceeds(getDoc(doc(aliceDb, 'photoVotes/photoA_alice')));
   await assertSucceeds(getDoc(doc(aliceDb, 'photoComments/photoA_alice')));
 
+  await assertSucceeds(getDoc(doc(aliceDb, `foodReviews/alice_${SLOT_A}`)));
+
   // Cross-hostel reads denied
+  await assertFails(getDoc(doc(aliceDb, `foodReviews/bob_${SLOT_B}`)));
   await assertFails(getDoc(doc(aliceDb, `photoSlots/${SLOT_B}`)));
   await assertFails(getDoc(doc(aliceDb, 'foodImages/photoB')));
   await assertFails(getDoc(doc(aliceDb, 'photoComments/photoB_bob')));
@@ -132,6 +147,7 @@ test('same-hostel read allowed, cross-hostel read denied, all client writes deni
   await assertFails(setDoc(doc(aliceDb, 'photoReports/photoA_alice'), { reason: 'Wrong photo' }));
   await assertFails(setDoc(doc(aliceDb, 'foodImages/photoA'), { likeCount: 999 }));
   await assertFails(setDoc(doc(aliceDb, `foodReviews/alice_${SLOT_A}`), { taste: 5 }));
+  await assertFails(setDoc(doc(aliceDb, 'foodReviews/alice_second-review'), { taste: 5 }));
 
   // Unverified user denied reading comments
   const unverifiedDb = testEnv

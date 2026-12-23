@@ -44,6 +44,12 @@ function writeCache(payload: CachedDashboardPayload) {
   }
 }
 
+function parseUploaderReview(raw: unknown): DailyMenu['uploaderReview'] {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const { overall, snippet } = raw as Record<string, unknown>;
+  return { overall: Number(overall ?? 0), snippet: String(snippet ?? '') };
+}
+
 export function useDailyMenus(hostelId: string | null | undefined) {
   const dateKey = getIstDateKey();
 
@@ -122,6 +128,7 @@ export function useDailyMenus(hostelId: string | null | undefined) {
             : null,
           activePhotoUploadedAtMs: photoVisible ? toMillis(d.activePhotoUploadedAt) : null,
           activePhotoExpiresAtMs: photoVisible ? expiresAtMs : null,
+          uploaderReview: photoVisible ? parseUploaderReview(d.uploaderReview) : null,
           likeCount: photoVisible ? Math.max(0, Number(d.likeCount ?? 0)) : 0,
           dislikeCount: photoVisible ? Math.max(0, Number(d.dislikeCount ?? 0)) : 0,
           commentCount: photoVisible ? Math.max(0, Number(d.commentCount ?? 0)) : 0,

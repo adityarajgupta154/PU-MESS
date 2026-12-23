@@ -120,13 +120,13 @@ export function toSafeAuthError(
     if (message && !/^not-found$/i.test(message)) {
       return message;
     }
-    return 'This backend service is not deployed yet or could not be reached.';
+    return 'This service could not be reached. Please try again later.';
   }
   if (code === 'functions/internal') {
     if (message && !/^internal$/i.test(message)) {
       return message;
     }
-    return 'Backend function failed to respond (it may not be deployed yet or hit a server error).';
+    return 'The server had a problem. Please try again in a moment.';
   }
   if (
     code === 'functions/permission-denied' ||

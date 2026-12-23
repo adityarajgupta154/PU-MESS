@@ -267,7 +267,7 @@ service cloud.firestore {
         && !request.resource.data.keys().hasAny([
           'activePhotoId', 'activePhotoUrl', 'activePhotoUploaderUid',
           'activePhotoUploaderNickname', 'activePhotoUploadedAt', 'activePhotoExpiresAt',
-          'likeCount', 'dislikeCount', 'commentCount', 'hiddenUploaderUids'
+          'likeCount', 'dislikeCount', 'commentCount', 'hiddenUploaderUids', 'uploaderReview'
         ]);
       allow update: if isHostelAdminFor(resource.data.hostelId)
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
@@ -276,7 +276,7 @@ service cloud.firestore {
           'aggregatesUpdatedAt',
           'activePhotoId', 'activePhotoUrl', 'activePhotoUploaderUid',
           'activePhotoUploaderNickname', 'activePhotoUploadedAt', 'activePhotoExpiresAt',
-          'likeCount', 'dislikeCount', 'commentCount', 'hiddenUploaderUids'
+          'likeCount', 'dislikeCount', 'commentCount', 'hiddenUploaderUids', 'uploaderReview'
         ]);
       allow delete: if isHostelAdminFor(resource.data.hostelId);
     }
@@ -359,7 +359,8 @@ service cloud.firestore {
     }
 
     // --------------------------------------------------------------------------
-    // Legacy star-based food reviews (read-only archive; replaced by photoVotes/photoComments).
+    // Star reviews: doc ID = ${uid}_${menuId}. Server-only write (posted with the photo by
+    // /api/register-image, or added to it by /api/comment-photo).
     // --------------------------------------------------------------------------
     match /foodReviews/{reviewId} {
       allow read: if isAnyAdmin()

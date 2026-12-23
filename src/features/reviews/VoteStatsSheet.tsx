@@ -103,10 +103,7 @@ export function VoteStatsSheet({
   const likeStroke = total > 0 ? (likes / total) * circumference : 0;
   const dislikeStroke = total > 0 ? (dislikes / total) * circumference : 0;
 
-  const maxBucketTotal = Math.max(
-    1,
-    ...buckets.map((b) => b.likes + b.dislikes),
-  );
+  const maxBucketTotal = Math.max(1, ...buckets.map((b) => b.likes + b.dislikes));
 
   return (
     <div
@@ -281,7 +278,10 @@ export function VoteStatsSheet({
                           style={{ height: `${heightPct}%` }}
                         >
                           {b.dislikes > 0 && (
-                            <div className="w-full bg-burgundy" style={{ height: `${dislikesPct}%` }} />
+                            <div
+                              className="w-full bg-burgundy"
+                              style={{ height: `${dislikesPct}%` }}
+                            />
                           )}
                           {b.likes > 0 && (
                             <div className="w-full bg-sage" style={{ height: `${likesPct}%` }} />
