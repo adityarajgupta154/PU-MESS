@@ -13,7 +13,6 @@ import {
   UtensilsCrossed,
 } from 'lucide-react';
 import { StatusBadge, useToast } from '@/components/ui';
-import { PageMotion } from '@/components/motion/PageMotion';
 import { cn } from '@/lib/cn';
 import { ROUTES } from '@/lib/constants';
 import { useAuth } from '@/features/auth/AuthContext';
@@ -132,7 +131,7 @@ export function AdminLayout() {
   }, [signOut, navigate, showToast]);
 
   return (
-    <PageMotion className="space-y-6">
+    <div className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-cream-border pb-4">
         <div>
           <h1 className="font-serif text-3xl font-semibold tracking-[-0.02em] text-charcoal">
@@ -172,6 +171,6 @@ export function AdminLayout() {
       </nav>
 
       <Outlet />
-    </PageMotion>
+    </div>
   );
 }

@@ -26,11 +26,6 @@ export const adminUpdateMealConfigFn = httpsCallable<
   { id: string; startTime: string; endTime: string; enabled: boolean }
 >(functions, 'adminUpdateMealConfig');
 
-export const adminModerateReviewFn = httpsCallable<
-  { reviewId: string; action: 'hide' | 'restore' | 'delete'; reason?: string },
-  { ok: boolean; action: string }
->(functions, 'adminModerateReview');
-
 export const adminResolveReportFn = httpsCallable<
   { reportId: string; action: 'dismiss' | 'hide_target' | 'delete_target' },
   { ok: boolean }

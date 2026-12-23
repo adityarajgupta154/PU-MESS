@@ -3,7 +3,6 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Timestamp, collection, doc, getDoc, getDocs, query, where } from 'firebase/firestore';
 import { Camera, Clock, ImagePlus, Lock, RotateCcw, ShieldCheck, Star, Trash2 } from 'lucide-react';
 import { Button, Card, Chip, StatusBadge, useToast } from '@/components/ui';
-import { PageMotion } from '@/components/motion/PageMotion';
 import { db } from '@/lib/firestore';
 import { env } from '@/lib/env';
 import { callFreeApi } from '@/lib/apiClient';
@@ -307,7 +306,7 @@ export function UploadPage() {
 
   if (isPending) {
     return (
-      <PageMotion className="mx-auto max-w-2xl space-y-4 py-6">
+      <div className="mx-auto max-w-2xl space-y-4 py-6">
         <Card className="space-y-3 text-center">
           <h1 className="font-serif text-2xl font-semibold text-charcoal">
             Waiting for admin approval
@@ -320,12 +319,12 @@ export function UploadPage() {
             <Button variant="primary">Back to today’s meals</Button>
           </Link>
         </Card>
-      </PageMotion>
+      </div>
     );
   }
 
   return (
-    <PageMotion className="mx-auto max-w-2xl space-y-6">
+    <div className="mx-auto max-w-2xl space-y-6">
       <header className="space-y-1.5">
         <h1 className="font-serif text-3xl font-semibold tracking-[-0.02em] text-charcoal sm:text-4xl">
           Post food photo and review
@@ -661,6 +660,6 @@ export function UploadPage() {
           </p>
         </Card>
       )}
-    </PageMotion>
+    </div>
   );
 }

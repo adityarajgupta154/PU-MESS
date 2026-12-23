@@ -31,7 +31,6 @@ import {
   useToast,
   type CarouselPhoto,
 } from '@/components/ui';
-import { PageMotion } from '@/components/motion/PageMotion';
 
 const COLOR_SWATCHES = [
   {
@@ -130,7 +129,7 @@ export function DesignSystemPage() {
   const [modalOpen, setModalOpen] = useState(false);
 
   return (
-    <PageMotion className="space-y-12 pb-6">
+    <div className="space-y-12 pb-6">
       <header className="border-b border-cream-border pb-6">
         <h1 className="font-serif text-3xl font-semibold tracking-[-0.02em] text-charcoal sm:text-4xl">
           PU Mess Today Design System
@@ -522,6 +521,6 @@ export function DesignSystemPage() {
           people shown, spam, or abusive language).
         </p>
       </Modal>
-    </PageMotion>
+    </div>
   );
 }

@@ -177,3 +177,11 @@
 - **Only the heading and the paragraph move.** The spec named "buttons" in the slide, and also asked for buttons and fields to be in place without effects. The second was chosen, so the form can be used at once.
 - 360 ms, with 50 ms between heading and paragraph. Off with reduced motion, and never for any other pair of pages.
 - **Scroll position** (`src/app/Root.tsx`): a page used to open at the scroll position of the page before it. It now opens at the top, and going back returns to the old position.
+
+---
+
+## D-48: Lists and scrolling (2026-12-23)
+
+- Scrolling is the browser's own. The photo carousel uses `IntersectionObserver` instead of a scroll listener that set state on every frame, and its arrows jump instead of gliding (D-46 allows no other motion).
+- Long lists show 20 rows and a "Show more" button: comments, and in the admin area photos, reports, students, approvals, storage, and a student's timeline (`PagedList.tsx`). No list draws more than 100 rows at once unless an admin keeps opening more, so no virtualisation library was added.
+- What was deleted, and what still needs a decision, is in `docs/CLEANUP.md`.

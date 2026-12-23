@@ -7,7 +7,7 @@
  *   2. Save your downloaded service account JSON outside git (e.g., ./service-account.local.json,
  *      which is gitignored — or set GOOGLE_APPLICATION_CREDENTIALS).
  *   3. Run:
- *        node --experimental-strip-types scripts/make-super-admin.ts --email adityarajguptacahs@gmail.com --service-account ./service-account.local.json
+ *        node --experimental-strip-types scripts/make-super-admin.ts --email you@example.com --service-account ./service-account.local.json
  *      (or with tsx: npx tsx scripts/make-super-admin.ts ...)
  *   4. Sign out and sign back in at /admin/login so the new ID token carries role="super_admin".
  */

@@ -30,6 +30,8 @@ const handlers = await loadHandlers([
   'vote-photo',
   'report-photo',
   'delete-photo',
+  'admin-activity',
+  'admin-approvals',
 ]);
 
 async function reset() {
@@ -60,7 +62,7 @@ async function reset() {
   await createStudent(admin, 'bharat', { nickname: 'Bharat' });
 }
 
-/** Fills today's dinner with a photo, a review, votes, and enough comments to scroll. */
+/** Fills today's dinner with a photo, a review, votes, and comments, and the admin lists. */
 async function seedDemo() {
   const { db } = admin;
   const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
@@ -143,6 +145,37 @@ async function seedDemo() {
       createdAt: Timestamp.fromMillis(Date.now() - i * 60_000),
       updatedAt: Timestamp.fromMillis(Date.now() - i * 60_000),
       editableUntil: Timestamp.fromMillis(Date.now() - 1000),
+    });
+  }
+  // An admin, first-year students waiting for approval, and older photos.
+  await createStudent(admin, 'warden', {
+    nickname: 'Warden',
+    claims: { role: 'super_admin' },
+  });
+  for (let i = 0; i < 60; i++) {
+    batch.set(db.doc(`users/fresher${i}`), {
+      uid: `fresher${i}`,
+      email: `fresher${i}@example.com`,
+      nickname: `Fresher${i}`,
+      fullName: `First Year ${i}`,
+      enrollmentNumber: `26ug9${String(i).padStart(5, '0')}`,
+      hostelId: HOSTEL,
+      role: 'student',
+      verificationStatus: 'pending',
+    });
+    batch.set(db.doc(`foodImages/old-photo-${i}`), {
+      ...base,
+      imageUrl,
+      mealType: 'lunch',
+      uploadedBy: 'bharat',
+      authorNickname: 'Bharat',
+      uploadedAt: Timestamp.fromMillis(Date.now() - (i + 1) * 3_600_000),
+      expiresAt,
+      status: 'hidden',
+      likeCount: i,
+      dislikeCount: 2,
+      commentCount: 1,
+      reportCount: 0,
     });
   }
   await batch.commit();

@@ -13,6 +13,7 @@ import {
 import { callFreeApi } from '@/lib/apiClient';
 import { toSafeAuthError } from '@/features/auth/validators';
 import { resolveHostelName } from '@/features/hostels/useHostels';
+import { PagedList } from './PagedList';
 
 interface PendingRow {
   uid: string;
@@ -153,8 +154,8 @@ export function AdminApprovalsPage() {
           description="New first-year Google accounts waiting for enrollment verification will appear here."
         />
       ) : (
-        <div className="space-y-3">
-          {pending.map((row) => (
+        <PagedList className="space-y-3" items={pending}>
+          {(row) => (
             <Card
               key={row.uid}
               variant="flat"
@@ -210,8 +211,8 @@ export function AdminApprovalsPage() {
                 </Button>
               </div>
             </Card>
-          ))}
-        </div>
+          )}
+        </PagedList>
       )}
     </div>
   );

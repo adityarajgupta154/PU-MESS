@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { signInWithEmailAndPassword, signOut as firebaseSignOut } from 'firebase/auth';
 import { Lock, ShieldAlert } from 'lucide-react';
 import { Button, Card, Input } from '@/components/ui';
-import { PageMotion } from '@/components/motion/PageMotion';
 import { auth } from '@/lib/firebase';
 import { APP_NAME, ROUTES } from '@/lib/constants';
 import { useAuth } from '@/features/auth/AuthContext';
@@ -121,7 +120,7 @@ export function AdminLoginPage() {
   }
 
   return (
-    <PageMotion className="mx-auto flex min-h-[calc(100dvh-4rem)] max-w-md flex-col justify-center py-8">
+    <div className="mx-auto flex min-h-[calc(100dvh-4rem)] max-w-md flex-col justify-center py-8">
       <div className="mb-6 text-center">
         <span className="font-serif text-xl font-semibold text-burgundy">{APP_NAME}</span>
       </div>
@@ -176,6 +175,6 @@ export function AdminLoginPage() {
           </Button>
         </form>
       </Card>
-    </PageMotion>
+    </div>
   );
 }

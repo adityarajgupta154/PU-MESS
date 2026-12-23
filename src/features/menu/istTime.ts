@@ -42,7 +42,7 @@ export function getIstDisplayDate(date: Date = new Date()): string {
 }
 
 /** Minutes elapsed since 00:00 IST (0–1439). */
-export function getIstMinutesSinceMidnight(date: Date = new Date()): number {
+function getIstMinutesSinceMidnight(date: Date = new Date()): number {
   const parts = new Intl.DateTimeFormat('en-GB', {
     timeZone: TIME_ZONE,
     hour: '2-digit',
@@ -56,7 +56,7 @@ export function getIstMinutesSinceMidnight(date: Date = new Date()): number {
   return hour * 60 + minute;
 }
 
-export function parseTimeToMinutes(hhmm: string): number {
+function parseTimeToMinutes(hhmm: string): number {
   const [h, m] = hhmm.split(':').map(Number);
   if (!Number.isFinite(h) || !Number.isFinite(m)) return 0;
   return h * 60 + m;
@@ -158,7 +158,7 @@ export function isMealWindowOpenNow(
 /** Client-side 72h expiry guard with 5-minute grace margin (PRD Section 8).
  * Compares against server time when calibrated so skewed phone clocks never hide valid photos.
  */
-export const IMAGE_EXPIRY_GRACE_MS = 5 * 60 * 1000;
+const IMAGE_EXPIRY_GRACE_MS = 5 * 60 * 1000;
 
 export function isImageVisibleNow(expiresAtMs: number | null | undefined, nowMs?: number): boolean {
   if (!expiresAtMs || !Number.isFinite(expiresAtMs)) return false;

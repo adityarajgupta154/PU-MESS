@@ -25,7 +25,6 @@ import {
   VerificationBadge,
   useToast,
 } from '@/components/ui';
-import { PageMotion } from '@/components/motion/PageMotion';
 import { callFreeApi } from '@/lib/apiClient';
 import { db } from '@/lib/firestore';
 import { env } from '@/lib/env';
@@ -118,7 +117,7 @@ function MealDetail({ mealId }: { mealId: string | undefined }) {
 
   if (wrongHostel) {
     return (
-      <PageMotion className="py-8">
+      <div className="py-8">
         <ErrorState
           title="Different hostel meal"
           description="Photos, votes, and comments are strictly hostel-specific. You can only view meals for your assigned hostel."
@@ -128,18 +127,18 @@ function MealDetail({ mealId }: { mealId: string | undefined }) {
             </Link>
           }
         />
-      </PageMotion>
+      </div>
     );
   }
 
   if (error || !menu) {
     return (
-      <PageMotion className="py-8">
+      <div className="py-8">
         <ErrorState
           description={error ?? 'Could not load this meal.'}
           onRetry={() => void reload()}
         />
-      </PageMotion>
+      </div>
     );
   }
 
@@ -267,7 +266,7 @@ function MealDetail({ mealId }: { mealId: string | undefined }) {
   }
 
   return (
-    <PageMotion className="mx-auto max-w-3xl space-y-6">
+    <div className="mx-auto max-w-3xl space-y-6">
       <div className="flex items-center justify-between gap-2">
         <Link
           to={ROUTES.dashboard}
@@ -592,6 +591,6 @@ function MealDetail({ mealId }: { mealId: string | undefined }) {
           />
         </>
       )}
-    </PageMotion>
+    </div>
   );
 }

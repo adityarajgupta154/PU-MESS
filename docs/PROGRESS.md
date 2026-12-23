@@ -152,3 +152,8 @@
 - Done: slides left going to sign-in and mirrored coming back, including the browser's back button. The sign-in page is on screen within 10 ms of the tap and its fields work during the slide.
 - Bug fixed on the way: pages opened at the previous page's scroll position.
 - Tested on local emulators: rules 23/23, API 14/14, unit 35/35, browser tests 16/16 (3 new).
+
+### Item 5: cleanup and scrolling
+- Done: see `docs/CLEANUP.md`. Published site 5.4 MB to 2.0 MB. A plain "Page not found" screen instead of a list of internal routes. Admin lists show 20 rows at a time.
+- Tested: rules 23/23, API 14/14, unit 35/35, browser tests 18/18 on the emulators, and the public browser tests 10/10. Two of those had been failing since the sign-in page was redesigned and now match it.
+- Found, not changed: several admin buttons call Cloud Functions that are not deployed (`docs/CLEANUP.md`).

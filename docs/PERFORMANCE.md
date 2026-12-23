@@ -55,6 +55,19 @@ Already in place and kept: code splitting, purged Tailwind CSS, long cache heade
 
 In a recording of the first 3 seconds at 4x CPU slowdown, the three long tasks (80, 57, and 53 ms) are the app starting, all before 0.26 s. There is none while the curtain opens (0.94 s to 1.58 s in that recording).
 
+## Scrolling (item 5)
+
+`tests/perf/scroll.mjs`: phone-sized page, 4x CPU slowdown, a fast scroll down and up at 3,000 px per second.
+
+| Screen | Before: dropped / all frames | After: dropped / all frames | Page length before, after |
+| --- | --- | --- | --- |
+| Home | 0 / 136 | 0 / 134 | 710, 710 px |
+| Reviews and meal detail, 40 comments | 5 / 859 | 5 / 877 | 5,769, 5,769 px |
+| Admin photos | 0 / 756 | 0 / 397 | 3,940, 2,256 px |
+| Admin approvals, 60 students | 0 / 1,135 | 0 / 631 | 11,072, 3,358 px |
+
+Scrolling was already close to perfect, because blur and heavy shadows had been removed earlier. No frame had unpainted parts. Meal detail varied from 5 to 7 dropped frames between runs, under 1%.
+
 ## Measure again
 
 ```bash
@@ -62,4 +75,5 @@ npm run build:emulator
 npm run emulators -- --only auth,firestore        # terminal 1
 node tests/e2e/emulator/serve.mjs dist-emulator   # terminal 2
 node tests/perf/measure.mjs                       # terminal 3
+node tests/perf/scroll.mjs
 ```

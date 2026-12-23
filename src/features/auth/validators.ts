@@ -1,4 +1,4 @@
-export const PARUL_EMAIL_DOMAIN = '@paruluniversity.ac.in';
+const PARUL_EMAIL_DOMAIN = '@paruluniversity.ac.in';
 export const SYNTHETIC_ENROLL_DOMAIN = '@enroll.pumess.internal';
 export const ENROLLMENT_REGEX = /^26ug\d{6}$/;
 
@@ -32,13 +32,11 @@ export function enrollmentToInternalEmail(enrollment: string): string {
   return `${normalizeEnrollment(enrollment)}${SYNTHETIC_ENROLL_DOMAIN}`;
 }
 
-export function isValidPassword(raw: string): string | null {
+export function validatePassword(raw: string): string | null {
   if (raw.length < 8) return 'Use at least 8 characters.';
   if (raw.length > 128) return 'Password must be 128 characters or fewer.';
   return null;
 }
-
-export const validatePassword = isValidPassword;
 
 export function validateNickname(raw: string): string | null {
   const cleaned = raw.trim().replace(/\s+/g, ' ');

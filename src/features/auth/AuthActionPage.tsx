@@ -3,11 +3,10 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { applyActionCode, confirmPasswordReset, verifyPasswordResetCode } from 'firebase/auth';
 import { AlertCircle, CheckCircle2, KeyRound, Loader2, MailWarning, Send } from 'lucide-react';
 import { Button, Card, Input, useToast } from '@/components/ui';
-import { PageMotion } from '@/components/motion/PageMotion';
 import { auth } from '@/lib/firebase';
 import { APP_DISCLAIMER, APP_NAME, ROUTES } from '@/lib/constants';
 import { useAuth } from './AuthContext';
-import { isValidPassword, toSafeAuthError } from './validators';
+import { toSafeAuthError, validatePassword } from './validators';
 
 type VerifyViewState = 'verifying' | 'success' | 'expired' | 'error';
 type ResetViewState = 'checking' | 'form' | 'reset_done' | 'expired' | 'error';
@@ -133,7 +132,7 @@ export function AuthActionPage() {
   async function handlePasswordResetSubmit(e: FormEvent) {
     e.preventDefault();
     setResetError(null);
-    const pwErr = isValidPassword(newPassword);
+    const pwErr = validatePassword(newPassword);
     if (pwErr) {
       setResetError(pwErr);
       return;
@@ -162,7 +161,7 @@ export function AuthActionPage() {
   }
 
   return (
-    <PageMotion className="mx-auto flex min-h-[calc(100dvh-4rem)] max-w-md flex-col justify-center py-8">
+    <div className="mx-auto flex min-h-[calc(100dvh-4rem)] max-w-md flex-col justify-center py-8">
       <div className="mb-6 text-center">
         <span className="font-serif text-xl font-semibold text-burgundy">{APP_NAME}</span>
       </div>
@@ -352,6 +351,6 @@ export function AuthActionPage() {
       </Card>
 
       <p className="mt-6 text-center text-xs text-charcoal-subtle">{APP_DISCLAIMER}</p>
-    </PageMotion>
+    </div>
   );
 }

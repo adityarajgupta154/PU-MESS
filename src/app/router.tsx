@@ -1,6 +1,6 @@
 import { Navigate, createBrowserRouter } from 'react-router-dom';
 import { AppShell } from '@/components/layout/AppShell';
-import { RoutePlaceholder } from '@/components/common/RoutePlaceholder';
+import { NotFoundPage } from '@/components/common/NotFoundPage';
 import { Lazy } from '@/components/common/RouteFallback';
 import { RouteErrorBoundary } from '@/components/common/RouteErrorBoundary';
 import { lazyWithRetry } from '@/components/common/lazyWithRetry';
@@ -47,11 +47,6 @@ const PrivacyPage = lazyWithRetry(() =>
 const CommunityRulesPage = lazyWithRetry(() =>
   import('@/features/profile/CommunityRulesPage').then((m) => ({ default: m.CommunityRulesPage })),
 );
-const DesignSystemPage = lazyWithRetry(() =>
-  import('@/features/design-system/DesignSystemPage').then((m) => ({
-    default: m.DesignSystemPage,
-  })),
-);
 
 const AdminLayout = lazyWithRetry(() =>
   import('@/features/admin/AdminLayout').then((m) => ({ default: m.AdminLayout })),
@@ -94,6 +89,26 @@ const AdminHostelsPage = lazyWithRetry(() =>
 const AdminStoragePage = lazyWithRetry(() =>
   import('@/features/admin/AdminStoragePage').then((m) => ({ default: m.AdminStoragePage })),
 );
+
+/** The component showcase exists only in development, so it is not part of the live app. */
+function designSystemRoutes() {
+  if (!import.meta.env.DEV) return [];
+  const DesignSystemPage = lazyWithRetry(() =>
+    import('@/features/design-system/DesignSystemPage').then((m) => ({
+      default: m.DesignSystemPage,
+    })),
+  );
+  return [
+    {
+      path: ROUTES.designSystem,
+      element: (
+        <Lazy>
+          <DesignSystemPage />
+        </Lazy>
+      ),
+    },
+  ];
+}
 
 export const router = createBrowserRouter([
   {
@@ -378,29 +393,10 @@ export const router = createBrowserRouter([
               </Lazy>
             ),
           },
-          ...(import.meta.env.DEV
-            ? [
-                {
-                  path: ROUTES.designSystem,
-                  element: (
-                    <Lazy>
-                      <DesignSystemPage />
-                    </Lazy>
-                  ),
-                },
-              ]
-            : []),
+          ...designSystemRoutes(),
           {
             path: '*',
-            element: (
-              <RoutePlaceholder
-                title="Page not found"
-                route="*"
-                taskLabel="404"
-                description="The page you asked for does not exist. Head back to the welcome screen."
-                showRouteIndex
-              />
-            ),
+            element: <NotFoundPage />,
           },
         ],
       },

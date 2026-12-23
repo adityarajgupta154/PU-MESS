@@ -1,7 +1,7 @@
-export const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'] as const;
-export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB max uploaded (compressed) JPEG
-export const MAX_RAW_INPUT_BYTES = 20 * 1024 * 1024; // 20 MB max raw phone camera photo before compression
-export const MAX_LONG_SIDE_PX = 1200;
+const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'] as const;
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB max uploaded (compressed) JPEG
+const MAX_RAW_INPUT_BYTES = 20 * 1024 * 1024; // 20 MB max raw phone camera photo before compression
+const MAX_LONG_SIDE_PX = 1200;
 
 export interface ProcessedImage {
   blob: Blob;
@@ -14,7 +14,7 @@ export interface ProcessedImage {
   dHash: string;
 }
 
-export function validateImageFile(file: File): string | null {
+function validateImageFile(file: File): string | null {
   const mime = (file.type || '').toLowerCase();
   const hasAllowedExt = /\.(jpe?g|png|webp)$/i.test(file.name || '');
   // Some mobile camera intents return an empty MIME type; canvas decoding still

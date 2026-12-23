@@ -20,6 +20,7 @@ import {
   adminUpdateStudentStatusFn,
   adminUploadAllowlistCsvFn,
 } from './adminCallables';
+import { PagedList } from './PagedList';
 
 interface StudentRow {
   uid: string;
@@ -213,8 +214,8 @@ export function AdminStudentsPage() {
         ) : rows.length === 0 ? (
           <EmptyState title="No students found" description="Registered users will appear here." />
         ) : (
-          <div className="space-y-2.5">
-            {rows.map((s) => (
+          <PagedList className="space-y-2.5" items={rows}>
+            {(s) => (
               <Card
                 key={s.uid}
                 variant="flat"
@@ -257,8 +258,8 @@ export function AdminStudentsPage() {
                   )}
                 </div>
               </Card>
-            ))}
-          </div>
+            )}
+          </PagedList>
         )}
       </section>
     </div>

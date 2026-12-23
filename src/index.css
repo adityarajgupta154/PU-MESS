@@ -223,7 +223,7 @@
 /* Smooth paint skipping for long lists (reviews, comments, admin rows) */
 .long-list > * {
   content-visibility: auto;
-  contain-intrinsic-size: 0 110px;
+  contain-intrinsic-size: auto 110px;
 }
 
 /* Hide scrollbars cleanly for horizontal swipe carousels */

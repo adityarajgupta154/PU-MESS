@@ -1,7 +1,7 @@
 import type { BadgeTone } from '@/components/ui';
 import type { DailyMenu } from '@/types/domain';
 
-export const MIN_VERDICT_VOTES = 5;
+const MIN_VERDICT_VOTES = 5;
 
 export type VerdictKey = 'great' | 'okay' | 'skip' | 'not_enough' | 'finished' | 'not_served';
 
@@ -18,7 +18,7 @@ export interface MealVerdict {
   votesNeeded: number;
 }
 
-export function computeLikePercentage(likeCount: number, dislikeCount: number): number {
+function computeLikePercentage(likeCount: number, dislikeCount: number): number {
   const likes = Math.max(0, Math.floor(Number(likeCount || 0)));
   const dislikes = Math.max(0, Math.floor(Number(dislikeCount || 0)));
   const total = likes + dislikes;

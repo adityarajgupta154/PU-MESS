@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { Ban, Clock, ExternalLink, LogOut, MailCheck, RefreshCw, Send } from 'lucide-react';
 import { Button, Card, VerificationBadge, useToast } from '@/components/ui';
-import { PageMotion } from '@/components/motion/PageMotion';
 import { ROUTES } from '@/lib/constants';
 import { useAuth } from './AuthContext';
 import { toSafeAuthError } from './validators';
@@ -99,7 +98,7 @@ export function VerifyPage() {
   }
 
   return (
-    <PageMotion className="mx-auto flex min-h-[calc(100dvh-4rem)] max-w-md flex-col justify-center py-8">
+    <div className="mx-auto flex min-h-[calc(100dvh-4rem)] max-w-md flex-col justify-center py-8">
       <Card padding="lg" className="space-y-5 text-center">
         <div
           className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-burgundy-soft text-burgundy"
@@ -203,6 +202,6 @@ export function VerifyPage() {
           </Button>
         </div>
       </Card>
-    </PageMotion>
+    </div>
   );
 }

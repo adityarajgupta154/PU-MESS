@@ -1,12 +1,11 @@
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Camera, MessageSquareText, ShieldAlert } from 'lucide-react';
 import { Card } from '@/components/ui';
-import { PageMotion } from '@/components/motion/PageMotion';
 import { APP_NAME, ROUTES } from '@/lib/constants';
 
 export function CommunityRulesPage() {
   return (
-    <PageMotion className="mx-auto max-w-3xl space-y-6">
+    <div className="mx-auto max-w-3xl space-y-6">
       <Link
         to={ROUTES.welcome}
         className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-2 text-sm font-medium text-charcoal-muted hover:text-burgundy"
@@ -69,6 +68,6 @@ export function CommunityRulesPage() {
           </p>
         </Card>
       </div>
-    </PageMotion>
+    </div>
   );
 }

@@ -11,7 +11,6 @@ import {
   VerificationBadge,
   useToast,
 } from '@/components/ui';
-import { PageMotion } from '@/components/motion/PageMotion';
 import { callFreeApi } from '@/lib/apiClient';
 import { db } from '@/lib/firestore';
 import { APP_VERSION, ROUTES } from '@/lib/constants';
@@ -126,7 +125,7 @@ export function SettingsPage() {
   }
 
   return (
-    <PageMotion className="mx-auto max-w-2xl space-y-6">
+    <div className="mx-auto max-w-2xl space-y-6">
       <header className="space-y-1">
         <h1 className="font-serif text-3xl font-semibold tracking-[-0.02em] text-charcoal">
           Settings
@@ -284,6 +283,6 @@ export function SettingsPage() {
           hostel averages stay accurate.
         </p>
       </Modal>
-    </PageMotion>
+    </div>
   );
 }

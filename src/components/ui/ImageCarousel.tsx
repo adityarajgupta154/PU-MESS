@@ -70,7 +70,7 @@ export function ImageCarousel({
       const el = scrollerRef.current;
       if (!el) return;
       const clamped = Math.max(0, Math.min(index, images.length - 1));
-      el.scrollTo({ left: clamped * el.clientWidth, behavior: 'smooth' });
+      el.scrollTo({ left: clamped * el.clientWidth, behavior: 'auto' });
       setActiveIndex(clamped);
     },
     [images.length],
@@ -78,19 +78,21 @@ export function ImageCarousel({
 
   useEffect(() => {
     const el = scrollerRef.current;
-    if (!el) return;
+    if (!el || el.children.length < 2) return;
 
-    const onScroll = () => {
-      if (el.clientWidth === 0) return;
-      const next = Math.round(el.scrollLeft / el.clientWidth);
-      if (next !== activeIndex && next >= 0 && next < images.length) {
-        setActiveIndex(next);
-      }
-    };
-
-    el.addEventListener('scroll', onScroll, { passive: true });
-    return () => el.removeEventListener('scroll', onScroll);
-  }, [activeIndex, images.length]);
+    // The slide that fills most of the carousel is the active one.
+    const slides = [...el.children];
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) setActiveIndex(slides.indexOf(entry.target));
+        }
+      },
+      { root: el, threshold: 0.6 },
+    );
+    slides.forEach((slide) => observer.observe(slide));
+    return () => observer.disconnect();
+  }, [imagesSignature]);
 
   useEffect(() => {
     if (!lightboxOpen) return;

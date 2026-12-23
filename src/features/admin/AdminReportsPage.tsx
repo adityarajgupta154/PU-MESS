@@ -14,6 +14,7 @@ import { db } from '@/lib/firestore';
 import { toSafeAuthError } from '@/features/auth/validators';
 import { callFreeApi } from '@/lib/apiClient';
 import { adminResolveReportFn } from './adminCallables';
+import { PagedList } from './PagedList';
 
 interface ReportRow {
   id: string;
@@ -98,8 +99,8 @@ export function AdminReportsPage() {
   }
 
   return (
-    <div className="space-y-3">
-      {rows.map((row) => (
+    <PagedList className="space-y-3" items={rows}>
+      {(row) => (
         <Card key={row.id} variant="flat" className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -145,7 +146,7 @@ export function AdminReportsPage() {
             </div>
           )}
         </Card>
-      ))}
-    </div>
+      )}
+    </PagedList>
   );
 }

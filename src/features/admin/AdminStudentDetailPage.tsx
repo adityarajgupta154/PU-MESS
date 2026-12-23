@@ -16,6 +16,7 @@ import { ROUTES } from '@/lib/constants';
 import { toSafeAuthError } from '@/features/auth/validators';
 import { resolveHostelName } from '@/features/hostels/useHostels';
 import { AdminPhotoThumb } from './AdminPhotoThumb';
+import { PagedList } from './PagedList';
 
 interface StudentProfile {
   uid: string;
@@ -259,8 +260,8 @@ export function AdminStudentDetailPage() {
             description="Comments, photo uploads, votes, and reports will appear here newest first."
           />
         ) : (
-          <div className="space-y-2.5">
-            {timeline.map((item) => (
+          <PagedList className="space-y-2.5" items={timeline}>
+            {(item) => (
               <Card key={`${item.type}_${item.id}`} variant="flat" className="flex gap-3">
                 {item.imageUrl && (
                   <AdminPhotoThumb
@@ -288,8 +289,8 @@ export function AdminStudentDetailPage() {
                   {item.slotId && <p className="text-xs text-charcoal-subtle">{item.slotId}</p>}
                 </div>
               </Card>
-            ))}
-          </div>
+            )}
+          </PagedList>
         )}
       </section>
     </div>
