@@ -17,7 +17,5 @@ export function buildCloudinarySrcSet(rawUrl: string): string | undefined {
   if (!rawUrl || !rawUrl.includes('res.cloudinary.com') || !rawUrl.includes('/upload/')) {
     return undefined;
   }
-  return [400, 800, 1200]
-    .map((w) => `${buildCloudinaryUrl(rawUrl, w)} ${w}w`)
-    .join(', ');
+  return [400, 800, 1200].map((w) => `${buildCloudinaryUrl(rawUrl, w)} ${w}w`).join(', ');
 }

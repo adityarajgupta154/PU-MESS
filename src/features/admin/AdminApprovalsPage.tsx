@@ -123,7 +123,8 @@ export function AdminApprovalsPage() {
             {alerts.map((a) => (
               <li key={a.id}>
                 Enrollment <strong className="text-charcoal">{a.enrollmentNumber}</strong> tried by{' '}
-                <code>{a.attemptedByUid}</code> (already linked to <code>{a.existingOwnerUid}</code>)
+                <code>{a.attemptedByUid}</code> (already linked to <code>{a.existingOwnerUid}</code>
+                )
               </li>
             ))}
           </ul>
@@ -154,7 +155,11 @@ export function AdminApprovalsPage() {
       ) : (
         <div className="space-y-3">
           {pending.map((row) => (
-            <Card key={row.uid} variant="flat" className="flex flex-wrap items-center justify-between gap-3">
+            <Card
+              key={row.uid}
+              variant="flat"
+              className="flex flex-wrap items-center justify-between gap-3"
+            >
               <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-3">
                 <input
                   type="checkbox"

@@ -91,10 +91,7 @@ export function PrivacyPage() {
             . Deleting removes your login, private email/enrollment, nickname reservation, votes,
             and uploaded photos from Cloudinary. Past public comments are anonymized to “Former
             student”. Questions or takedown requests:{' '}
-            <a
-              href="mailto:pumesstoday@gmail.com"
-              className="font-medium text-burgundy underline"
-            >
+            <a href="mailto:pumesstoday@gmail.com" className="font-medium text-burgundy underline">
               pumesstoday@gmail.com
             </a>
             .

@@ -103,8 +103,16 @@ export function RequireAdmin({ children }: { children: ReactNode }) {
 
 /** Returning verified users skip onboarding and land directly on /dashboard (PRD §3.8). */
 export function PublicEntryGuard({ children }: { children: ReactNode }) {
-  const { authReady, finishingRedirect, isAuthenticated, isVerified, isPending, isIncomplete, needsHostel, profile } =
-    useAuth();
+  const {
+    authReady,
+    finishingRedirect,
+    isAuthenticated,
+    isVerified,
+    isPending,
+    isIncomplete,
+    needsHostel,
+    profile,
+  } = useAuth();
 
   if (finishingRedirect) {
     return <AuthLoadingFallback label="Signing you in…" />;

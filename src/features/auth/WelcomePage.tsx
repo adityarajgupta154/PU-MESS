@@ -1,16 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  ArrowRight,
-  Camera,
-  Clock,
-  LogIn,
-  Menu,
-  ShieldCheck,
-  Star,
-  Trash2,
-  X,
-} from 'lucide-react';
+import { ArrowRight, Camera, Clock, LogIn, Menu, ShieldCheck, Star, Trash2, X } from 'lucide-react';
 import { APP_DISCLAIMER, APP_NAME, ROUTES } from '@/lib/constants';
 
 function ClocheWatermark({ className }: { className?: string }) {
@@ -100,10 +90,7 @@ export function WelcomePage() {
           preserveAspectRatio="none"
           className="absolute right-0 top-0 hidden h-[68px] w-[62%] sm:block lg:h-[82px] lg:w-[59%]"
         >
-          <path
-            d="M0,0 C190,64 410,96 720,42 C1010,-8 1220,30 1440,86 L1440,0 Z"
-            fill="#812F35"
-          />
+          <path d="M0,0 C190,64 410,96 720,42 C1010,-8 1220,30 1440,86 L1440,0 Z" fill="#812F35" />
           <path
             d="M80,0 C260,52 460,72 720,26 C990,-20 1240,18 1440,62 L1440,0 Z"
             fill="#6E2429"

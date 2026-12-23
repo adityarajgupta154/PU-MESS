@@ -1,14 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import {
-  Ban,
-  Clock,
-  ExternalLink,
-  LogOut,
-  MailCheck,
-  RefreshCw,
-  Send,
-} from 'lucide-react';
+import { Ban, Clock, ExternalLink, LogOut, MailCheck, RefreshCw, Send } from 'lucide-react';
 import { Button, Card, VerificationBadge, useToast } from '@/components/ui';
 import { PageMotion } from '@/components/motion/PageMotion';
 import { ROUTES } from '@/lib/constants';
@@ -159,11 +151,7 @@ export function VerifyPage() {
                 rel="noopener noreferrer"
                 className="block"
               >
-                <Button
-                  size="lg"
-                  fullWidth
-                  leftIcon={<ExternalLink className="h-4 w-4" />}
-                >
+                <Button size="lg" fullWidth leftIcon={<ExternalLink className="h-4 w-4" />}>
                   Open Gmail
                 </Button>
               </a>
@@ -189,9 +177,7 @@ export function VerifyPage() {
                 leftIcon={<Send className="h-4 w-4" />}
                 onClick={handleResend}
               >
-                {cooldownSeconds > 0
-                  ? `Resend email (${cooldownSeconds}s)`
-                  : 'Resend email'}
+                {cooldownSeconds > 0 ? `Resend email (${cooldownSeconds}s)` : 'Resend email'}
               </Button>
             )}
             {isFirstYear && (

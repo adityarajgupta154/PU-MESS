@@ -34,10 +34,7 @@ export function SideNav({ className }: { className?: string }) {
     profile && ['super_admin', 'hostel_admin', 'moderator'].includes(profile.role),
   );
   const secondaryItems = isAdmin
-    ? [
-        ...SECONDARY_ITEMS,
-        { label: 'Admin', to: ROUTES.adminActivity, icon: ShieldCheck } as const,
-      ]
+    ? [...SECONDARY_ITEMS, { label: 'Admin', to: ROUTES.adminActivity, icon: ShieldCheck } as const]
     : SECONDARY_ITEMS;
 
   return (

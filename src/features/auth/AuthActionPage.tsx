@@ -1,18 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import {
-  applyActionCode,
-  confirmPasswordReset,
-  verifyPasswordResetCode,
-} from 'firebase/auth';
-import {
-  AlertCircle,
-  CheckCircle2,
-  KeyRound,
-  Loader2,
-  MailWarning,
-  Send,
-} from 'lucide-react';
+import { applyActionCode, confirmPasswordReset, verifyPasswordResetCode } from 'firebase/auth';
+import { AlertCircle, CheckCircle2, KeyRound, Loader2, MailWarning, Send } from 'lucide-react';
 import { Button, Card, Input, useToast } from '@/components/ui';
 import { PageMotion } from '@/components/motion/PageMotion';
 import { auth } from '@/lib/firebase';
@@ -265,7 +254,10 @@ export function AuthActionPage() {
               </h1>
             </>
           ) : resetState === 'form' ? (
-            <form onSubmit={(e) => void handlePasswordResetSubmit(e)} className="space-y-4 text-left">
+            <form
+              onSubmit={(e) => void handlePasswordResetSubmit(e)}
+              className="space-y-4 text-left"
+            >
               <div className="text-center">
                 <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-burgundy-soft text-burgundy">
                   <KeyRound className="h-7 w-7" aria-hidden="true" />
@@ -273,9 +265,7 @@ export function AuthActionPage() {
                 <h1 className="font-serif text-2xl font-semibold text-charcoal">
                   Choose a new password
                 </h1>
-                {resetEmail && (
-                  <p className="mt-1 text-xs text-charcoal-muted">For {resetEmail}</p>
-                )}
+                {resetEmail && <p className="mt-1 text-xs text-charcoal-muted">For {resetEmail}</p>}
               </div>
 
               <Input
@@ -349,8 +339,8 @@ export function AuthActionPage() {
             </div>
             <h1 className="font-serif text-2xl font-semibold text-charcoal">Invalid action link</h1>
             <p className="text-sm text-charcoal-muted">
-              We didn’t recognize this link. Please open the latest email from {APP_NAME} or sign
-              in below.
+              We didn’t recognize this link. Please open the latest email from {APP_NAME} or sign in
+              below.
             </p>
             <Link to={ROUTES.login} className="block">
               <Button size="lg" fullWidth>

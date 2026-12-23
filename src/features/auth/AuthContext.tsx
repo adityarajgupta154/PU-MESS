@@ -188,7 +188,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const loaded: SafeUserProfile = {
           uid: user.uid,
           nickname: typeof data.nickname === 'string' ? data.nickname : 'Student',
-          fullName: typeof data.fullName === 'string' ? data.fullName : user.displayName ?? '',
+          fullName: typeof data.fullName === 'string' ? data.fullName : (user.displayName ?? ''),
           accountType:
             data.accountType === 'first_year' || !isParulEmail(user.email ?? '')
               ? 'first_year'
@@ -230,7 +230,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       nickname: nickname?.trim() || 'Student',
       fullName: user.displayName ?? '',
       accountType: isParulEmail(user.email ?? '') ? 'email' : 'first_year',
-      verificationStatus: isVerifiedParul ? 'verified' : isParulEmail(user.email ?? '') ? 'pending' : 'incomplete',
+      verificationStatus: isVerifiedParul
+        ? 'verified'
+        : isParulEmail(user.email ?? '')
+          ? 'pending'
+          : 'incomplete',
       verificationLevel: isVerifiedParul ? 'domain_verified' : null,
       hostelCategory: null,
       hostelId: null,
@@ -269,7 +273,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             const pendingCred = GoogleAuthProvider.credentialFromError(
               err as Parameters<typeof GoogleAuthProvider.credentialFromError>[0],
             );
-            const email = ((err as { customData?: { email?: string } })?.customData?.email) ?? null;
+            const email = (err as { customData?: { email?: string } })?.customData?.email ?? null;
             if (pendingCred) {
               setPendingGoogleCredential(pendingCred);
               setPendingLinkEmail(email);
@@ -340,8 +344,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               : data.verificationStatus === 'incomplete'
                 ? 'incomplete'
                 : 'pending';
-        const nextLevel =
-          (data.verificationLevel as VerificationLevel | null | undefined) ?? null;
+        const nextLevel = (data.verificationLevel as VerificationLevel | null | undefined) ?? null;
 
         setProfile((prev) => {
           if (!prev) return prev;
@@ -408,8 +411,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return 'redirecting';
       }
       if (code === 'auth/account-exists-with-different-credential') {
-        const pendingCred = GoogleAuthProvider.credentialFromError(err as Parameters<typeof GoogleAuthProvider.credentialFromError>[0]);
-        const email = ((err as { customData?: { email?: string } })?.customData?.email) ?? null;
+        const pendingCred = GoogleAuthProvider.credentialFromError(
+          err as Parameters<typeof GoogleAuthProvider.credentialFromError>[0],
+        );
+        const email = (err as { customData?: { email?: string } })?.customData?.email ?? null;
         if (pendingCred) {
           setPendingGoogleCredential(pendingCred);
           setPendingLinkEmail(email);
@@ -492,17 +497,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const isAuthenticated = Boolean(firebaseUser);
   const isSuspended = profile?.verificationStatus === 'suspended';
   const isIncomplete = Boolean(
-    firebaseUser && profile?.accountType === 'first_year' && profile.verificationStatus === 'incomplete',
+    firebaseUser &&
+    profile?.accountType === 'first_year' &&
+    profile.verificationStatus === 'incomplete',
   );
   const isVerified = Boolean(
     firebaseUser &&
-      profile &&
-      profile.verificationStatus === 'verified' &&
-      (profile.accountType === 'first_year' || firebaseUser.emailVerified),
+    profile &&
+    profile.verificationStatus === 'verified' &&
+    (profile.accountType === 'first_year' || firebaseUser.emailVerified),
   );
   const isPending = Boolean(firebaseUser && !isVerified && !isSuspended && !isIncomplete);
   const needsCompleteProfile = isIncomplete;
-  const needsHostel = Boolean((isVerified || (isPending && profile?.accountType === 'first_year')) && !profile?.hostelId);
+  const needsHostel = Boolean(
+    (isVerified || (isPending && profile?.accountType === 'first_year')) && !profile?.hostelId,
+  );
 
   return (
     <AuthContext.Provider

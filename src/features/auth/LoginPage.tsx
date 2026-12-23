@@ -5,12 +5,7 @@ import { useToast } from '@/components/ui';
 import { APP_NAME, ROUTES } from '@/lib/constants';
 import { auth } from '@/lib/firebase';
 import { useAuth } from './AuthContext';
-import {
-  isParulEmail,
-  toSafeAuthError,
-  validateNickname,
-  validatePassword,
-} from './validators';
+import { isParulEmail, toSafeAuthError, validateNickname, validatePassword } from './validators';
 
 type AuthAction = 'signin' | 'signup';
 
@@ -252,7 +247,11 @@ export function LoginPage() {
           className="absolute left-0 top-0 hidden h-[96px] w-[300px] lg:block"
         >
           <path d="M0,0 L420,0 C310,18 220,76 115,72 C55,70 20,92 0,115 Z" fill="#812F35" />
-          <path d="M0,0 L340,0 C250,18 175,58 85,54 C42,52 15,70 0,88 Z" fill="#631F24" opacity="0.45" />
+          <path
+            d="M0,0 L340,0 C250,18 175,58 85,54 C42,52 15,70 0,88 Z"
+            fill="#631F24"
+            opacity="0.45"
+          />
         </svg>
 
         {/* Bottom-left slim sweeping burgundy wave (desktop — hugs corner below panda sneakers) */}
@@ -278,10 +277,7 @@ export function LoginPage() {
           preserveAspectRatio="none"
           className="absolute bottom-0 left-0 h-[44px] w-full lg:hidden"
         >
-          <path
-            d="M0,22 C75,8 145,42 225,38 C305,34 365,6 420,18 L420,56 L0,56 Z"
-            fill="#812F35"
-          />
+          <path d="M0,22 C75,8 145,42 225,38 C305,34 365,6 420,18 L420,56 L0,56 Z" fill="#812F35" />
           <path
             d="M0,38 C85,26 165,48 250,44 C325,40 375,24 420,30 L420,56 L0,56 Z"
             fill="#631F24"

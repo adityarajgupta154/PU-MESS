@@ -146,7 +146,11 @@ export function AdminSettingsPage() {
           ))}
         </div>
 
-        <Button leftIcon={<Save className="h-4 w-4" />} loading={saving} onClick={() => void saveMode()}>
+        <Button
+          leftIcon={<Save className="h-4 w-4" />}
+          loading={saving}
+          onClick={() => void saveMode()}
+        >
           Save approval mode
         </Button>
       </Card>

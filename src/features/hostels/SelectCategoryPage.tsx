@@ -91,10 +91,7 @@ export function SelectCategoryPage() {
 
                 <div className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-burgundy">
                   <span>View hostels</span>
-                  <ArrowRight
-                    className="h-4 w-4"
-                    aria-hidden="true"
-                  />
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </div>
               </Card>
             </button>

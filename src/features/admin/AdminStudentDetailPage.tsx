@@ -285,9 +285,7 @@ export function AdminStudentDetailPage() {
                     </span>
                   </div>
                   <p className="text-sm text-charcoal">{item.text}</p>
-                  {item.slotId && (
-                    <p className="text-xs text-charcoal-subtle">{item.slotId}</p>
-                  )}
+                  {item.slotId && <p className="text-xs text-charcoal-subtle">{item.slotId}</p>}
                 </div>
               </Card>
             ))}

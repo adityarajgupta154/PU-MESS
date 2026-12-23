@@ -80,7 +80,11 @@ export function toSafeAuthError(
   ) {
     return 'Network error or server unreachable. Check your connection and try again.';
   }
-  if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+  if (
+    code === 'auth/invalid-credential' ||
+    code === 'auth/wrong-password' ||
+    code === 'auth/user-not-found'
+  ) {
     return 'Invalid credentials. Please check your details and try again.';
   }
   if (code === 'auth/email-already-in-use') {
@@ -101,10 +105,7 @@ export function toSafeAuthError(
   if (code === 'auth/popup-blocked') {
     return 'Your browser blocked the sign-in window. Allow popups for this site and tap Continue with Google again.';
   }
-  if (
-    code === 'auth/missing-initial-state' ||
-    code === 'auth/web-storage-unsupported'
-  ) {
+  if (code === 'auth/missing-initial-state' || code === 'auth/web-storage-unsupported') {
     return 'Your browser blocked sign-in redirect storage. Try opening PU Mess Today in Chrome or tap Continue with Google again.';
   }
   if (code === 'auth/operation-not-supported-in-this-environment') {

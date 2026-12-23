@@ -10,7 +10,13 @@ interface BeforeInstallPromptEvent extends Event {
 
 const VISITS_KEY = 'pu_mess_visits_v1';
 const DISMISS_KEY = 'pu_mess_install_dismissed_v1';
-const AUTH_BLOCKED_PATHS = ['/login', '/verify', '/complete-profile', '/admin/login', '/auth/action'];
+const AUTH_BLOCKED_PATHS = [
+  '/login',
+  '/verify',
+  '/complete-profile',
+  '/admin/login',
+  '/auth/action',
+];
 
 function isAuthFlowPath(): boolean {
   if (typeof window === 'undefined') return false;
@@ -164,7 +170,9 @@ export function PwaPrompts() {
         <div className="fixed inset-x-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl border border-cream-border bg-white px-4 py-3 lg:bottom-6 lg:left-6 lg:right-auto">
           <div className="min-w-0">
             <p className="font-serif text-sm font-semibold text-charcoal">Install PU Mess Today</p>
-            <p className="truncate text-xs text-charcoal-muted">Quick home-screen access on campus</p>
+            <p className="truncate text-xs text-charcoal-muted">
+              Quick home-screen access on campus
+            </p>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
             <Button

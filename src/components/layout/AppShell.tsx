@@ -21,7 +21,10 @@ export function AppShell() {
   return (
     <div className="relative flex min-h-[100dvh] overflow-x-clip bg-[#FCF7F0] text-charcoal">
       {/* Desktop top-left corner burgundy wave accent */}
-      <div className="pointer-events-none fixed inset-0 z-0 hidden overflow-hidden lg:block" aria-hidden="true">
+      <div
+        className="pointer-events-none fixed inset-0 z-0 hidden overflow-hidden lg:block"
+        aria-hidden="true"
+      >
         <svg
           viewBox="0 0 260 80"
           preserveAspectRatio="none"
@@ -32,12 +35,11 @@ export function AppShell() {
       </div>
 
       {/* Desktop full-width sweeping bottom burgundy wave (flows smoothly across sidebar + content) */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 hidden overflow-hidden lg:block" aria-hidden="true">
-        <svg
-          viewBox="0 0 1440 120"
-          preserveAspectRatio="none"
-          className="h-[52px] w-full"
-        >
+      <div
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-20 hidden overflow-hidden lg:block"
+        aria-hidden="true"
+      >
+        <svg viewBox="0 0 1440 120" preserveAspectRatio="none" className="h-[52px] w-full">
           <path
             d="M0,58 C185,18 360,92 585,54 C825,12 1085,78 1440,28 L1440,120 L0,120 Z"
             fill="#8C1B24"
@@ -57,9 +59,7 @@ export function AppShell() {
           <header
             className={cn(
               'sticky top-0 z-20 pt-[env(safe-area-inset-top)] lg:hidden',
-              isDashboard
-                ? 'bg-[#FCF7F0]'
-                : 'border-b border-[#EDE4D8] bg-white',
+              isDashboard ? 'bg-[#FCF7F0]' : 'border-b border-[#EDE4D8] bg-white',
             )}
           >
             <div className="mx-auto flex h-[58px] max-w-5xl items-center justify-between gap-3 px-4">

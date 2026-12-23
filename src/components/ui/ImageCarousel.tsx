@@ -131,7 +131,12 @@ export function ImageCarousel({
 
   return (
     <>
-      <div className={cn('overflow-hidden rounded-card border border-cream-border bg-white', className)}>
+      <div
+        className={cn(
+          'overflow-hidden rounded-card border border-cream-border bg-white',
+          className,
+        )}
+      >
         <div className="relative bg-cream-deep">
           <div
             ref={scrollerRef}
@@ -357,9 +362,7 @@ export function ImageCarousel({
           >
             <img
               src={
-                lightboxRawFallback
-                  ? activeImage.url
-                  : buildCloudinaryUrl(activeImage.url, 1200)
+                lightboxRawFallback ? activeImage.url : buildCloudinaryUrl(activeImage.url, 1200)
               }
               alt={activeImage.alt}
               onError={() => {

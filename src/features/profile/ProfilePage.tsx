@@ -77,8 +77,7 @@ export function ProfilePage() {
           slotId: String(d.data().slotId ?? ''),
           comment: String(d.data().comment ?? ''),
           status: String(d.data().status ?? 'visible'),
-          createdAtMs:
-            d.data().createdAt instanceof Timestamp ? d.data().createdAt.toMillis() : 0,
+          createdAtMs: d.data().createdAt instanceof Timestamp ? d.data().createdAt.toMillis() : 0,
         })),
       );
     } catch (err) {
@@ -185,15 +184,11 @@ export function ProfilePage() {
                 <Card variant="flat" padding="sm" className="space-y-1.5 hover:border-burgundy/50">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-medium text-charcoal-muted">{item.slotId}</span>
-                    {item.status === 'hidden' && (
-                      <StatusBadge tone="danger">Hidden</StatusBadge>
-                    )}
+                    {item.status === 'hidden' && <StatusBadge tone="danger">Hidden</StatusBadge>}
                   </div>
                   <p className="line-clamp-2 text-sm text-charcoal">{item.comment}</p>
                   <p className="text-[11px] tabular-nums text-charcoal-subtle">
-                    {item.createdAtMs
-                      ? new Date(item.createdAtMs).toLocaleDateString('en-IN')
-                      : ''}
+                    {item.createdAtMs ? new Date(item.createdAtMs).toLocaleDateString('en-IN') : ''}
                   </p>
                 </Card>
               </Link>

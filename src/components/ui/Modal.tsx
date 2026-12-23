@@ -60,11 +60,7 @@ export function Modal({
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
     >
-      <div
-        onClick={onClose}
-        className="fixed inset-0 bg-charcoal/50"
-        aria-hidden="true"
-      />
+      <div onClick={onClose} className="fixed inset-0 bg-charcoal/50" aria-hidden="true" />
 
       <div
         className={cn(
