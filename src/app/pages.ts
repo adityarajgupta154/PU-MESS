@@ -36,13 +36,13 @@ const PAGE_BY_SECTION: Record<string, typeof DashboardPage> = {
 };
 
 /** Downloads the page behind a path, for example while a finger is still on its link. */
-export function preloadPage(path: string) {
-  void PAGE_BY_SECTION[`/${path.split('/')[1]}`]?.preload();
+export function preloadPage(path: string): Promise<unknown> | undefined {
+  return PAGE_BY_SECTION[`/${path.split('/')[1]}`]?.preload();
 }
 
 /** Handlers for a navigation link: hover, keyboard focus, or the first touch starts the download. */
 export function preloadOnIntent(path: string) {
-  const start = () => preloadPage(path);
+  const start = () => void preloadPage(path);
   return { onPointerEnter: start, onPointerDown: start, onFocus: start };
 }
 

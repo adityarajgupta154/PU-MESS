@@ -133,8 +133,10 @@
   }
 }
 
-/* Owner decision (DECISIONS.md): ALL animations and transitions disabled globally */
-*,
+/* Owner decision (DECISIONS.md D-46): all animations and transitions are off. The class
+   `motion-ok` is only for the two allowed effects: the intro curtain in index.html and the text
+   slide between the home and sign-in pages. */
+*:not(.motion-ok),
 *::before,
 *::after {
   animation: none !important;

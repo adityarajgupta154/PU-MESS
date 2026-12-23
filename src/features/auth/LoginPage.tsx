@@ -3,7 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Eye, EyeOff, Lock, Mail } from 'lucide-react';
 import { useToast } from '@/components/ui';
 import { CampusPhoto } from '@/components/common/CampusPhoto';
-import { APP_NAME, ROUTES } from '@/lib/constants';
+import { ROUTES } from '@/lib/constants';
+import { Logo } from '@/components/common/Logo';
 import { auth, startedSignedIn } from '@/lib/firebase';
 import { hasCachedProfile } from '@/lib/profileCache';
 import { useAuth } from './AuthContext';
@@ -298,13 +299,7 @@ export function LoginPage() {
             to={ROUTES.welcome}
             className="flex shrink-0 items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-burgundy lg:ml-4 lg:mt-6"
           >
-            <img
-              src="/images/home/pu-mess-logo.webp"
-              alt={APP_NAME}
-              width={384}
-              height={256}
-              className="h-14 w-auto shrink-0 object-contain sm:h-16 lg:h-[76px]"
-            />
+            <Logo className="h-14 w-auto shrink-0 object-contain sm:h-16 lg:h-[76px]" />
           </Link>
 
           <Link

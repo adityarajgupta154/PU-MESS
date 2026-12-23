@@ -155,3 +155,16 @@
 - **App Check is unchanged in effect.** It starts with the Firestore or Functions module, always before their first request, instead of with the first download.
 - **Region.** `vercel.json` runs `/api` in Mumbai (`bom1`), next to Firestore in `asia-south1` (D-26). If the live Firestore database is in another region, change this value to match.
 - **Fonts.** Inter and Fraunces are self-hosted (SIL Open Font License, text in `src/assets/fonts/LICENSE.txt`), so the Google Fonts hosts were removed from the Content-Security-Policy.
+
+---
+
+## D-46: Two animations are allowed again (2026-12-23)
+
+**Owner decision (replaces the "no animations at all" part of the earlier performance decision).**
+
+- **Only these two:** the intro curtain in `index.html`, and the sideways text slide between the home and sign-in pages. The global rule in `src/index.css` still turns off everything else. The class `motion-ok` is the only exception and must not be used anywhere else.
+- **The curtain is plain HTML and CSS in `index.html`.** It is drawn before any app code arrives. The stylesheet link is moved behind it at build time (`vite.config.ts`), because a stylesheet in `<head>` would hold back the first paint.
+- **Timing:** the logo appears in 0.5 s, stays until 0.8 s, and the panels open in 0.6 s. If the app is not ready the logo waits, for at most 4 seconds. `main.tsx` sends `app-ready` when the first page can be drawn. If no script runs at all, CSS hides the curtain after 6 seconds.
+- **Once per session** (`sessionStorage`), and never with reduced motion.
+- **Security header.** Its one inline script is allowed by hash in `vercel.json`, not with `unsafe-inline`. `tests/unit/curtain.test.mjs` fails, and prints the new hash, when the script changes.
+- **Android start screen.** The manifest background is now burgundy `#812F35` and the maskable icon is the logo on the same colour, so the system start screen runs into the curtain. An installed app picks this up only after Android refreshes it or it is installed again.

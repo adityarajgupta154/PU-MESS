@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Camera, Clock, LogIn, Menu, ShieldCheck, Star, Trash2, X } from 'lucide-react';
 import { CampusPhoto } from '@/components/common/CampusPhoto';
-import { APP_DISCLAIMER, APP_NAME, ROUTES } from '@/lib/constants';
+import { APP_DISCLAIMER, ROUTES } from '@/lib/constants';
+import { Logo } from '@/components/common/Logo';
 
 function ClocheWatermark({ className }: { className?: string }) {
   return (
@@ -150,13 +151,7 @@ export function WelcomePage() {
             to={ROUTES.welcome}
             className="flex min-w-0 shrink-0 items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-burgundy"
           >
-            <img
-              src="/images/home/pu-mess-logo.webp"
-              alt={APP_NAME}
-              width={384}
-              height={256}
-              className="h-14 w-auto shrink-0 object-contain sm:h-16 lg:h-[74px]"
-            />
+            <Logo className="h-14 w-auto shrink-0 object-contain sm:h-16 lg:h-[74px]" />
           </Link>
 
           <div className="flex shrink-0 items-center gap-1.5">

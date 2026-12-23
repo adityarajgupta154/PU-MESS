@@ -44,6 +44,17 @@ On a first visit the comment list and "Your recent comments" still show a placeh
 
 Already in place and kept: code splitting, purged Tailwind CSS, long cache headers for `/assets`, and a service worker that never caches Firestore, Auth, Functions, App Check, `/api`, or admin pages. Vercel compresses files and revalidates `index.html` by default.
 
+## Intro curtain (item 3)
+
+| Home page (Lighthouse mobile, median of 3) | Without curtain | With curtain |
+| --- | --- | --- |
+| Performance score | 99 | 99 |
+| First Contentful Paint | 0.76 s | 0.60 s |
+| Largest Contentful Paint | 2.11 s | 2.19 s |
+| Total Blocking Time / Layout Shift | 0 / 0 | 0 / 0 |
+
+In a recording of the first 3 seconds at 4x CPU slowdown, the three long tasks (80, 57, and 53 ms) are the app starting, all before 0.26 s. There is none while the curtain opens (0.94 s to 1.58 s in that recording).
+
 ## Measure again
 
 ```bash

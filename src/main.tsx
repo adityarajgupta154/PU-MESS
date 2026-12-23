@@ -22,10 +22,9 @@ if ('caches' in window) {
   void window.caches.delete('google-fonts-cache').catch(() => undefined);
 }
 
-// A returning student goes straight to their page: download it along with the app.
-if (startedSignedIn) {
-  preloadPage(window.location.pathname === '/' ? '/dashboard' : window.location.pathname);
-}
+// Download the first page along with the app. A returning student skips the welcome page.
+const { pathname } = window.location;
+const firstPage = preloadPage(startedSignedIn && pathname === '/' ? '/dashboard' : pathname);
 
 const rootElement = document.getElementById('root');
 
@@ -37,4 +36,9 @@ createRoot(rootElement).render(
   <StrictMode>
     <App />
   </StrictMode>,
+);
+
+// Lets the intro curtain in index.html open.
+void Promise.resolve(firstPage).then(() =>
+  requestAnimationFrame(() => window.dispatchEvent(new Event('app-ready'))),
 );

@@ -1,11 +1,33 @@
 import path from 'node:path';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
+
+/**
+ * Moves the stylesheet behind the intro curtain. A stylesheet in <head> would hold back the first
+ * paint, and with it the curtain, until it has downloaded.
+ */
+function stylesheetAfterCurtain(): Plugin {
+  return {
+    name: 'stylesheet-after-curtain',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html) {
+        const stylesheet = /\s*<link rel="stylesheet"[^>]*>/.exec(html)?.[0];
+        if (!stylesheet) throw new Error('index.html has no stylesheet link to move');
+        return html
+          .replace(stylesheet, '')
+          .replace('<div id="root">', () => `${stylesheet.trim()}\n    <div id="root">`);
+      },
+    },
+  };
+}
 
 export default defineConfig({
   plugins: [
     react(),
+    stylesheetAfterCurtain(),
     VitePWA({
       // Never force-reload an open mobile tab or PWA mid-login when a new build deploys.
       // New versions wait safely until the student taps "Refresh" or reopens the app.
@@ -28,7 +50,7 @@ export default defineConfig({
         display: 'standalone',
         orientation: 'portrait',
         theme_color: '#812F35',
-        background_color: '#F8F6F0',
+        background_color: '#812F35',
         icons: [
           {
             src: '/icons/icon-192.png',
@@ -53,7 +75,7 @@ export default defineConfig({
       workbox: {
         // Keep precache small (code shell + fonts) so mobile updates don't drag 4+ MB of PNGs.
         // Local marketing images are cached smoothly at runtime via StaleWhileRevalidate below.
-        globPatterns: ['**/*.{js,css,html,ico,woff2}'],
+        globPatterns: ['**/*.{js,css,html,ico,woff2}', 'assets/pu-mess-logo-*.webp'],
         globIgnores: ['google*.html', 'assets/Admin*.js', 'assets/admin*.js'],
         // Must be /index.html for SPAs — /offline.html causes Workbox to serve
         // the offline page on EVERY online route refresh!
@@ -74,8 +96,7 @@ export default defineConfig({
           // Never cache local /images/* in Workbox — let Vercel CDN + browser HTTP cache serve
           // pandas, logo, and campus background reliably with zero risk of poisoned SW entries.
           {
-            urlPattern: ({ url, sameOrigin }) =>
-              sameOrigin && url.pathname.startsWith('/images/'),
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/images/'),
             handler: 'NetworkOnly',
           },
           // Never cache Firestore, Firebase Auth, Cloud Functions, App Check, /__/* or admin endpoints

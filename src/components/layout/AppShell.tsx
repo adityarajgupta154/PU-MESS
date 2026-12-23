@@ -1,7 +1,8 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { Bell } from 'lucide-react';
-import { APP_DISCLAIMER, APP_NAME, ROUTES } from '@/lib/constants';
+import { APP_DISCLAIMER, ROUTES } from '@/lib/constants';
+import { Logo } from '@/components/common/Logo';
 import { env } from '@/lib/env';
 import { cn } from '@/lib/cn';
 import { preloadStudentPages } from '@/app/pages';
@@ -72,13 +73,7 @@ export function AppShell() {
           >
             <div className="mx-auto flex h-[58px] max-w-5xl items-center justify-between gap-3 px-4">
               <Link to={ROUTES.welcome} className="flex min-w-0 items-center">
-                <img
-                  src="/images/home/pu-mess-logo.webp"
-                  alt={APP_NAME}
-                  width={384}
-                  height={256}
-                  className="h-11 w-auto shrink-0 object-contain"
-                />
+                <Logo className="h-11 w-auto shrink-0 object-contain" />
               </Link>
 
               <button

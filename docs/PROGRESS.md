@@ -141,3 +141,9 @@
 - Bugs fixed on the way: the dashboard date and "Serving now" stay right when the app is left open; the Reviews tab is highlighted; "today's reviews" uses the hostel's own meal times; being offline no longer sends a student to hostel selection; old saved menus are removed.
 - Tested on local emulators: rules 23/23, API 14/14, unit 34/34, signed-in browser tests 10/10 (5 new).
 - Not tested: Google sign-in with a real account, and the live site.
+
+### Item 3: intro curtain
+- Done: curtain with the original logo, once per session, skipped with reduced motion, 4 second limit; burgundy start screen; new maskable icon made from the logo; app icons reduced from 944 KB to 205 KB. The original logo file is unchanged.
+- Measured: curtain gone 1.46 s after opening the page, no layout shift, no long task while it moves. Lighthouse stays at 99, first paint 0.76 s to 0.60 s, LCP 2.11 s to 2.19 s.
+- Tested on local emulators: rules 23/23, API 14/14, unit 35/35, browser tests 13/13 (3 new), and with the real security header from `vercel.json`.
+- Not tested: the start screen of the installed app on a real Android phone.

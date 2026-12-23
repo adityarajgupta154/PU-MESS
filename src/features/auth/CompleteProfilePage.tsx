@@ -3,7 +3,8 @@ import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { ArrowRight, IdCard, Info, LogOut, ShieldCheck, User, Users } from 'lucide-react';
 import { useToast } from '@/components/ui';
 import { callFreeApi } from '@/lib/apiClient';
-import { APP_NAME, ROUTES } from '@/lib/constants';
+import { ROUTES } from '@/lib/constants';
+import { Logo } from '@/components/common/Logo';
 import { checkProfanity } from '@/features/reviews/profanity';
 import { useAuth } from './AuthContext';
 import { isValidEnrollment, toSafeAuthError } from './validators';
@@ -167,13 +168,7 @@ export function CompleteProfilePage() {
             to={ROUTES.welcome}
             className="flex shrink-0 items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-burgundy lg:ml-4 lg:mt-12"
           >
-            <img
-              src="/images/home/pu-mess-logo.webp"
-              alt={APP_NAME}
-              width={384}
-              height={256}
-              className="h-14 w-auto shrink-0 object-contain sm:h-16 lg:h-[84px]"
-            />
+            <Logo className="h-14 w-auto shrink-0 object-contain sm:h-16 lg:h-[84px]" />
           </Link>
 
           {/* Right security badge icon on mobile matching mockup */}

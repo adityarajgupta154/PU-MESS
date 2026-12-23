@@ -11,7 +11,8 @@ import {
 } from 'lucide-react';
 import { preloadOnIntent } from '@/app/pages';
 import { cn } from '@/lib/cn';
-import { APP_DISCLAIMER, APP_NAME, ROUTES } from '@/lib/constants';
+import { APP_DISCLAIMER, ROUTES } from '@/lib/constants';
+import { Logo } from '@/components/common/Logo';
 import { useAuth } from '@/features/auth/AuthContext';
 import { isInSection } from './navSection';
 
@@ -71,13 +72,7 @@ export function SideNav({ className }: { className?: string }) {
           to={ROUTES.welcome}
           className="relative z-10 flex items-center justify-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
         >
-          <img
-            src="/images/home/pu-mess-logo.webp"
-            alt={APP_NAME}
-            width={384}
-            height={256}
-            className="h-[84px] w-auto object-contain"
-          />
+          <Logo className="h-[84px] w-auto object-contain" />
         </Link>
       </div>
 
