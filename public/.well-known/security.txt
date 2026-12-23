@@ -1,4 +1,4 @@
 Contact: mailto:pumesstoday@gmail.com
 Expires: 2027-12-22T00:00:00.000Z
 Preferred-Languages: en, hi
-Canonical: https://pu-mess-today.vercel.app/.well-known/security.txt
+Canonical: https://pumesstoday.vercel.app/.well-known/security.txt

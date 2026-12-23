@@ -16,7 +16,7 @@ import {
  *   EMAIL_PROVIDER=custom
  *   RESEND_API_KEY=<secret from resend.com>
  *   EMAIL_FROM="PU Mess Today <verify@yourdomain.com>"
- *   APP_ORIGIN=https://pu-mess-today.vercel.app
+ *   APP_ORIGIN=https://pumesstoday.vercel.app
  */
 export function buildVerificationEmailHtml(actionLink: string): string {
   const safeHref = actionLink.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
@@ -116,7 +116,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
     const resendKey = process.env.RESEND_API_KEY?.trim();
     const fromAddr = process.env.EMAIL_FROM?.trim();
-    const appOrigin = (process.env.APP_ORIGIN?.trim() || 'https://pu-mess-today.vercel.app').replace(
+    const appOrigin = (process.env.APP_ORIGIN?.trim() || 'https://pumesstoday.vercel.app').replace(
       /\/+$/,
       '',
     );

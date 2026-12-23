@@ -42,7 +42,7 @@ export async function callFreeApi<T>(path: string, body: unknown): Promise<T> {
     const msg =
       res.status >= 500
         ? `Server error (${res.status}). Check Vercel logs and server environment variables.`
-        : 'Serverless API route is unavailable locally. Open https://pu-mess-today.vercel.app (or run `vercel dev`).';
+        : 'Serverless API route is unavailable locally. Open https://pumesstoday.vercel.app (or run `vercel dev`).';
     throw Object.assign(new Error(msg), {
       code: res.status >= 500 ? 'functions/internal' : 'functions/not-found',
     });

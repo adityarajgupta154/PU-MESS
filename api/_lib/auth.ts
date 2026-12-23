@@ -14,7 +14,7 @@ export interface ApiResponse extends ServerResponse {
   json: (data: unknown) => void;
 }
 
-const DEFAULT_ALLOWED_ORIGINS = ['https://pu-mess-today.vercel.app'];
+const DEFAULT_ALLOWED_ORIGINS = ['https://pumesstoday.vercel.app'];
 const DOC_ID_REGEX = /^[A-Za-z0-9_-]{1,128}$/;
 
 function getAllowedOrigins(): Set<string> {

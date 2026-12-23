@@ -54,16 +54,20 @@ export default defineConfig({
         // Keep precache small (code shell + fonts) so mobile updates don't drag 4+ MB of PNGs.
         // Local marketing images are cached smoothly at runtime via StaleWhileRevalidate below.
         globPatterns: ['**/*.{js,css,html,ico,woff2}'],
+        globIgnores: ['google*.html'],
         // Must be /index.html for SPAs — /offline.html causes Workbox to serve
         // the offline page on EVERY online route refresh!
         navigateFallback: '/index.html',
-        // NEVER intercept Auth handlers, serverless APIs, hashed JS/CSS chunks, or admin routes
+        // NEVER intercept Auth handlers, serverless APIs, hashed JS/CSS chunks, SEO files, or admin routes
         navigateFallbackDenylist: [
           /^\/__\//,
           /^\/api\//,
           /^\/admin/,
           /^\/auth\/action/,
           /^\/assets\//,
+          /^\/google[a-z0-9]+\.html$/,
+          /^\/robots\.txt$/,
+          /^\/sitemap\.xml$/,
         ],
         cleanupOutdatedCaches: true,
         runtimeCaching: [
