@@ -152,6 +152,10 @@ async function seedDemo() {
     nickname: 'Warden',
     claims: { role: 'super_admin' },
   });
+  await createStudent(admin, 'keeper', {
+    nickname: 'Keeper',
+    claims: { role: 'hostel_admin', hostelIds: [HOSTEL] },
+  });
   for (let i = 0; i < 60; i++) {
     batch.set(db.doc(`users/fresher${i}`), {
       uid: `fresher${i}`,
@@ -176,6 +180,18 @@ async function seedDemo() {
       dislikeCount: 2,
       commentCount: 1,
       reportCount: 0,
+    });
+  }
+  for (const [i, reason] of ['Not mess food', 'Wrong meal'].entries()) {
+    batch.set(db.doc(`reports/demo-report-${i}`), {
+      reporterUid: 'asha',
+      hostelId: HOSTEL,
+      targetType: 'image',
+      targetId: `old-photo-${i}`,
+      reason,
+      note: '',
+      status: 'open',
+      createdAt: Timestamp.fromMillis(Date.now() - i * 60_000),
     });
   }
   await batch.commit();

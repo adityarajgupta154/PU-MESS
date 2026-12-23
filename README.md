@@ -32,7 +32,7 @@ PU Mess Today shows a real photo of the meal, taken by a student of the same hos
 - **Only your hostel.** Students see photos, votes, and comments of their own hostel.
 - **Gone after 72 hours.** Photos are removed from Cloudinary and from the database.
 - **Works like an app.** It can be installed on a phone and opens from saved data, also on a slow connection.
-- **Moderation.** Three reports hide a photo. Admins can review activity and approve first-year students.
+- **Moderation.** Three reports hide a photo. Admins can publish menus, set meal times, review activity, and approve first-year students.
 
 | Home | Today's meals | Meal and verdict | Post photo and review | Live votes |
 | :---: | :---: | :---: | :---: | :---: |
@@ -390,7 +390,6 @@ The rules, API, and signed-in tests need Java 21 and the Firebase CLI. Measureme
 
 ## Roadmap
 
-- [ ] Move the remaining admin actions (menus, hostels, roles) from Cloud Functions to `/api`
 - [ ] Switch on App Check for the live app
 - [ ] Verification emails from an own domain
 - [ ] Confirm the hostel list with the university

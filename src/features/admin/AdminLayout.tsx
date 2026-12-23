@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Activity,
   Building2,
@@ -99,9 +99,14 @@ const IDLE_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes auto sign-out
 export function AdminLayout() {
   const { profile, signOut } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const { showToast } = useToast();
   const role = profile?.role ?? 'student';
   const visibleTabs = ADMIN_TABS.filter((tab) => tab.roles.includes(role));
+  const currentTab = ADMIN_TABS.find((tab) => pathname.startsWith(tab.to));
+  // The server refuses these pages anyway; this shows a page the admin can use instead of an error.
+  const wrongTab =
+    visibleTabs.length > 0 && currentTab !== undefined && !visibleTabs.includes(currentTab);
   const timerRef = useRef<number | null>(null);
 
   // Auto sign-out after 30 minutes of inactivity in the admin console
@@ -170,7 +175,7 @@ export function AdminLayout() {
         </div>
       </nav>
 
-      <Outlet />
+      {wrongTab ? <Navigate to={ROUTES.adminOverview} replace /> : <Outlet />}
     </div>
   );
 }

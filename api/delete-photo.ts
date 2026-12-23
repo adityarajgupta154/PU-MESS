@@ -9,6 +9,7 @@ import {
   type ApiRequest,
   type ApiResponse,
 } from './_lib/auth.js';
+import { closeReportsAbout } from './_lib/adminActions.js';
 import { deleteCloudinaryResources, getCloudinaryConfig } from './_lib/cloudinary.js';
 import {
   MEAL_LABELS,
@@ -157,6 +158,13 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         });
       }
     });
+
+    if (isMod) {
+      const mode = shouldBanUploader ? 'hide' : 'delete';
+      await closeReportsAbout(db, photoId, decoded.uid, mode).catch((err) =>
+        console.error('[api/delete-photo] closing reports failed', err),
+      );
+    }
 
     if (publicId) {
       try {

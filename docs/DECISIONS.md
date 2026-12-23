@@ -193,3 +193,12 @@
 - The animations in the README drawings are not part of the app, so the two-animations rule is unaffected. They stop with `prefers-reduced-motion`.
 - `docs/SECURITY.md` lists open findings and an admin email, so it is ignored by git from now on and stays only on the computers that have it. It is still visible in the git history. `SECURITY.md` in the main folder says how to report a problem.
 - No `LICENSE` file until the owner chooses one.
+
+## D-50: All admin actions run on Vercel (2026-12-23)
+
+- Menus, meal times, hostels, reports, and roles are actions of `/api/admin-activity`; the code is in `api/_lib/adminActions.ts`. No new Vercel function: the Hobby plan allows 12 and all are used.
+- The role comes from the signed token. A super admin may do everything, a hostel admin only menus and meal times of the assigned hostels, a moderator only reports. A suspended admin is refused, and so is a session from before a role change.
+- Stricter than the old Cloud Functions: impossible dates and times are refused, a hostel admin needs at least one existing hostel, and nobody can change their own role, so the last super admin cannot be locked out by mistake.
+- Deleting a menu clears the dishes but keeps the document while a student photo or a moderator's block is stored in it. Deleting it would hide the photo while its slot stays taken.
+- Hiding or deleting a photo closes the open reports about it.
+- `functions/` is unchanged and still not deployed.

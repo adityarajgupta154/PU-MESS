@@ -3,6 +3,7 @@ import { Save, Upload } from 'lucide-react';
 import { Button, Card, ErrorState, Skeleton, Textarea, useToast } from '@/components/ui';
 import { callFreeApi } from '@/lib/apiClient';
 import { toSafeAuthError } from '@/features/auth/validators';
+import { parseAllowlist, uploadAllowlist } from './adminApi';
 
 type ApprovalMode = 'allowlist_or_manual' | 'manual_only' | 'auto_approve';
 
@@ -72,16 +73,7 @@ export function AdminSettingsPage() {
   }
 
   async function uploadCsv() {
-    const lines = csvText
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter(Boolean);
-    const rows = lines
-      .map((line) => {
-        const [enrollmentNumber = '', name = ''] = line.split(',').map((s) => s.trim());
-        return { enrollmentNumber, name };
-      })
-      .filter((r) => /^26UG\d{6}$/i.test(r.enrollmentNumber));
+    const { rows } = parseAllowlist(csvText);
 
     if (rows.length === 0) {
       showToast({
@@ -94,11 +86,8 @@ export function AdminSettingsPage() {
 
     setUploading(true);
     try {
-      const res = await callFreeApi<{ added: number }>('/api/admin-approvals', {
-        action: 'upload_allowlist',
-        rows,
-      });
-      showToast({ tone: 'success', title: `Uploaded ${res.added} allowlist rows` });
+      const added = await uploadAllowlist(rows);
+      showToast({ tone: 'success', title: `Uploaded ${added} allowlist rows` });
       setCsvText('');
     } catch (err) {
       showToast({ tone: 'error', title: 'Upload failed', description: toSafeAuthError(err) });

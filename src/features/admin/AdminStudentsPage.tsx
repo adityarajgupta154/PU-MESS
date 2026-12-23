@@ -16,10 +16,12 @@ import { db } from '@/lib/firestore';
 import { toSafeAuthError } from '@/features/auth/validators';
 import type { UserRole, VerificationStatus } from '@/types/domain';
 import {
-  adminSetUserRoleFn,
-  adminUpdateStudentStatusFn,
-  adminUploadAllowlistCsvFn,
-} from './adminCallables';
+  approveStudent,
+  parseAllowlist,
+  setStudentSuspended,
+  setUserRole,
+  uploadAllowlist,
+} from './adminApi';
 import { PagedList } from './PagedList';
 
 interface StudentRow {
@@ -72,10 +74,16 @@ export function AdminStudentsPage() {
     void load();
   }, [load]);
 
-  async function updateStatus(uid: string, status: 'verified' | 'suspended') {
-    setBusyUid(uid);
+  async function updateStatus(student: StudentRow, status: 'verified' | 'suspended') {
+    setBusyUid(student.uid);
     try {
-      await adminUpdateStudentStatusFn({ uid, status });
+      if (status === 'suspended') {
+        await setStudentSuspended(student.uid, true);
+      } else if (student.verificationStatus === 'suspended') {
+        await setStudentSuspended(student.uid, false);
+      } else {
+        await approveStudent(student.uid);
+      }
       showToast({ tone: 'success', title: `Student marked ${status}` });
       await load();
     } catch (err) {
@@ -93,15 +101,22 @@ export function AdminStudentsPage() {
   }
 
   async function handleUploadAllowlist() {
-    if (!csvText.trim()) return;
+    const { rows: entries, invalidCount } = parseAllowlist(csvText);
+    if (entries.length === 0) {
+      showToast({
+        tone: 'error',
+        title: 'No valid enrollment numbers found',
+        description: 'Format: 26UG050693, one per line or separated by commas.',
+      });
+      return;
+    }
     setUploadingCsv(true);
     try {
-      const res = await adminUploadAllowlistCsvFn({ csvText });
+      const added = await uploadAllowlist(entries);
       showToast({
         tone: 'success',
-        title: `Allowlist updated (${res.data.added} valid)`,
-        description:
-          res.data.invalidCount > 0 ? `${res.data.invalidCount} invalid rows skipped.` : undefined,
+        title: `Allowlist updated (${added} valid)`,
+        description: invalidCount > 0 ? `${invalidCount} invalid rows skipped.` : undefined,
       });
       setCsvText('');
     } catch (err) {
@@ -119,8 +134,12 @@ export function AdminStudentsPage() {
         .split(',')
         .map((s) => s.trim())
         .filter(Boolean);
-      await adminSetUserRoleFn({ uid: roleUid.trim(), role: targetRole, hostelIds });
-      showToast({ tone: 'success', title: 'Role custom claim updated' });
+      await setUserRole(roleUid.trim(), targetRole, hostelIds);
+      showToast({
+        tone: 'success',
+        title: 'Role updated',
+        description: 'It applies after their next sign-in.',
+      });
       setRoleUid('');
       setHostelIdsText('');
       await load();
@@ -240,9 +259,9 @@ export function AdminStudentsPage() {
                       variant="secondary"
                       loading={busyUid === s.uid}
                       leftIcon={<CheckCircle2 className="h-4 w-4" />}
-                      onClick={() => void updateStatus(s.uid, 'verified')}
+                      onClick={() => void updateStatus(s, 'verified')}
                     >
-                      Approve
+                      {s.verificationStatus === 'suspended' ? 'Reactivate' : 'Approve'}
                     </Button>
                   )}
                   {s.verificationStatus !== 'suspended' && s.role !== 'super_admin' && (
@@ -251,7 +270,7 @@ export function AdminStudentsPage() {
                       variant="danger"
                       loading={busyUid === s.uid}
                       leftIcon={<Ban className="h-4 w-4" />}
-                      onClick={() => void updateStatus(s.uid, 'suspended')}
+                      onClick={() => void updateStatus(s, 'suspended')}
                     >
                       Suspend
                     </Button>

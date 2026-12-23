@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   BadgeCheck,
   ChevronLeft,
@@ -323,62 +324,65 @@ export function ImageCarousel({
         )}
       </div>
 
-      {/* Full-screen viewer with native pinch-zoom + 2x toggle */}
-      {lightboxOpen && activeImage && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Full-screen food photo"
-          className="fixed inset-0 z-50 flex flex-col bg-charcoal/95 text-white"
-        >
-          <div className="flex items-center justify-between px-4 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))]">
-            <span className="text-xs font-medium tabular-nums text-white/80">
-              {activeIndex + 1} / {images.length} · Pinch or tap zoom
-            </span>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setZoomed((z) => !z)}
-                aria-label={zoomed ? 'Zoom out' : 'Zoom in'}
-                className="flex h-[44px] w-[44px] items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
-              >
-                {zoomed ? <ZoomOut className="h-5 w-5" /> : <ZoomIn className="h-5 w-5" />}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setLightboxOpen(false);
-                  setZoomed(false);
-                }}
-                aria-label="Close photo viewer"
-                className="flex h-[44px] w-[44px] items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-          </div>
-
+      {/* Full-screen viewer with native pinch-zoom + 2x toggle, in <body> to cover the navigation */}
+      {lightboxOpen &&
+        activeImage &&
+        createPortal(
           <div
-            className="flex flex-1 items-center justify-center overflow-auto p-3 pb-[max(1rem,env(safe-area-inset-bottom))]"
-            style={{ touchAction: 'pinch-zoom pan-x pan-y' }}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Full-screen food photo"
+            className="fixed inset-0 z-50 flex flex-col bg-charcoal/95 text-white"
           >
-            <img
-              src={
-                lightboxRawFallback ? activeImage.url : buildCloudinaryUrl(activeImage.url, 1200)
-              }
-              alt={activeImage.alt}
-              onError={() => {
-                if (!lightboxRawFallback) setLightboxRawFallback(true);
-              }}
-              onClick={() => setZoomed((z) => !z)}
-              className={cn(
-                'max-h-full max-w-full select-none rounded-lg object-contain',
-                zoomed ? 'scale-150 cursor-zoom-out' : 'scale-100 cursor-zoom-in',
-              )}
-            />
-          </div>
-        </div>
-      )}
+            <div className="flex items-center justify-between px-4 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))]">
+              <span className="text-xs font-medium tabular-nums text-white/80">
+                {activeIndex + 1} / {images.length} · Pinch or tap zoom
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setZoomed((z) => !z)}
+                  aria-label={zoomed ? 'Zoom out' : 'Zoom in'}
+                  className="flex h-[44px] w-[44px] items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
+                >
+                  {zoomed ? <ZoomOut className="h-5 w-5" /> : <ZoomIn className="h-5 w-5" />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLightboxOpen(false);
+                    setZoomed(false);
+                  }}
+                  aria-label="Close photo viewer"
+                  className="flex h-[44px] w-[44px] items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+            </div>
+
+            <div
+              className="flex flex-1 items-center justify-center overflow-auto p-3 pb-[max(1rem,env(safe-area-inset-bottom))]"
+              style={{ touchAction: 'pinch-zoom pan-x pan-y' }}
+            >
+              <img
+                src={
+                  lightboxRawFallback ? activeImage.url : buildCloudinaryUrl(activeImage.url, 1200)
+                }
+                alt={activeImage.alt}
+                onError={() => {
+                  if (!lightboxRawFallback) setLightboxRawFallback(true);
+                }}
+                onClick={() => setZoomed((z) => !z)}
+                className={cn(
+                  'max-h-full max-w-full select-none rounded-lg object-contain',
+                  zoomed ? 'scale-150 cursor-zoom-out' : 'scale-100 cursor-zoom-in',
+                )}
+              />
+            </div>
+          </div>,
+          document.body,
+        )}
     </>
   );
 }

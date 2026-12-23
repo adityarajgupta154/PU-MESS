@@ -297,7 +297,10 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
           db.collection('enrollmentAllowlist').doc(enroll),
           {
             enrollmentNumber: enroll,
-            name: typeof row.name === 'string' ? row.name.trim().slice(0, 80) : '',
+            // Without a name, one that was uploaded earlier stays.
+            ...(typeof row.name === 'string' && row.name.trim()
+              ? { name: row.name.trim().slice(0, 80) }
+              : {}),
             uploadedBy: actorUid,
             uploadedAt: FieldValue.serverTimestamp(),
           },

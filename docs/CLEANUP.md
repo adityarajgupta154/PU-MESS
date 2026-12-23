@@ -41,13 +41,6 @@ If any Cloud Function was deployed in the past, `firebase functions:list` shows 
 firebase functions:delete registerFirstYear adminResetFirstYearPassword --region asia-south1
 ```
 
-## Found on the way: admin buttons without a server
+## Found on the way: admin buttons without a server (fixed)
 
-These buttons call Cloud Functions, and those are not deployed. On the live site they can only show an error:
-
-- **Menus:** save or delete a menu, change meal times
-- **Hostels:** switch a hostel on or off
-- **Students:** approve or suspend, upload the allowlist, change a role
-- **Reports:** dismiss
-
-Approving and suspending students and uploading the allowlist also exist under **Approvals**, **Activity**, and **Settings**, which use `/api`. The others would have to move to `/api`. That is possible without another Vercel function by adding actions to `api/admin-activity.ts`.
+Saving and deleting menus, changing meal times, switching hostels on or off, changing roles, dismissing reports, and the buttons on the Students page called Cloud Functions that are not deployed. They use `/api/admin-activity` and `/api/admin-approvals` now (D-50).

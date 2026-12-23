@@ -163,3 +163,9 @@
 - The screenshots show made-up students from the emulator data and an illustrated plate.
 - Checked: all seven diagrams render with Mermaid 11 and every local link and image exists.
 - `docs/SECURITY.md` is no longer in git (D-49). No license was added; the owner has not chosen one.
+
+### Admin actions on Vercel
+- Done: every admin button works without Cloud Functions (D-50). The meal time form starts from the saved values, the dishes field starts empty, and deleting a menu asks first. An admin who opens a page of another role is sent to Overview.
+- Bugs fixed on the way: on phones the bottom navigation covered the lowest buttons of every popup, among them "Report photo" and "Delete account"; an allowlist with more than 500 rows was cut off without a message.
+- Tested on local emulators: API 28/28 (14 new), browser tests 24/24 (6 new), rules 23/23, unit 35/35.
+- Not tested: the live site.

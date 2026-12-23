@@ -11,7 +11,12 @@ import {
 } from './_lib/auth.js';
 import { deleteCloudinaryResources, getCloudinaryConfig } from './_lib/cloudinary.js';
 import { getIstDateKey } from './_lib/mealWindow.js';
-import { buildUploaderReviewSummary } from './_lib/review.js';
+import {
+  closeReportsAbout,
+  mayRunAdminAction,
+  moderateComment,
+  runAdminAction,
+} from './_lib/adminActions.js';
 
 interface IdentityRecord {
   uid: string;
@@ -150,16 +155,6 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       return sendJson(res, 401, { error: 'Invalid or expired admin session.' });
     }
 
-    // Strict server-side custom claim enforcement (never trust users/{uid}.role)
-    if (decoded.role !== 'super_admin') {
-      return sendJson(res, 403, { error: 'Super Admin privileges required.' });
-    }
-
-    const allowed = await assertRateLimit('admin_activity_uid', decoded.uid, 120, 3600);
-    if (!allowed) {
-      return sendJson(res, 429, { error: 'Too many admin requests. Please slow down.' });
-    }
-
     const body = parseBody<{
       action?: string;
       commentId?: string;
@@ -168,10 +163,36 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       mode?: string;
       status?: 'suspend' | 'reactivate';
     }>(req);
+    const action = String(body.action ?? 'overview');
+
+    // Strict server-side custom claim enforcement (never trust users/{uid}.role)
+    if (decoded.verificationStatus === 'suspended' || !mayRunAdminAction(decoded.role, action)) {
+      return sendJson(res, 403, { error: 'You do not have permission for this admin action.' });
+    }
+
+    const allowed = await assertRateLimit('admin_activity_uid', decoded.uid, 120, 3600);
+    if (!allowed) {
+      return sendJson(res, 429, { error: 'Too many admin requests. Please slow down.' });
+    }
+
+    const result = await runAdminAction(
+      action,
+      {
+        uid: decoded.uid,
+        role: String(decoded.role),
+        hostelIds: Array.isArray(decoded.hostelIds) ? decoded.hostelIds.map(String) : [],
+      },
+      body,
+    );
+    if (result) return sendJson(res, result.status, result.body);
+
+    // Everything below is for a super_admin only.
+    if (decoded.role !== 'super_admin') {
+      return sendJson(res, 403, { error: 'Super Admin privileges required.' });
+    }
 
     const db = getAdminDb();
     const actorUid = decoded.uid;
-    const action = String(body.action ?? 'overview');
 
     if (action === 'overview') {
       const todayKey = getIstDateKey();
@@ -513,72 +534,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       if (!isSafeDocId(commentId) || !['hide', 'restore', 'delete'].includes(mode)) {
         return sendJson(res, 400, { error: 'Invalid comment moderation request.' });
       }
-      const ref = db.collection('photoComments').doc(commentId);
-      const snap = await ref.get();
-      if (!snap.exists) return sendJson(res, 404, { error: 'Comment not found.' });
-      const data = snap.data()!;
-      const photoId = String(data.photoId ?? '');
-      const slotId = String(data.slotId ?? '');
-
-      if (mode === 'delete') {
-        await ref.delete();
-      } else {
-        await ref.update({
-          status: mode === 'hide' ? 'hidden' : 'visible',
-          updatedAt: FieldValue.serverTimestamp(),
-        });
-      }
-
-      // Keep the canonical review and the dashboard summary in step with the comment.
-      const reviewId = typeof data.reviewId === 'string' ? data.reviewId : '';
-      if (reviewId) {
-        const reviewRef = db.collection('foodReviews').doc(reviewId);
-        if (mode === 'delete') {
-          await reviewRef.delete();
-        } else {
-          await reviewRef
-            .update({
-              status: mode === 'hide' ? 'hidden' : 'visible',
-              updatedAt: FieldValue.serverTimestamp(),
-            })
-            .catch(() => undefined);
-        }
-
-        const menuRef = db.collection('dailyMenus').doc(slotId);
-        const menuSnap = slotId ? await menuRef.get() : null;
-        if (menuSnap?.data()?.activePhotoId === photoId) {
-          await menuRef.update({
-            uploaderReview:
-              mode === 'restore'
-                ? buildUploaderReviewSummary({
-                    taste: Number(data.ratings?.taste ?? 0),
-                    appearance: Number(data.ratings?.appearance ?? 0),
-                    freshness: Number(data.ratings?.freshness ?? 0),
-                    comment: String(data.comment ?? ''),
-                  })
-                : null,
-          });
-        }
-      }
-
-      if (photoId) {
-        const visibleSnap = await db
-          .collection('photoComments')
-          .where('photoId', '==', photoId)
-          .where('status', '==', 'visible')
-          .get();
-        await db
-          .collection('foodImages')
-          .doc(photoId)
-          .update({ commentCount: visibleSnap.size })
-          .catch(() => undefined);
-        if (slotId) {
-          await db
-            .collection('dailyMenus')
-            .doc(slotId)
-            .update({ commentCount: visibleSnap.size })
-            .catch(() => undefined);
-        }
+      if (!(await moderateComment(db, commentId, mode as 'hide' | 'restore' | 'delete'))) {
+        return sendJson(res, 404, { error: 'Comment not found.' });
       }
 
       await writeAuditLog(
@@ -650,6 +607,10 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       if (mode === 'delete' && publicId) {
         await deleteCloudinaryResources(getCloudinaryConfig(), [publicId]).catch(() => undefined);
       }
+
+      await closeReportsAbout(db, photoId, actorUid, mode).catch((err) =>
+        console.error('[api/admin-activity] closing reports failed', err),
+      );
 
       await writeAuditLog(
         actorUid,
