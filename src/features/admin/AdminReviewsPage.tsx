@@ -10,9 +10,10 @@ import {
   StatusBadge,
   useToast,
 } from '@/components/ui';
-import { db } from '@/lib/firebase';
+import { db } from '@/lib/firestore';
 import { callFreeApi } from '@/lib/apiClient';
 import { toSafeAuthError } from '@/features/auth/validators';
+import { PagedList } from './PagedList';
 
 interface AdminPhotoRow {
   id: string;
@@ -91,8 +92,8 @@ export function AdminReviewsPage() {
   }
 
   return (
-    <div className="space-y-3">
-      {rows.map((r) => (
+    <PagedList className="space-y-3" items={rows}>
+      {(r) => (
         <Card key={r.id} variant="flat" className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -117,7 +118,7 @@ export function AdminReviewsPage() {
             </Button>
           )}
         </Card>
-      ))}
-    </div>
+      )}
+    </PagedList>
   );
 }

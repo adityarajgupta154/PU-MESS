@@ -62,7 +62,7 @@ export function StarRating({
   }
 
   return (
-    <div className={cn('flex flex-wrap items-center justify-between gap-2', className)}>
+    <div className={cn('flex flex-wrap items-center justify-between gap-1', className)}>
       <span className="text-sm font-medium text-charcoal">{label}</span>
 
       <div className="flex items-center gap-1">
@@ -79,7 +79,7 @@ export function StarRating({
                 onMouseEnter={() => setHovered(star)}
                 onMouseLeave={() => setHovered(null)}
                 onClick={() => onChange?.(star)}
-                className="flex h-[44px] w-[44px] items-center justify-center rounded-xl hover:bg-amber-soft/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-burgundy"
+                className="flex h-11 w-10 items-center justify-center rounded-xl hover:bg-amber-soft/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-burgundy"
               >
                 <Star
                   aria-hidden="true"

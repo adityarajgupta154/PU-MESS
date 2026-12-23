@@ -1,6 +1,8 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { doc, getDoc } from 'firebase/firestore';
 import { Copy, Save, Trash2 } from 'lucide-react';
-import { Button, Card, Chip, Input, Textarea, useToast } from '@/components/ui';
+import { Button, Card, Chip, Input, Modal, Textarea, useToast } from '@/components/ui';
+import { db } from '@/lib/firestore';
 import { toSafeAuthError } from '@/features/auth/validators';
 import { HOSTEL_SEED_DATA } from '@/features/hostels/hostelData';
 import {
@@ -10,7 +12,7 @@ import {
   getIstDateKey,
 } from '@/features/menu/istTime';
 import type { MealStatus, MealType } from '@/types/domain';
-import { adminSaveMenuFn, adminUpdateMealConfigFn } from './adminCallables';
+import { deleteMenu, saveMenu, updateMealConfig } from './adminApi';
 
 const STATUS_OPTIONS: MealStatus[] = [
   'scheduled',
@@ -26,12 +28,11 @@ export function AdminMenusPage() {
   const [date, setDate] = useState(getIstDateKey());
   const [mealType, setMealType] = useState<MealType>('lunch');
   const [selectedHostels, setSelectedHostels] = useState<string[]>(['shastri-bhawan-a']);
-  const [itemsText, setItemsText] = useState(
-    'Dal Fry, Jeera Rice, Paneer Butter Masala, Phulka Roti',
-  );
+  const [itemsText, setItemsText] = useState('');
   const [status, setStatus] = useState<MealStatus>('available');
   const [officialImageUrl, setOfficialImageUrl] = useState('');
   const [saving, setSaving] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   // Meal timing & disable editor
   const [cfgHostelId, setCfgHostelId] = useState('shastri-bhawan-a');
@@ -40,6 +41,26 @@ export function AdminMenusPage() {
   const [endTime, setEndTime] = useState(DEFAULT_MEAL_TIMES.lunch.endTime);
   const [enabled, setEnabled] = useState(true);
   const [savingCfg, setSavingCfg] = useState(false);
+
+  // Start from what is saved, so changing one field does not reset the others.
+  useEffect(() => {
+    let active = true;
+    setStartTime(DEFAULT_MEAL_TIMES[cfgMealType].startTime);
+    setEndTime(DEFAULT_MEAL_TIMES[cfgMealType].endTime);
+    setEnabled(true);
+    getDoc(doc(db, 'mealConfigs', `${cfgHostelId}_${cfgMealType}`))
+      .then((snap) => {
+        const saved = snap.data();
+        if (!active || !saved) return;
+        if (saved.startTime) setStartTime(String(saved.startTime));
+        if (saved.endTime) setEndTime(String(saved.endTime));
+        setEnabled(saved.enabled !== false);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [cfgHostelId, cfgMealType]);
 
   function toggleHostel(id: string) {
     setSelectedHostels((prev) =>
@@ -61,7 +82,7 @@ export function AdminMenusPage() {
 
     setSaving(true);
     try {
-      const res = await adminSaveMenuFn({
+      const res = await saveMenu({
         date,
         mealType,
         hostelIds: selectedHostels,
@@ -71,10 +92,8 @@ export function AdminMenusPage() {
       });
       showToast({
         tone: 'success',
-        title: `Menu saved (${res.data.count} hostel${res.data.count === 1 ? '' : 's'})`,
-        description: res.data.menuGroupId
-          ? `Shared via menuGroupId ${res.data.menuGroupId}`
-          : undefined,
+        title: `Menu saved (${res.count} hostel${res.count === 1 ? '' : 's'})`,
+        description: res.menuGroupId ? `Shared via menuGroupId ${res.menuGroupId}` : undefined,
       });
     } catch (err) {
       showToast({ tone: 'error', title: 'Save failed', description: toSafeAuthError(err) });
@@ -84,16 +103,15 @@ export function AdminMenusPage() {
   }
 
   async function handleDeleteMenu() {
-    if (selectedHostels.length === 0) return;
+    setConfirmDelete(false);
     setSaving(true);
     try {
-      await adminSaveMenuFn({
-        date,
-        mealType,
-        hostelIds: selectedHostels,
-        action: 'delete',
+      const res = await deleteMenu({ date, mealType, hostelIds: selectedHostels });
+      showToast({
+        tone: 'success',
+        title: `Menu deleted (${res.count} hostel${res.count === 1 ? '' : 's'})`,
+        description: res.photosKept > 0 ? 'Student photos stay visible.' : undefined,
       });
-      showToast({ tone: 'success', title: 'Menu deleted for selected hostel(s)' });
     } catch (err) {
       showToast({ tone: 'error', title: 'Delete failed', description: toSafeAuthError(err) });
     } finally {
@@ -105,7 +123,7 @@ export function AdminMenusPage() {
     event.preventDefault();
     setSavingCfg(true);
     try {
-      await adminUpdateMealConfigFn({
+      await updateMealConfig({
         hostelId: cfgHostelId,
         mealType: cfgMealType,
         startTime,
@@ -215,6 +233,7 @@ export function AdminMenusPage() {
 
           <Textarea
             label="Dishes (comma or newline separated)"
+            placeholder="Dal Fry, Jeera Rice, Phulka Roti"
             value={itemsText}
             onChange={(e) => setItemsText(e.target.value)}
             helperText="Displayed on the dashboard card and meal detail page."
@@ -251,13 +270,36 @@ export function AdminMenusPage() {
               variant="danger"
               loading={saving}
               leftIcon={<Trash2 className="h-4 w-4" />}
-              onClick={() => void handleDeleteMenu()}
+              disabled={selectedHostels.length === 0}
+              onClick={() => setConfirmDelete(true)}
             >
               Delete selected
             </Button>
           </div>
         </form>
       </Card>
+
+      <Modal
+        open={confirmDelete}
+        onClose={() => setConfirmDelete(false)}
+        title="Delete this menu?"
+        description={`${MEAL_LABELS[mealType]} on ${date}, ${selectedHostels.length} hostel${selectedHostels.length === 1 ? '' : 's'}`}
+        size="sm"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setConfirmDelete(false)}>
+              Cancel
+            </Button>
+            <Button variant="danger" onClick={() => void handleDeleteMenu()}>
+              Delete menu
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm text-charcoal-muted">
+          The dishes are removed. A student photo of this meal stays visible.
+        </p>
+      </Modal>
 
       {/* Meal timings & temporary disable */}
       <Card>
@@ -287,10 +329,7 @@ export function AdminMenusPage() {
               <select
                 value={cfgMealType}
                 onChange={(e) => {
-                  const next = e.target.value as MealType;
-                  setCfgMealType(next);
-                  setStartTime(DEFAULT_MEAL_TIMES[next].startTime);
-                  setEndTime(DEFAULT_MEAL_TIMES[next].endTime);
+                  setCfgMealType(e.target.value as MealType);
                 }}
                 className="min-h-[44px] rounded-xl border border-charcoal-border bg-white px-3 text-sm"
               >

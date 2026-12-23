@@ -1,95 +1,106 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Timestamp, collection, doc, getDoc, getDocs, query, where } from 'firebase/firestore';
-import {
-  Camera,
-  CheckCircle2,
-  Clock,
-  ImagePlus,
-  ShieldCheck,
-  Trash2,
-  Upload as UploadIcon,
-} from 'lucide-react';
+import { Camera, Clock, ImagePlus, Lock, RotateCcw, ShieldCheck, Star, Trash2 } from 'lucide-react';
 import { Button, Card, Chip, StatusBadge, useToast } from '@/components/ui';
-import { PageMotion } from '@/components/motion/PageMotion';
-import { db } from '@/lib/firebase';
+import { db } from '@/lib/firestore';
 import { env } from '@/lib/env';
 import { callFreeApi } from '@/lib/apiClient';
 import { ROUTES } from '@/lib/constants';
 import { useAuth } from '@/features/auth/AuthContext';
 import { toSafeAuthError } from '@/features/auth/validators';
 import { resolveHostelName } from '@/features/hostels/useHostels';
+import { ReviewFields, type ReviewDraft } from '@/features/reviews/ReviewFields';
+import {
+  EMPTY_REVIEW,
+  getReviewProblem,
+  isReviewStarted,
+  loadReviewDraft,
+  saveReviewDraft,
+} from '@/features/reviews/reviewDraft';
 import {
   MEAL_LABELS,
   MEAL_ORDER,
   buildMenuId,
   formatTimeWindow,
+  getDefaultMeal,
   getIstDateKey,
-  getServingMealInfo,
   isImageVisibleNow,
   isMealWindowOpenNow,
   parseMenuId,
   resolveMealTimes,
 } from '@/features/menu/istTime';
+import { readCachedDashboard } from '@/features/menu/useDailyMenus';
+import { useMinuteClock } from '@/features/menu/useMinuteClock';
 import type { MealConfig, MealType } from '@/types/domain';
 import { compressAndHashImage, formatFileSize, type ProcessedImage } from './imageProcessing';
+import { postPhoto, type PendingUpload, type PostStage } from './postPhoto';
 
-interface SignatureResponse {
-  cloudName: string;
-  apiKey: string;
-  folder: string;
-  timestamp: number;
-  signature: string;
-  allowedFormats: string[];
-  maxBytes: number;
-  slotId: string;
-  mealType: MealType;
-  uploadPreset?: string;
+type UploadStage = 'idle' | 'compressing' | PostStage;
+
+/** The photo is live; what is left is only the review. */
+interface PostedState {
+  photoId: string;
+  menuId: string;
+  /** Set when a review was sent but not saved. */
+  reviewError: string | null;
+  /** False when the server will not accept a review for this meal any more. */
+  canRetry: boolean;
 }
 
-interface RegisterResponse {
-  imageId: string;
-  slotId: string;
-  imageUrl: string;
-  expiresAtMs: number;
-  ttlMinutes: number;
-}
+const STAGE_LABEL: Record<Exclude<UploadStage, 'idle'>, string> = {
+  compressing: 'Preparing photo…',
+  signing: 'Checking the meal slot…',
+  uploading: 'Uploading photo…',
+  saving: 'Saving…',
+};
 
-type UploadStage = 'idle' | 'compressing' | 'signing' | 'uploading' | 'registering' | 'done';
+function FormError({ message }: { message: string }) {
+  return (
+    <div
+      role="alert"
+      className="rounded-xl border border-danger-border bg-danger-soft px-3.5 py-2.5 text-xs font-medium text-danger-text"
+    >
+      {message}
+    </div>
+  );
+}
 
 export function UploadPage() {
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const { profile, isPending } = useAuth();
   const { showToast } = useToast();
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
 
+  useMinuteClock();
   const dateKey = getIstDateKey();
   const hostelId = profile?.hostelId ?? '';
   const hostelName = resolveHostelName(hostelId);
 
-  const [configs, setConfigs] = useState<Partial<Record<MealType, MealConfig>>>({});
+  const [configs, setConfigs] = useState<Partial<Record<MealType, MealConfig>>>(
+    () => readCachedDashboard(hostelId, dateKey)?.configs ?? {},
+  );
   const [slotFilled, setSlotFilled] = useState(false);
   const [slotBanned, setSlotBanned] = useState(false);
   const [checkingSlot, setCheckingSlot] = useState(false);
 
-  const defaultMealType = useMemo<MealType>(() => {
-    const paramMealId = searchParams.get('mealId');
-    if (paramMealId) {
-      const parsed = parseMenuId(paramMealId);
-      if (parsed && parsed.hostelId === hostelId) return parsed.mealType;
-    }
-    const { currentMeal, nextMeal } = getServingMealInfo({});
-    return currentMeal ?? nextMeal ?? 'lunch';
+  const linkedMeal = useMemo<MealType | null>(() => {
+    const parsed = parseMenuId(searchParams.get('mealId') ?? '');
+    return parsed && parsed.hostelId === hostelId ? parsed.mealType : null;
   }, [searchParams, hostelId]);
-
-  const [mealType, setMealType] = useState<MealType>(defaultMealType);
+  const [pickedMeal, setPickedMeal] = useState<MealType | null>(null);
+  const mealType = pickedMeal ?? linkedMeal ?? getDefaultMeal(configs);
   const [processed, setProcessed] = useState<ProcessedImage | null>(null);
   const [stage, setStage] = useState<UploadStage>('idle');
   const [error, setError] = useState<string | null>(null);
-  const [uploadedMenuId, setUploadedMenuId] = useState<string | null>(null);
+  const [posted, setPosted] = useState<PostedState | null>(null);
+  const [draft, setDraft] = useState<ReviewDraft>(EMPTY_REVIEW);
+  const [reviewLocked, setReviewLocked] = useState(false);
+  const pendingUpload = useRef<PendingUpload | null>(null);
 
-  const activeMenuId = buildMenuId(dateKey, hostelId, mealType);
+  const activeMenuId = posted?.menuId ?? buildMenuId(dateKey, hostelId, mealType);
   const times = resolveMealTimes(configs, mealType);
   const windowOpen = env.bypassMealWindow || isMealWindowOpenNow(configs, mealType);
 
@@ -126,9 +137,7 @@ export function UploadPage() {
         return;
       }
       const sd = slotSnap.data();
-      const hidden = Array.isArray(sd.hiddenUploaderUids)
-        ? sd.hiddenUploaderUids.map(String)
-        : [];
+      const hidden = Array.isArray(sd.hiddenUploaderUids) ? sd.hiddenUploaderUids.map(String) : [];
       setSlotBanned(hidden.includes(profile.uid));
 
       const activePhotoId = typeof sd.activePhotoId === 'string' ? sd.activePhotoId : null;
@@ -158,6 +167,39 @@ export function UploadPage() {
     void checkSlotStatus();
   }, [checkSlotStatus]);
 
+  // Bring back an unsent draft, else the review this student already wrote for the meal.
+  useEffect(() => {
+    const saved = loadReviewDraft(activeMenuId);
+    setDraft(saved ?? EMPTY_REVIEW);
+    setReviewLocked(false);
+    if (!profile?.uid || !hostelId || isPending) return;
+
+    let active = true;
+    getDoc(doc(db, 'foodReviews', `${profile.uid}_${activeMenuId}`))
+      .then((snap) => {
+        if (!active || !snap.exists()) return;
+        const d = snap.data();
+        const editableUntilMs =
+          d.editableUntil instanceof Timestamp ? d.editableUntil.toMillis() : 0;
+        if (d.status === 'hidden' || editableUntilMs <= Date.now()) {
+          setReviewLocked(true);
+          return;
+        }
+        const existing: ReviewDraft = {
+          taste: Number(d.taste ?? 0),
+          appearance: Number(d.appearance ?? 0),
+          freshness: Number(d.freshness ?? 0),
+          comment: String(d.comment ?? ''),
+        };
+        setDraft((current) => (isReviewStarted(current) ? current : existing));
+      })
+      // Rules refuse reads of a review that does not exist, which is the usual case here.
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [activeMenuId, hostelId, isPending, profile?.uid]);
+
   useEffect(() => {
     return () => {
       if (processed?.previewUrl) URL.revokeObjectURL(processed.previewUrl);
@@ -173,7 +215,6 @@ export function UploadPage() {
     setError(null);
     setStage('compressing');
     try {
-      if (processed?.previewUrl) URL.revokeObjectURL(processed.previewUrl);
       const result = await compressAndHashImage(file);
       setProcessed(result);
       setStage('idle');
@@ -184,7 +225,6 @@ export function UploadPage() {
   }
 
   function clearPhoto() {
-    if (processed?.previewUrl) URL.revokeObjectURL(processed.previewUrl);
     setProcessed(null);
     setError(null);
     setStage('idle');
@@ -192,115 +232,102 @@ export function UploadPage() {
     if (galleryInputRef.current) galleryInputRef.current.value = '';
   }
 
-  async function handleUpload() {
-    if (!processed || !hostelId) return;
-    setError(null);
+  function updateDraft(next: ReviewDraft) {
+    setDraft(next);
+    saveReviewDraft(posted?.menuId ?? activeMenuId, next);
+  }
+
+  function finish(menuId: string, title: string) {
+    saveReviewDraft(menuId, null);
+    showToast({
+      tone: 'success',
+      title,
+      description: 'The photo is removed automatically after 72 hours.',
+    });
+    navigate(`/menu/${menuId}`);
+  }
+
+  async function handlePost(withReview: boolean) {
+    if (!processed || !hostelId || isBusy) return;
+    const problem = withReview ? getReviewProblem(draft) : null;
+    setError(problem);
+    if (problem) return;
 
     try {
-      setStage('signing');
-      const sig = await callFreeApi<SignatureResponse>('/api/sign-upload', { mealType });
-
-      setStage('uploading');
-      const form = new FormData();
-      form.append('file', processed.blob, 'mess-food.jpg');
-      form.append('api_key', sig.apiKey);
-      form.append('timestamp', String(sig.timestamp));
-      form.append('signature', sig.signature);
-      form.append('folder', sig.folder);
-      form.append('allowed_formats', sig.allowedFormats.join(','));
-      if (sig.uploadPreset) form.append('upload_preset', sig.uploadPreset);
-
-      const uploadRes = await fetch(
-        `https://api.cloudinary.com/v1_1/${encodeURIComponent(sig.cloudName)}/image/upload`,
-        { method: 'POST', body: form },
-      );
-
-      if (!uploadRes.ok) {
-        const bodyText = await uploadRes.text().catch(() => '');
-        let detail = bodyText.slice(0, 140);
-        try {
-          const parsed = JSON.parse(bodyText) as { error?: { message?: string } };
-          if (parsed?.error?.message) detail = parsed.error.message;
-        } catch {
-          // keep short plain text snippet
-        }
-        throw Object.assign(
-          new Error(`Cloudinary upload failed (${uploadRes.status}): ${detail || 'Rejected'}`),
-          { code: 'functions/failed-precondition' },
-        );
-      }
-
-      const uploadedJson = (await uploadRes.json()) as { public_id?: string };
-      if (!uploadedJson.public_id) {
-        throw Object.assign(new Error('Cloudinary did not return an asset ID.'), {
-          code: 'functions/internal',
-        });
-      }
-
-      setStage('registering');
-      const registered = await callFreeApi<RegisterResponse>('/api/register-image', {
-        mealType: sig.mealType,
-        publicId: uploadedJson.public_id,
-        sha256: processed.sha256,
-        dHash: processed.dHash,
+      const result = await postPhoto({
+        photo: processed,
+        mealType,
+        review: withReview ? draft : null,
+        pending: pendingUpload,
+        onStage: setStage,
       });
-
-      setStage('done');
-      setUploadedMenuId(registered.slotId);
-      setSlotFilled(true);
-      showToast({
-        tone: 'success',
-        title: 'Photo uploaded',
-        description: 'It will be removed automatically after 72 hours.',
+      if (result.review?.saved || (!result.review && reviewLocked)) {
+        finish(result.slotId, result.review ? 'Photo and review posted' : 'Photo posted');
+        return;
+      }
+      setPosted({
+        photoId: result.imageId,
+        menuId: result.slotId,
+        reviewError: result.review?.error ?? null,
+        canRetry: !result.review || result.review.code === 'retry',
       });
     } catch (err) {
-      setStage('idle');
-      const message = toSafeAuthError(err, 'Could not upload photo. Please try again.');
-      setError(message);
+      setError(toSafeAuthError(err, 'Could not post the photo. Please try again.'));
       if ((err as { code?: string })?.code === 'functions/already-exists') {
-        setSlotFilled(true);
+        void checkSlotStatus();
       }
+    } finally {
+      setStage('idle');
     }
   }
 
-  const isBusy =
-    stage === 'compressing' ||
-    stage === 'signing' ||
-    stage === 'uploading' ||
-    stage === 'registering';
-  const stageLabel: Record<UploadStage, string> = {
-    idle: 'Upload food photo',
-    compressing: 'Compressing & stripping location…',
-    signing: 'Checking meal window & slot…',
-    uploading: 'Uploading photo…',
-    registering: 'Claiming slot & setting 72h expiry…',
-    done: 'Uploaded!',
-  };
+  async function handleSaveReview() {
+    if (!posted || isBusy) return;
+    const problem = getReviewProblem(draft);
+    setError(problem);
+    if (problem) return;
+
+    setStage('saving');
+    try {
+      await callFreeApi('/api/comment-photo', { photoId: posted.photoId, review: draft });
+      finish(posted.menuId, 'Review posted');
+    } catch (err) {
+      setPosted({
+        ...posted,
+        reviewError: toSafeAuthError(err, 'Something went wrong. Please try again.'),
+      });
+    } finally {
+      setStage('idle');
+    }
+  }
+
+  const isBusy = stage !== 'idle';
+  const canPost = Boolean(processed) && windowOpen && !slotFilled && !slotBanned;
 
   if (isPending) {
     return (
-      <PageMotion className="mx-auto max-w-2xl space-y-4 py-6">
+      <div className="mx-auto max-w-2xl space-y-4 py-6">
         <Card className="space-y-3 text-center">
           <h1 className="font-serif text-2xl font-semibold text-charcoal">
             Waiting for admin approval
           </h1>
           <p className="text-sm text-charcoal-muted">
-            You can browse menus and photos right now, but uploading photos is locked until an
-            admin approves your enrollment number.
+            You can browse menus and photos right now, but uploading photos is locked until an admin
+            approves your enrollment number.
           </p>
           <Link to={ROUTES.dashboard}>
             <Button variant="primary">Back to today’s meals</Button>
           </Link>
         </Card>
-      </PageMotion>
+      </div>
     );
   }
 
   return (
-    <PageMotion className="mx-auto max-w-2xl space-y-6">
+    <div className="mx-auto max-w-2xl space-y-6">
       <header className="space-y-1.5">
         <h1 className="font-serif text-3xl font-semibold tracking-[-0.02em] text-charcoal sm:text-4xl">
-          Upload food photo
+          Post food photo and review
         </h1>
         <p className="text-sm text-charcoal-muted">
           One photo per meal for <strong className="text-charcoal">{hostelName}</strong> ·{' '}
@@ -315,9 +342,9 @@ export function UploadPage() {
             <Chip
               key={m}
               selected={mealType === m}
-              disabled={isBusy}
+              disabled={isBusy || Boolean(posted)}
               onClick={() => {
-                setMealType(m);
+                setPickedMeal(m);
                 setError(null);
               }}
             >
@@ -326,7 +353,10 @@ export function UploadPage() {
           ))}
         </div>
         <p className="text-xs tabular-nums text-charcoal-muted">
-          Allowed window: <strong className="text-charcoal">{formatTimeWindow(times.startTime, times.endTime)} IST</strong>
+          Allowed window:{' '}
+          <strong className="text-charcoal">
+            {formatTimeWindow(times.startTime, times.endTime)} IST
+          </strong>
           {env.bypassMealWindow
             ? ' · Bypassed for testing'
             : windowOpen
@@ -348,19 +378,69 @@ export function UploadPage() {
         </ul>
       </Card>
 
-      {stage === 'done' && uploadedMenuId ? (
-        <Card className="space-y-4 text-center">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-sage-soft text-sage">
-            <CheckCircle2 className="h-7 w-7" aria-hidden="true" />
-          </div>
-          <h2 className="font-serif text-2xl font-semibold text-charcoal">Photo shared!</h2>
-          <p className="text-sm text-charcoal-muted">
-            Your plate photo is live for {hostelName}. Students can now vote Like/Dislike and comment.
-          </p>
-          <div className="flex flex-wrap justify-center gap-3">
-            <Link to={`/menu/${uploadedMenuId}`}>
-              <Button variant="primary">View meal page</Button>
-            </Link>
+      {posted ? (
+        <Card className="space-y-4">
+          {processed && (
+            <img
+              src={processed.previewUrl}
+              alt="Your posted mess food"
+              width={processed.width}
+              height={processed.height}
+              className="aspect-[16/10] w-full rounded-card bg-cream-deep object-cover"
+            />
+          )}
+          {posted.reviewError ? (
+            <div
+              role="alert"
+              className="space-y-1 rounded-xl border border-warning-border bg-warning-soft px-3.5 py-2.5 text-sm text-warning-text"
+            >
+              <p className="font-semibold">
+                {posted.canRetry
+                  ? 'Photo saved. Review not saved, tap Retry.'
+                  : 'Photo saved. Review not saved.'}
+              </p>
+              <p className="text-xs">{posted.reviewError}</p>
+            </div>
+          ) : (
+            <div role="status" className="space-y-1">
+              <h2 className="font-serif text-xl font-semibold text-charcoal">Photo posted</h2>
+              <p className="text-sm text-charcoal-muted">
+                Add your review now, or open the meal page and add it later.
+              </p>
+            </div>
+          )}
+
+          {posted.canRetry && (
+            <ReviewFields value={draft} onChange={updateDraft} disabled={isBusy} />
+          )}
+          {error && <FormError message={error} />}
+          <div className="flex flex-col gap-2">
+            {posted.canRetry && (
+              <Button
+                size="lg"
+                fullWidth
+                loading={isBusy}
+                leftIcon={
+                  posted.reviewError ? (
+                    <RotateCcw className="h-4 w-4" />
+                  ) : (
+                    <Star className="h-4 w-4" />
+                  )
+                }
+                onClick={() => void handleSaveReview()}
+              >
+                {posted.reviewError ? 'Retry' : 'Post review'}
+              </Button>
+            )}
+            <Button
+              variant={posted.canRetry ? 'ghost' : 'primary'}
+              size="lg"
+              fullWidth
+              disabled={isBusy}
+              onClick={() => navigate(`/menu/${posted.menuId}`)}
+            >
+              Open meal page
+            </Button>
           </div>
         </Card>
       ) : slotFilled && !checkingSlot ? (
@@ -379,7 +459,9 @@ export function UploadPage() {
         </Card>
       ) : slotBanned && !checkingSlot ? (
         <Card className="space-y-3 text-center">
-          <h2 className="font-serif text-xl font-semibold text-charcoal">Upload disabled for this slot</h2>
+          <h2 className="font-serif text-xl font-semibold text-charcoal">
+            Upload disabled for this slot
+          </h2>
           <p className="text-sm text-charcoal-muted">
             Your previous photo for this meal was hidden, so you cannot upload again for this slot.
           </p>
@@ -514,25 +596,60 @@ export function UploadPage() {
             </div>
           )}
 
-          {error && (
-            <div
-              role="alert"
-              className="rounded-xl border border-danger-border bg-danger-soft px-3.5 py-2.5 text-xs font-medium text-danger-text"
-            >
-              {error}
-            </div>
-          )}
-
-          <Button
-            size="lg"
-            fullWidth
-            disabled={!processed || !windowOpen || slotFilled || slotBanned}
-            loading={isBusy}
-            leftIcon={<UploadIcon className="h-4 w-4" />}
-            onClick={() => void handleUpload()}
+          <section
+            aria-labelledby="review-heading"
+            className="space-y-3 border-t border-cream-border pt-5"
           >
-            {stageLabel[stage]}
-          </Button>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 id="review-heading" className="font-serif text-xl font-semibold text-charcoal">
+                Your review
+              </h2>
+              <StatusBadge
+                tone="neutral"
+                icon={reviewLocked ? <Lock className="h-3.5 w-3.5" /> : undefined}
+              >
+                {reviewLocked ? 'Already reviewed' : 'Optional'}
+              </StatusBadge>
+            </div>
+            {reviewLocked ? (
+              <p className="text-sm text-charcoal-muted">
+                You already reviewed this meal. Reviews can only be edited for 30 minutes after
+                posting.
+              </p>
+            ) : (
+              <ReviewFields value={draft} onChange={updateDraft} disabled={isBusy} />
+            )}
+          </section>
+
+          {error && <FormError message={error} />}
+
+          <div className="flex flex-col gap-2">
+            <Button
+              size="lg"
+              fullWidth
+              disabled={!canPost}
+              loading={isBusy}
+              leftIcon={<Camera className="h-4 w-4" />}
+              onClick={() => void handlePost(!reviewLocked)}
+            >
+              {stage !== 'idle'
+                ? STAGE_LABEL[stage]
+                : reviewLocked
+                  ? 'Post photo'
+                  : 'Post photo and review'}
+            </Button>
+            {!reviewLocked && (
+              <Button
+                variant="ghost"
+                size="lg"
+                fullWidth
+                disabled={!canPost || isBusy}
+                onClick={() => void handlePost(false)}
+              >
+                Skip review for now
+              </Button>
+            )}
+          </div>
 
           <p className="text-center text-xs text-charcoal-subtle">
             Uploads are signed server-side and rate-limited (5 photos per student per day).
@@ -543,6 +660,6 @@ export function UploadPage() {
           </p>
         </Card>
       )}
-    </PageMotion>
+    </div>
   );
 }

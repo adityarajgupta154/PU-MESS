@@ -1,12 +1,19 @@
-import { useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { Bell } from 'lucide-react';
-import { APP_DISCLAIMER, APP_NAME, ROUTES } from '@/lib/constants';
+import { APP_DISCLAIMER, ROUTES } from '@/lib/constants';
+import { Logo } from '@/components/common/Logo';
 import { env } from '@/lib/env';
 import { cn } from '@/lib/cn';
-import { AnnouncementsModal } from '@/features/notifications/AnnouncementsModal';
+import { preloadStudentPages } from '@/app/pages';
 import { BottomNav } from './BottomNav';
 import { SideNav } from './SideNav';
+
+const AnnouncementsModal = lazy(() =>
+  import('@/features/notifications/AnnouncementsModal').then((m) => ({
+    default: m.AnnouncementsModal,
+  })),
+);
 
 /**
  * Responsive application shell:
@@ -18,10 +25,15 @@ export function AppShell() {
   const { pathname } = useLocation();
   const isDashboard = pathname === ROUTES.dashboard;
 
+  useEffect(preloadStudentPages, []);
+
   return (
     <div className="relative flex min-h-[100dvh] overflow-x-clip bg-[#FCF7F0] text-charcoal">
       {/* Desktop top-left corner burgundy wave accent */}
-      <div className="pointer-events-none fixed inset-0 z-0 hidden overflow-hidden lg:block" aria-hidden="true">
+      <div
+        className="pointer-events-none fixed inset-0 z-0 hidden overflow-hidden lg:block"
+        aria-hidden="true"
+      >
         <svg
           viewBox="0 0 260 80"
           preserveAspectRatio="none"
@@ -32,12 +44,11 @@ export function AppShell() {
       </div>
 
       {/* Desktop full-width sweeping bottom burgundy wave (flows smoothly across sidebar + content) */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 hidden overflow-hidden lg:block" aria-hidden="true">
-        <svg
-          viewBox="0 0 1440 120"
-          preserveAspectRatio="none"
-          className="h-[52px] w-full"
-        >
+      <div
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-20 hidden overflow-hidden lg:block"
+        aria-hidden="true"
+      >
+        <svg viewBox="0 0 1440 120" preserveAspectRatio="none" className="h-[52px] w-full">
           <path
             d="M0,58 C185,18 360,92 585,54 C825,12 1085,78 1440,28 L1440,120 L0,120 Z"
             fill="#8C1B24"
@@ -57,18 +68,12 @@ export function AppShell() {
           <header
             className={cn(
               'sticky top-0 z-20 pt-[env(safe-area-inset-top)] lg:hidden',
-              isDashboard
-                ? 'bg-[#FCF7F0]'
-                : 'border-b border-[#EDE4D8] bg-white',
+              isDashboard ? 'bg-[#FCF7F0]' : 'border-b border-[#EDE4D8] bg-white',
             )}
           >
             <div className="mx-auto flex h-[58px] max-w-5xl items-center justify-between gap-3 px-4">
               <Link to={ROUTES.welcome} className="flex min-w-0 items-center">
-                <img
-                  src="/images/home/pu-mess-logo.png"
-                  alt={APP_NAME}
-                  className="h-11 w-auto shrink-0 object-contain"
-                />
+                <Logo className="h-11 w-auto shrink-0 object-contain" />
               </Link>
 
               <button
@@ -113,7 +118,11 @@ export function AppShell() {
       </div>
 
       <BottomNav />
-      <AnnouncementsModal open={notifOpen} onClose={() => setNotifOpen(false)} />
+      {notifOpen && (
+        <Suspense fallback={null}>
+          <AnnouncementsModal open onClose={() => setNotifOpen(false)} />
+        </Suspense>
+      )}
     </div>
   );
 }

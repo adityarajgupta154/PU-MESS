@@ -124,3 +124,48 @@
   - Precache size: `1216.24 KiB` → `1172.85 KiB` (even with Firestore persistent local cache added)
 - **Zero-animation proof:** `document.getAnimations({ subtree: true }).length === 0` on `/` and `/login` (390×844 mobile viewport, zero overflow, zero broken images).
 - Note: `npm run test:rules` requires Java JDK 17+ (not installed locally); Firestore rules were untouched. Real Android phone `chrome://inspect`, Slow 4G Lighthouse mobile run, and 5-try median Google login timing require owner verification on device.
+
+
+## Six improvements (branch `feat/six-improvements`, started 2026-12-23)
+
+### Item 1: photo and review in one form
+- Done: one form on `/upload` (also opened from the meal page) with photo, meal, stars, comment, "Post photo and review", and "Skip review for now"; inline review after a photo-only post; Retry that keeps the typed text; drafts survive a page reload; pinned review shows stars; dashboard card shows photo, uploader, and first review line.
+- Bugs fixed on the way: posting a comment no longer reloads the whole meal page into a skeleton; an old meal no longer says its upload window is open; a failed photo change no longer breaks the current preview; being offline is no longer shown as "No photo yet"; empty meal times fall back to the defaults.
+- The rules test that expected pending first-year accounts to be blocked from menus was out of date with D-41 and failed on the emulator. It now checks that they can browse but never write.
+- Tested on local emulators: rules 23/23, API 14/14 (`npm run test:api`), signed-in browser flow at 360 px 5/5 (`npm run test:e2e:emulator`), unit 34/34.
+- Not tested: real Cloudinary uploads and a real phone camera (no access to the live accounts).
+- Owner step: deploy `firestore.rules` (adds `uploaderReview` to the server-only fields).
+
+### Item 2: fast loading and navigation
+- Done: see `docs/PERFORMANCE.md` for before and after numbers. Home page Lighthouse 69 to 99, signed-in first load 10.3 s to 4.6 s, reopening the app 6.3 s to 0.7 s, every section under 100 ms.
+- Bugs fixed on the way: the dashboard date and "Serving now" stay right when the app is left open; the Reviews tab is highlighted; "today's reviews" uses the hostel's own meal times; being offline no longer sends a student to hostel selection; old saved menus are removed.
+- Tested on local emulators: rules 23/23, API 14/14, unit 34/34, signed-in browser tests 10/10 (5 new).
+- Not tested: Google sign-in with a real account, and the live site.
+
+### Item 3: intro curtain
+- Done: curtain with the original logo, once per session, skipped with reduced motion, 4 second limit; burgundy start screen; new maskable icon made from the logo; app icons reduced from 988 KB to 203 KB. The original logo file is unchanged.
+- Measured: curtain gone 1.46 s after opening the page, no layout shift, no long task while it moves. Lighthouse stays at 99, first paint 0.76 s to 0.60 s, LCP 2.11 s to 2.19 s.
+- Tested on local emulators: rules 23/23, API 14/14, unit 35/35, browser tests 13/13 (3 new), and with the real security header from `vercel.json`.
+- Not tested: the start screen of the installed app on a real Android phone.
+
+### Item 4: text slide between home and sign-in
+- Done: slides left going to sign-in and mirrored coming back, including the browser's back button. The sign-in page is on screen within 10 ms of the tap and its fields work during the slide.
+- Bug fixed on the way: pages opened at the previous page's scroll position.
+- Tested on local emulators: rules 23/23, API 14/14, unit 35/35, browser tests 16/16 (3 new).
+
+### Item 5: cleanup and scrolling
+- Done: see `docs/CLEANUP.md`. Published site 5.4 MB to 2.0 MB. A plain "Page not found" screen instead of a list of internal routes. Admin lists show 20 rows at a time.
+- Tested: rules 23/23, API 14/14, unit 35/35, browser tests 18/18 on the emulators, and the public browser tests 10/10. Two of those had been failing since the sign-in page was redesigned and now match it.
+- Found, not changed: several admin buttons call Cloud Functions that are not deployed (`docs/CLEANUP.md`).
+
+### Item 6: README
+- Done: new `README.md` with an animated banner, five phone screenshots, seven Mermaid diagrams, and two animated drawings in `docs/assets`. New `SECURITY.md` for reporting a problem. New command `npm run dev:local` runs the app without any account.
+- The screenshots show made-up students from the emulator data and an illustrated plate.
+- Checked: all seven diagrams render with Mermaid 11 and every local link and image exists.
+- `docs/SECURITY.md` is no longer in git (D-49). No license was added; the owner has not chosen one.
+
+### Admin actions on Vercel
+- Done: every admin button works without Cloud Functions (D-50). The meal time form starts from the saved values, the dishes field starts empty, and deleting a menu asks first. An admin who opens a page of another role is sent to Overview.
+- Bugs fixed on the way: on phones the bottom navigation covered the lowest buttons of every popup, among them "Report photo" and "Delete account"; an allowlist with more than 500 rows was cut off without a message.
+- Tested on local emulators: API 28/28 (14 new), browser tests 24/24 (6 new), rules 23/23, unit 35/35.
+- Not tested: the live site.

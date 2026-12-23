@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Timestamp, collection, getDocs, limit, orderBy, query, where } from 'firebase/firestore';
 import { Bell } from 'lucide-react';
 import { Button, EmptyState, Modal, Skeleton } from '@/components/ui';
-import { db } from '@/lib/firebase';
+import { db } from '@/lib/firestore';
 
 interface AnnouncementItem {
   id: string;

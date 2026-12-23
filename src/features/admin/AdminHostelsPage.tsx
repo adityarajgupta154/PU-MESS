@@ -9,10 +9,10 @@ import {
   StatusBadge,
   useToast,
 } from '@/components/ui';
-import { db } from '@/lib/firebase';
+import { db } from '@/lib/firestore';
 import { toSafeAuthError } from '@/features/auth/validators';
 import type { Hostel } from '@/types/domain';
-import { adminUpdateHostelFn } from './adminCallables';
+import { setHostelActive } from './adminApi';
 
 export function AdminHostelsPage() {
   const { showToast } = useToast();
@@ -51,7 +51,7 @@ export function AdminHostelsPage() {
   async function toggleActive(hostel: Hostel) {
     setBusyId(hostel.id);
     try {
-      await adminUpdateHostelFn({ hostelId: hostel.id, active: !hostel.active });
+      await setHostelActive(hostel.id, !hostel.active);
       showToast({
         tone: 'success',
         title: `${hostel.name} ${hostel.active ? 'disabled' : 'enabled'}`,

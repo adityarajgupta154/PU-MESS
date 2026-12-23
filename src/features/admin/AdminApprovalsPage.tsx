@@ -13,6 +13,7 @@ import {
 import { callFreeApi } from '@/lib/apiClient';
 import { toSafeAuthError } from '@/features/auth/validators';
 import { resolveHostelName } from '@/features/hostels/useHostels';
+import { PagedList } from './PagedList';
 
 interface PendingRow {
   uid: string;
@@ -123,7 +124,8 @@ export function AdminApprovalsPage() {
             {alerts.map((a) => (
               <li key={a.id}>
                 Enrollment <strong className="text-charcoal">{a.enrollmentNumber}</strong> tried by{' '}
-                <code>{a.attemptedByUid}</code> (already linked to <code>{a.existingOwnerUid}</code>)
+                <code>{a.attemptedByUid}</code> (already linked to <code>{a.existingOwnerUid}</code>
+                )
               </li>
             ))}
           </ul>
@@ -152,9 +154,13 @@ export function AdminApprovalsPage() {
           description="New first-year Google accounts waiting for enrollment verification will appear here."
         />
       ) : (
-        <div className="space-y-3">
-          {pending.map((row) => (
-            <Card key={row.uid} variant="flat" className="flex flex-wrap items-center justify-between gap-3">
+        <PagedList className="space-y-3" items={pending}>
+          {(row) => (
+            <Card
+              key={row.uid}
+              variant="flat"
+              className="flex flex-wrap items-center justify-between gap-3"
+            >
               <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-3">
                 <input
                   type="checkbox"
@@ -205,8 +211,8 @@ export function AdminApprovalsPage() {
                 </Button>
               </div>
             </Card>
-          ))}
-        </div>
+          )}
+        </PagedList>
       )}
     </div>
   );

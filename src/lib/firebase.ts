@@ -1,69 +1,45 @@
 import { getApp, getApps, initializeApp, type FirebaseApp } from 'firebase/app';
-import { initializeAppCheck, ReCaptchaEnterpriseProvider, type AppCheck } from 'firebase/app-check';
 import {
   browserLocalPersistence,
+  browserSessionPersistence,
   connectAuthEmulator,
   getAuth,
+  indexedDBLocalPersistence,
+  initializeAuth,
   setPersistence,
   type Auth,
 } from 'firebase/auth';
-import {
-  connectFirestoreEmulator,
-  initializeFirestore,
-  persistentLocalCache,
-  persistentSingleTabManager,
-  type Firestore,
-} from 'firebase/firestore';
-import { connectFunctionsEmulator, getFunctions, type Functions } from 'firebase/functions';
+import { hasCachedProfile } from './profileCache';
 import { env } from './env';
 
-let emulatorsConnected = false;
+// Firestore, Functions and App Check live in ./firestore, ./functions and ./appCheck, so pages
+// that only need the sign-in state do not download them.
 
 export const firebaseApp: FirebaseApp =
   getApps().length > 0 ? getApp() : initializeApp(env.firebase);
 
-export const auth: Auth = getAuth(firebaseApp);
-// Use auto-detected long polling + persistent local cache so Firestore never stalls
-// indefinitely on mobile WebChannel/5G/campus Wi-Fi or inside installed Android PWAs.
-export const db: Firestore = initializeFirestore(firebaseApp, {
-  experimentalAutoDetectLongPolling: true,
-  localCache: persistentLocalCache({
-    tabManager: persistentSingleTabManager({}),
-  }),
-});
-export const functions: Functions = getFunctions(firebaseApp, env.functionsRegion);
-
-// Keep sessions signed in inside installed standalone PWAs (Android Chrome / iOS Safari).
-if (typeof window !== 'undefined') {
-  void setPersistence(auth, browserLocalPersistence).catch(() => undefined);
-}
-
-if (env.useEmulators && !emulatorsConnected) {
-  connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
-  connectFirestoreEmulator(db, '127.0.0.1', 8080);
-  connectFunctionsEmulator(functions, '127.0.0.1', 5001);
-  emulatorsConnected = true;
-}
-
 /**
- * Firebase App Check placeholder (wired fully in Task 3 / production deploy).
- * Only initializes when a public reCAPTCHA site key is provided.
+ * True when this page started for a student who was already signed in.
+ *
+ * `getAuth()` prepares Google sign-in on phones: it downloads Google scripts and an iframe before
+ * it reports the signed-in user. A returning student does not need them, so that step is skipped.
  */
-function initAppCheckIfConfigured(): AppCheck | null {
-  if (typeof window === 'undefined') return null;
+export const startedSignedIn = hasCachedProfile();
 
-  if (env.appCheckDebugToken && import.meta.env.DEV) {
-    (self as unknown as Record<string, unknown>).FIREBASE_APPCHECK_DEBUG_TOKEN = true;
+function createAuth(): Auth {
+  if (startedSignedIn) {
+    return initializeAuth(firebaseApp, {
+      persistence: [browserLocalPersistence, indexedDBLocalPersistence, browserSessionPersistence],
+    });
   }
-
-  if (!env.appCheckSiteKey) {
-    return null;
-  }
-
-  return initializeAppCheck(firebaseApp, {
-    provider: new ReCaptchaEnterpriseProvider(env.appCheckSiteKey),
-    isTokenAutoRefreshEnabled: true,
-  });
+  const instance = getAuth(firebaseApp);
+  // Keep sessions signed in inside installed standalone PWAs (Android Chrome / iOS Safari).
+  void setPersistence(instance, browserLocalPersistence).catch(() => undefined);
+  return instance;
 }
 
-export const appCheck: AppCheck | null = initAppCheckIfConfigured();
+export const auth: Auth = createAuth();
+
+if (env.useEmulators) {
+  connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+}

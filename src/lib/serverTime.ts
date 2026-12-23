@@ -7,7 +7,7 @@ const MAX_OFFSET_SANITY_MS = 30 * 24 * 60 * 60 * 1000;
 let serverOffsetMs = 0;
 let synced = false;
 
-export function syncServerTime(serverTimeMs: number): void {
+function syncServerTime(serverTimeMs: number): void {
   if (!Number.isFinite(serverTimeMs) || serverTimeMs <= 0) return;
   const offset = serverTimeMs - Date.now();
   if (Math.abs(offset) > MAX_OFFSET_SANITY_MS) return;

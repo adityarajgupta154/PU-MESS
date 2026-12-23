@@ -101,7 +101,9 @@ export function VoteReactionBar({
       <div className={cn('space-y-1', className)}>
         {bar}
         <p className="text-[11px] font-medium tabular-nums text-charcoal-muted">
-          {total === 0 ? 'No votes yet' : `${likePercent}% liked, ${total} vote${total === 1 ? '' : 's'}`}
+          {total === 0
+            ? 'No votes yet'
+            : `${likePercent}% liked, ${total} vote${total === 1 ? '' : 's'}`}
         </p>
       </div>
     );
@@ -119,8 +121,8 @@ export function VoteReactionBar({
               'No votes yet, be the first'
             ) : (
               <>
-                <span className="font-semibold text-sage-text">{likePercent}% liked</span>,{' '}
-                {total} vote{total === 1 ? '' : 's'}
+                <span className="font-semibold text-sage-text">{likePercent}% liked</span>, {total}{' '}
+                vote{total === 1 ? '' : 's'}
               </>
             )}
           </p>

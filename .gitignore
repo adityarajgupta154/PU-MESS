@@ -5,6 +5,7 @@ functions/node_modules/
 # Build outputs
 dist/
 dist-ssr/
+dist-emulator/
 functions/lib/
 
 # Environment variables & secrets (NEVER commit)
@@ -44,3 +45,8 @@ Thumbs.db
 .env*
 
 AUDIT.md
+
+# Internal lists of security findings
+/AUDIT.md
+/docs/AUDIT.md
+/docs/SECURITY.md

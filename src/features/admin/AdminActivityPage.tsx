@@ -1,14 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  Ban,
-  CheckCircle2,
-  Download,
-  Eye,
-  EyeOff,
-  Search,
-  Trash2,
-} from 'lucide-react';
+import { Ban, CheckCircle2, Download, Eye, EyeOff, Search, Trash2 } from 'lucide-react';
 import {
   Button,
   Card,
@@ -303,7 +295,10 @@ export function AdminActivityPage() {
     setBusyId(commentId);
     try {
       await callFreeApi('/api/admin-activity', { action: 'moderate_comment', commentId, mode });
-      showToast({ tone: 'success', title: `Comment ${mode === 'delete' ? 'deleted' : `${mode}d`}` });
+      showToast({
+        tone: 'success',
+        title: `Comment ${mode === 'delete' ? 'deleted' : `${mode}d`}`,
+      });
       await loadTab('comments');
     } catch (err) {
       showToast({ tone: 'error', title: 'Action failed', description: toSafeAuthError(err) });
@@ -368,7 +363,20 @@ export function AdminActivityPage() {
     } else if (tab === 'photos') {
       downloadCsv(
         'pu-mess-photos.csv',
-        ['Uploaded', 'Expires', 'Uploader', 'Email', 'Enrollment', 'Hostel', 'Meal', 'Likes', 'Dislikes', 'Reports', 'Status', 'URL'],
+        [
+          'Uploaded',
+          'Expires',
+          'Uploader',
+          'Email',
+          'Enrollment',
+          'Hostel',
+          'Meal',
+          'Likes',
+          'Dislikes',
+          'Reports',
+          'Status',
+          'URL',
+        ],
         filteredPhotos.map((p) => [
           new Date(p.uploadedAtMs).toISOString(),
           new Date(p.expiresAtMs).toISOString(),
@@ -402,7 +410,20 @@ export function AdminActivityPage() {
     } else {
       downloadCsv(
         'pu-mess-students.csv',
-        ['UID', 'Nickname', 'Name', 'Email', 'Enrollment', 'Hostel', 'Status', 'Comments', 'Photos', 'Votes', 'Reports', 'Last Active'],
+        [
+          'UID',
+          'Nickname',
+          'Name',
+          'Email',
+          'Enrollment',
+          'Hostel',
+          'Status',
+          'Comments',
+          'Photos',
+          'Votes',
+          'Reports',
+          'Last Active',
+        ],
         filteredStudents.map((s) => [
           s.uid,
           s.nickname,
@@ -619,7 +640,8 @@ export function AdminActivityPage() {
                       )}
                     </div>
                     <p className="text-xs text-charcoal-subtle">
-                      {resolveHostelName(c.hostelId)} · {c.mealType} · {formatDateTime(c.createdAtMs)}
+                      {resolveHostelName(c.hostelId)} · {c.mealType} ·{' '}
+                      {formatDateTime(c.createdAtMs)}
                     </p>
                   </div>
                   <StatusBadge tone={c.status === 'visible' ? 'sage' : 'danger'}>
@@ -701,7 +723,9 @@ export function AdminActivityPage() {
                       <p className="text-xs text-charcoal-subtle">
                         {resolveHostelName(p.hostelId)} · {p.mealType} ·{' '}
                         {formatDateTime(p.uploadedAtMs)} ·{' '}
-                        <strong className="text-charcoal">{formatExpiryCountdown(p.expiresAtMs)}</strong>
+                        <strong className="text-charcoal">
+                          {formatExpiryCountdown(p.expiresAtMs)}
+                        </strong>
                       </p>
                     </div>
                     <StatusBadge tone={p.status === 'active' ? 'sage' : 'danger'}>
@@ -740,7 +764,11 @@ export function AdminActivityPage() {
 
           {tab === 'votes' &&
             filteredVotes.slice(sliceStart, sliceStart + PAGE_SIZE).map((v) => (
-              <Card key={v.id} variant="flat" className="flex flex-wrap items-center justify-between gap-3">
+              <Card
+                key={v.id}
+                variant="flat"
+                className="flex flex-wrap items-center justify-between gap-3"
+              >
                 <div className="flex min-w-0 items-center gap-3">
                   {v.imageUrl && (
                     <AdminPhotoThumb
@@ -767,7 +795,8 @@ export function AdminActivityPage() {
                       )}
                     </div>
                     <p className="text-xs text-charcoal-subtle">
-                      {resolveHostelName(v.hostelId)} · {v.mealType} · {formatDateTime(v.updatedAtMs)}
+                      {resolveHostelName(v.hostelId)} · {v.mealType} ·{' '}
+                      {formatDateTime(v.updatedAtMs)}
                     </p>
                   </div>
                 </div>
@@ -777,7 +806,11 @@ export function AdminActivityPage() {
 
           {tab === 'students' &&
             filteredStudents.slice(sliceStart, sliceStart + PAGE_SIZE).map((s) => (
-              <Card key={s.uid} variant="flat" className="flex flex-wrap items-center justify-between gap-3">
+              <Card
+                key={s.uid}
+                variant="flat"
+                className="flex flex-wrap items-center justify-between gap-3"
+              >
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2 text-sm">
                     <Link
@@ -811,7 +844,9 @@ export function AdminActivityPage() {
                 </div>
                 <Button
                   size="sm"
-                  variant={s.disabled || s.verificationStatus === 'suspended' ? 'secondary' : 'danger'}
+                  variant={
+                    s.disabled || s.verificationStatus === 'suspended' ? 'secondary' : 'danger'
+                  }
                   loading={busyId === s.uid}
                   leftIcon={
                     s.disabled || s.verificationStatus === 'suspended' ? (

@@ -74,10 +74,6 @@ const config: Config = {
       boxShadow: {
         card: '0 2px 10px -2px rgba(41, 39, 36, 0.06), 0 1px 3px -1px rgba(41, 39, 36, 0.04)',
         elevated: '0 8px 24px -6px rgba(41, 39, 36, 0.12), 0 2px 6px -2px rgba(41, 39, 36, 0.06)',
-        nav: '0 -2px 12px -2px rgba(41, 39, 36, 0.06)',
-      },
-      transitionTimingFunction: {
-        editorial: 'cubic-bezier(0.22, 1, 0.36, 1)',
       },
     },
   },

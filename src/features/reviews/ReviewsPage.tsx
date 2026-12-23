@@ -1,6 +1,7 @@
 import { Navigate, useParams } from 'react-router-dom';
 import { useAuth } from '@/features/auth/AuthContext';
-import { buildMenuId, getIstDateKey, getServingMealInfo } from '@/features/menu/istTime';
+import { buildMenuId, getDefaultMeal, getIstDateKey } from '@/features/menu/istTime';
+import { readCachedDashboard } from '@/features/menu/useDailyMenus';
 import { MealDetailPage } from './MealDetailPage';
 
 /**
@@ -12,9 +13,9 @@ export function ReviewsPage() {
   const { profile } = useAuth();
 
   if (mealId === 'today' && profile?.hostelId) {
-    const { currentMeal, nextMeal } = getServingMealInfo({});
-    const targetMeal = currentMeal ?? nextMeal ?? 'lunch';
-    const resolvedId = buildMenuId(getIstDateKey(), profile.hostelId, targetMeal);
+    const today = getIstDateKey();
+    const configs = readCachedDashboard(profile.hostelId, today)?.configs ?? {};
+    const resolvedId = buildMenuId(today, profile.hostelId, getDefaultMeal(configs));
     return <Navigate to={`/reviews/${resolvedId}`} replace />;
   }
 

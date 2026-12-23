@@ -1,7 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Building2 } from 'lucide-react';
 import { Card } from '@/components/ui';
-import { PageMotion } from '@/components/motion/PageMotion';
 import { ROUTES } from '@/lib/constants';
 import { useAuth } from '@/features/auth/AuthContext';
 import type { HostelCategory } from '@/types/domain';
@@ -37,7 +36,7 @@ export function SelectCategoryPage() {
   }
 
   return (
-    <PageMotion className="mx-auto flex min-h-[calc(100vh-6rem)] max-w-2xl flex-col justify-center py-6">
+    <div className="mx-auto flex min-h-[calc(100vh-6rem)] max-w-2xl flex-col justify-center py-6">
       {hasExistingHostel && (
         <Link
           to={ROUTES.settings}
@@ -91,16 +90,13 @@ export function SelectCategoryPage() {
 
                 <div className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-burgundy">
                   <span>View hostels</span>
-                  <ArrowRight
-                    className="h-4 w-4"
-                    aria-hidden="true"
-                  />
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </div>
               </Card>
             </button>
           </div>
         ))}
       </div>
-    </PageMotion>
+    </div>
   );
 }

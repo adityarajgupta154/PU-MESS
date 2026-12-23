@@ -11,7 +11,6 @@ import {
   StatusBadge,
   useToast,
 } from '@/components/ui';
-import { PageMotion } from '@/components/motion/PageMotion';
 import { ROUTES } from '@/lib/constants';
 import { cn } from '@/lib/cn';
 import { useAuth } from '@/features/auth/AuthContext';
@@ -105,7 +104,7 @@ export function SelectHostelPage() {
   }
 
   return (
-    <PageMotion className="mx-auto max-w-2xl space-y-5 pb-28 pt-2">
+    <div className="mx-auto max-w-2xl space-y-5 pb-28 pt-2">
       <Link
         to={ROUTES.selectCategory}
         className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-2 text-sm font-medium text-charcoal-muted hover:text-burgundy"
@@ -234,6 +233,6 @@ export function SelectHostelPage() {
           </Button>
         </div>
       </div>
-    </PageMotion>
+    </div>
   );
 }

@@ -11,7 +11,8 @@ import {
   StatusBadge,
   VerificationBadge,
 } from '@/components/ui';
-import { db } from '@/lib/firebase';
+import { db } from '@/lib/firestore';
+import { isScreenFresh, readScreen, saveScreen } from '@/lib/screenCache';
 import { ROUTES } from '@/lib/constants';
 import { useAuth } from '@/features/auth/AuthContext';
 import { resolveHostelName } from '@/features/hostels/useHostels';
@@ -45,13 +46,13 @@ function mapFirestoreError(err: unknown): string {
 
 export function ProfilePage() {
   const { authReady, profile } = useAuth();
-  const [comments, setComments] = useState<MyCommentSummary[]>([]);
-  const [loading, setLoading] = useState(true);
+  const screenKey = `my-comments:${profile?.uid}`;
+  const [comments, setComments] = useState(() => readScreen<MyCommentSummary[]>(screenKey));
+  const [loading, setLoading] = useState(!comments);
   const [error, setError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
 
   const loadComments = useCallback(async (uid: string) => {
-    setLoading(true);
     setError(null);
 
     let timer: number | undefined;
@@ -71,16 +72,15 @@ export function ProfilePage() {
       });
 
       const snap = await Promise.race([fetchPromise, timeoutPromise]);
-      setComments(
-        snap.docs.map((d) => ({
-          id: d.id,
-          slotId: String(d.data().slotId ?? ''),
-          comment: String(d.data().comment ?? ''),
-          status: String(d.data().status ?? 'visible'),
-          createdAtMs:
-            d.data().createdAt instanceof Timestamp ? d.data().createdAt.toMillis() : 0,
-        })),
-      );
+      const next: MyCommentSummary[] = snap.docs.map((d) => ({
+        id: d.id,
+        slotId: String(d.data().slotId ?? ''),
+        comment: String(d.data().comment ?? ''),
+        status: String(d.data().status ?? 'visible'),
+        createdAtMs: d.data().createdAt instanceof Timestamp ? d.data().createdAt.toMillis() : 0,
+      }));
+      setComments(next);
+      saveScreen(`my-comments:${uid}`, next);
     } catch (err) {
       setError(mapFirestoreError(err));
     } finally {
@@ -95,8 +95,9 @@ export function ProfilePage() {
       setLoading(false);
       return;
     }
+    if (retryKey === 0 && isScreenFresh(screenKey)) return;
     void loadComments(profile.uid);
-  }, [authReady, profile?.uid, loadComments, retryKey]);
+  }, [authReady, profile?.uid, loadComments, retryKey, screenKey]);
 
   const hostelName = resolveHostelName(profile?.hostelId);
   const isAdminRole =
@@ -168,7 +169,7 @@ export function ProfilePage() {
             description={error}
             onRetry={() => setRetryKey((k) => k + 1)}
           />
-        ) : comments.length === 0 ? (
+        ) : !comments?.length ? (
           <EmptyState
             title="No comments yet"
             description="Vote Like or Dislike and leave a quick comment on today’s meal photo."
@@ -185,15 +186,11 @@ export function ProfilePage() {
                 <Card variant="flat" padding="sm" className="space-y-1.5 hover:border-burgundy/50">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-medium text-charcoal-muted">{item.slotId}</span>
-                    {item.status === 'hidden' && (
-                      <StatusBadge tone="danger">Hidden</StatusBadge>
-                    )}
+                    {item.status === 'hidden' && <StatusBadge tone="danger">Hidden</StatusBadge>}
                   </div>
                   <p className="line-clamp-2 text-sm text-charcoal">{item.comment}</p>
                   <p className="text-[11px] tabular-nums text-charcoal-subtle">
-                    {item.createdAtMs
-                      ? new Date(item.createdAtMs).toLocaleDateString('en-IN')
-                      : ''}
+                    {item.createdAtMs ? new Date(item.createdAtMs).toLocaleDateString('en-IN') : ''}
                   </p>
                 </Card>
               </Link>

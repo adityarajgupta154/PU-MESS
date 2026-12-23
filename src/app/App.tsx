@@ -8,7 +8,8 @@ export function App() {
   return (
     <ToastProvider>
       <AuthProvider>
-        <RouterProvider router={router} />
+        {/* Keeps the current screen up, instead of a blank one, while the next page loads. */}
+        <RouterProvider router={router} future={{ v7_startTransition: true }} />
         <PwaPrompts />
       </AuthProvider>
     </ToastProvider>

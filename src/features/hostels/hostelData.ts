@@ -53,7 +53,7 @@ const GIRLS_NAMES = [
   'Ratan Tata Bhawan-A',
 ] as const;
 
-export function toHostelSlug(name: string): string {
+function toHostelSlug(name: string): string {
   return name
     .toLowerCase()
     .replace(/[()]/g, '')
@@ -90,14 +90,6 @@ export function filterHostels(
     .filter((hostel) => hostel.active && hostel.category === category)
     .filter((hostel) => (q.length === 0 ? true : hostel.name.toLowerCase().includes(q)))
     .sort((a, b) => a.sortOrder - b.sortOrder);
-}
-
-export function getHostelById(
-  hostels: Hostel[],
-  id: string | null | undefined,
-): Hostel | undefined {
-  if (!id) return undefined;
-  return hostels.find((h) => h.id === id);
 }
 
 /** Calculate remaining cooldown days & next eligible change date. */

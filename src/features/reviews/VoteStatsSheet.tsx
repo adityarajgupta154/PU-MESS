@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { collection, onSnapshot, orderBy, query } from 'firebase/firestore';
 import { X } from 'lucide-react';
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui';
-import { db } from '@/lib/firebase';
+import { db } from '@/lib/firestore';
 import type { VoteBucket } from '@/types/domain';
 
 interface VoteStatsSheetProps {
@@ -103,12 +104,10 @@ export function VoteStatsSheet({
   const likeStroke = total > 0 ? (likes / total) * circumference : 0;
   const dislikeStroke = total > 0 ? (dislikes / total) * circumference : 0;
 
-  const maxBucketTotal = Math.max(
-    1,
-    ...buckets.map((b) => b.likes + b.dislikes),
-  );
+  const maxBucketTotal = Math.max(1, ...buckets.map((b) => b.likes + b.dislikes));
 
-  return (
+  // Drawn directly in <body>: inside the page, the bottom navigation would cover it.
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-end justify-center lg:items-stretch lg:justify-end"
       role="dialog"
@@ -281,7 +280,10 @@ export function VoteStatsSheet({
                           style={{ height: `${heightPct}%` }}
                         >
                           {b.dislikes > 0 && (
-                            <div className="w-full bg-burgundy" style={{ height: `${dislikesPct}%` }} />
+                            <div
+                              className="w-full bg-burgundy"
+                              style={{ height: `${dislikesPct}%` }}
+                            />
                           )}
                           {b.likes > 0 && (
                             <div className="w-full bg-sage" style={{ height: `${likesPct}%` }} />
@@ -299,6 +301,7 @@ export function VoteStatsSheet({
           </section>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

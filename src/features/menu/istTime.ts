@@ -42,7 +42,7 @@ export function getIstDisplayDate(date: Date = new Date()): string {
 }
 
 /** Minutes elapsed since 00:00 IST (0–1439). */
-export function getIstMinutesSinceMidnight(date: Date = new Date()): number {
+function getIstMinutesSinceMidnight(date: Date = new Date()): number {
   const parts = new Intl.DateTimeFormat('en-GB', {
     timeZone: TIME_ZONE,
     hour: '2-digit',
@@ -56,7 +56,7 @@ export function getIstMinutesSinceMidnight(date: Date = new Date()): number {
   return hour * 60 + minute;
 }
 
-export function parseTimeToMinutes(hhmm: string): number {
+function parseTimeToMinutes(hhmm: string): number {
   const [h, m] = hhmm.split(':').map(Number);
   if (!Number.isFinite(h) || !Number.isFinite(m)) return 0;
   return h * 60 + m;
@@ -101,8 +101,9 @@ export function resolveMealTimes(
   const cfg = configs[mealType];
   const fallback = DEFAULT_MEAL_TIMES[mealType];
   return {
-    startTime: cfg?.startTime ?? fallback.startTime,
-    endTime: cfg?.endTime ?? fallback.endTime,
+    // Missing times are stored as empty strings, so `||` is intended.
+    startTime: cfg?.startTime || fallback.startTime,
+    endTime: cfg?.endTime || fallback.endTime,
     enabled: cfg?.enabled ?? true,
   };
 }
@@ -134,6 +135,15 @@ export function getServingMealInfo(
   return { currentMeal, nextMeal };
 }
 
+/** Meal to preselect: the one being served, else the next one, else today's last meal. */
+export function getDefaultMeal(
+  configs: Parameters<typeof getServingMealInfo>[0],
+  now: Date = new Date(),
+): MealType {
+  const { currentMeal, nextMeal } = getServingMealInfo(configs, now);
+  return currentMeal ?? nextMeal ?? 'dinner';
+}
+
 export function isMealWindowOpenNow(
   configs: Partial<Record<MealType, Pick<MealConfig, 'startTime' | 'endTime' | 'enabled'>>>,
   mealType: MealType,
@@ -148,12 +158,9 @@ export function isMealWindowOpenNow(
 /** Client-side 72h expiry guard with 5-minute grace margin (PRD Section 8).
  * Compares against server time when calibrated so skewed phone clocks never hide valid photos.
  */
-export const IMAGE_EXPIRY_GRACE_MS = 5 * 60 * 1000;
+const IMAGE_EXPIRY_GRACE_MS = 5 * 60 * 1000;
 
-export function isImageVisibleNow(
-  expiresAtMs: number | null | undefined,
-  nowMs?: number,
-): boolean {
+export function isImageVisibleNow(expiresAtMs: number | null | undefined, nowMs?: number): boolean {
   if (!expiresAtMs || !Number.isFinite(expiresAtMs)) return false;
   if (typeof nowMs === 'number') {
     return expiresAtMs > nowMs + IMAGE_EXPIRY_GRACE_MS;

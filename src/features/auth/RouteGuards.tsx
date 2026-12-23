@@ -65,14 +65,15 @@ export function RequireHostel({ children }: { children: ReactNode }) {
  * True security is enforced by the same custom claim in Firestore rules & server API routes.
  */
 export function RequireAdmin({ children }: { children: ReactNode }) {
-  const { loading, isAuthenticated, firebaseUser } = useAuth();
+  const { loading, isAuthenticated } = useAuth();
   const [claimState, setClaimState] = useState<'checking' | 'allowed' | 'denied'>('checking');
 
   useEffect(() => {
     let active = true;
     async function verifyClaim() {
       if (loading) return;
-      if (!isAuthenticated || !firebaseUser || !auth.currentUser) {
+      await auth.authStateReady();
+      if (!isAuthenticated || !auth.currentUser) {
         if (active) setClaimState('denied');
         return;
       }
@@ -93,7 +94,7 @@ export function RequireAdmin({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, [loading, isAuthenticated, firebaseUser]);
+  }, [loading, isAuthenticated]);
 
   if (loading || claimState === 'checking') return <AuthLoadingFallback />;
   if (!isAuthenticated) return <Navigate to={ROUTES.adminLogin} replace />;
@@ -103,8 +104,16 @@ export function RequireAdmin({ children }: { children: ReactNode }) {
 
 /** Returning verified users skip onboarding and land directly on /dashboard (PRD §3.8). */
 export function PublicEntryGuard({ children }: { children: ReactNode }) {
-  const { authReady, finishingRedirect, isAuthenticated, isVerified, isPending, isIncomplete, needsHostel, profile } =
-    useAuth();
+  const {
+    authReady,
+    finishingRedirect,
+    isAuthenticated,
+    isVerified,
+    isPending,
+    isIncomplete,
+    needsHostel,
+    profile,
+  } = useAuth();
 
   if (finishingRedirect) {
     return <AuthLoadingFallback label="Signing you in…" />;

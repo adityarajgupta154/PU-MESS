@@ -1,12 +1,11 @@
 import { Link } from 'react-router-dom';
 import { ArrowLeft, ShieldCheck } from 'lucide-react';
 import { Card } from '@/components/ui';
-import { PageMotion } from '@/components/motion/PageMotion';
 import { APP_DISCLAIMER, APP_NAME, ROUTES } from '@/lib/constants';
 
 export function PrivacyPage() {
   return (
-    <PageMotion className="mx-auto max-w-3xl space-y-6">
+    <div className="mx-auto max-w-3xl space-y-6">
       <Link
         to={ROUTES.welcome}
         className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-2 text-sm font-medium text-charcoal-muted hover:text-burgundy"
@@ -91,16 +90,13 @@ export function PrivacyPage() {
             . Deleting removes your login, private email/enrollment, nickname reservation, votes,
             and uploaded photos from Cloudinary. Past public comments are anonymized to “Former
             student”. Questions or takedown requests:{' '}
-            <a
-              href="mailto:pumesstoday@gmail.com"
-              className="font-medium text-burgundy underline"
-            >
+            <a href="mailto:pumesstoday@gmail.com" className="font-medium text-burgundy underline">
               pumesstoday@gmail.com
             </a>
             .
           </p>
         </section>
       </Card>
-    </PageMotion>
+    </div>
   );
 }

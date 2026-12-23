@@ -1,5 +1,5 @@
 import { memo, useState } from 'react';
-import { Camera, Flag, Pencil } from 'lucide-react';
+import { Camera, Flag, Pencil, Star } from 'lucide-react';
 import { Card, StatusBadge, VerificationBadge } from '@/components/ui';
 import { buildCloudinaryUrl } from '@/lib/cloudinaryUrl';
 import { cn } from '@/lib/cn';
@@ -70,9 +70,26 @@ export const ReviewCard = memo(function ReviewCard({
         </p>
       </div>
 
-      <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-charcoal">
-        {comment.comment}
-      </p>
+      {comment.ratings && (
+        <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-charcoal-muted">
+          {(['taste', 'appearance', 'freshness'] as const).map((key) => (
+            <div key={key} className="inline-flex items-center gap-1">
+              <dt className="capitalize">{key}</dt>
+              <dd className="inline-flex items-center gap-0.5 font-semibold tabular-nums text-charcoal">
+                {comment.ratings?.[key]}
+                <Star className="h-3 w-3 fill-amber text-amber" aria-hidden="true" />
+                <span className="sr-only">out of 5</span>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+
+      {comment.comment && (
+        <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-charcoal">
+          {comment.comment}
+        </p>
+      )}
 
       {(canEdit || (!isMine && onReport)) && (
         <div className="flex items-center justify-end gap-2 border-t border-cream-border pt-2">

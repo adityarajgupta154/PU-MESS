@@ -1,17 +1,10 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import {
-  ArrowRight,
-  IdCard,
-  Info,
-  LogOut,
-  ShieldCheck,
-  User,
-  Users,
-} from 'lucide-react';
+import { ArrowRight, IdCard, Info, LogOut, ShieldCheck, User, Users } from 'lucide-react';
 import { useToast } from '@/components/ui';
 import { callFreeApi } from '@/lib/apiClient';
-import { APP_NAME, ROUTES } from '@/lib/constants';
+import { ROUTES } from '@/lib/constants';
+import { Logo } from '@/components/common/Logo';
 import { checkProfanity } from '@/features/reviews/profanity';
 import { useAuth } from './AuthContext';
 import { isValidEnrollment, toSafeAuthError } from './validators';
@@ -35,21 +28,14 @@ export function CompleteProfilePage() {
     [profile?.nickname, profile?.fullName, firebaseUser?.displayName],
   );
 
-  const [fullName, setFullName] = useState(
-    profile?.fullName || firebaseUser?.displayName || '',
-  );
+  const [fullName, setFullName] = useState(profile?.fullName || firebaseUser?.displayName || '');
   const [enrollment, setEnrollment] = useState('');
   const [nickname, setNickname] = useState(defaultNick);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   if (!needsCompleteProfile) {
-    return (
-      <Navigate
-        to={profile?.hostelId ? ROUTES.dashboard : ROUTES.selectCategory}
-        replace
-      />
-    );
+    return <Navigate to={profile?.hostelId ? ROUTES.dashboard : ROUTES.selectCategory} replace />;
   }
 
   async function handleSubmit(e: FormEvent) {
@@ -145,7 +131,11 @@ export function CompleteProfilePage() {
           className="absolute left-0 top-0 hidden h-[104px] w-[310px] lg:block"
         >
           <path d="M0,0 L420,0 C315,24 225,84 115,78 C55,75 20,98 0,126 Z" fill="#9A1F28" />
-          <path d="M0,0 L350,0 C255,22 178,64 88,58 C42,55 15,74 0,94 Z" fill="#77161E" opacity="0.55" />
+          <path
+            d="M0,0 L350,0 C255,22 178,64 88,58 C42,55 15,74 0,94 Z"
+            fill="#77161E"
+            opacity="0.55"
+          />
         </svg>
 
         {/* Bottom-left sweeping layered burgundy waves (desktop — hugs corner beneath chef panda) */}
@@ -178,11 +168,7 @@ export function CompleteProfilePage() {
             to={ROUTES.welcome}
             className="flex shrink-0 items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-burgundy lg:ml-4 lg:mt-12"
           >
-            <img
-              src="/images/home/pu-mess-logo.png"
-              alt={APP_NAME}
-              className="h-14 w-auto shrink-0 object-contain sm:h-16 lg:h-[84px]"
-            />
+            <Logo className="h-14 w-auto shrink-0 object-contain sm:h-16 lg:h-[84px]" />
           </Link>
 
           {/* Right security badge icon on mobile matching mockup */}
@@ -212,7 +198,10 @@ export function CompleteProfilePage() {
             {/* Half-body Chef Panda with Wooden Spoon */}
             <div className="relative z-10 mx-auto w-[235px] max-w-[66vw] select-none sm:w-[260px]">
               <img
-                src="/images/auth/chef-panda-mobile.png"
+                src="/images/auth/chef-panda-mobile.webp"
+                width={520}
+                height={612}
+                loading="lazy"
                 alt="Friendly winking chef panda mascot holding a wooden spoon"
                 className="mb-[-18%] block h-auto w-full object-contain"
               />
@@ -250,7 +239,10 @@ export function CompleteProfilePage() {
             </svg>
 
             <img
-              src="/images/auth/chef-panda-desktop.png"
+              src="/images/auth/chef-panda-desktop.webp"
+              width={600}
+              height={910}
+              loading="lazy"
               alt="Friendly winking chef panda mascot wearing a chef hat and holding a wooden spoon"
               className="block h-auto w-full object-contain"
             />
@@ -343,10 +335,7 @@ export function CompleteProfilePage() {
 
                 {/* Warm peach privacy callout */}
                 <div className="flex items-start gap-2.5 rounded-xl border border-[#F3DECA] bg-[#FBEFE2] px-3.5 py-2.5 text-[12.5px] leading-relaxed text-[#4E3B2B]">
-                  <Info
-                    className="mt-0.5 h-4 w-4 shrink-0 text-[#8A1E25]"
-                    aria-hidden="true"
-                  />
+                  <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#8A1E25]" aria-hidden="true" />
                   <span>
                     Only administrators can see your enrollment number. It is never shown to other
                     students.

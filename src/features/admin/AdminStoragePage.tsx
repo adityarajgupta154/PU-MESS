@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Timestamp, collection, getDocs, limit, orderBy, query } from 'firebase/firestore';
 import { Card, EmptyState, ErrorState, Skeleton, StatusBadge } from '@/components/ui';
-import { db } from '@/lib/firebase';
+import { db } from '@/lib/firestore';
+import { PagedList } from './PagedList';
 
 interface ImageRow {
   id: string;
@@ -130,30 +131,28 @@ export function AdminStoragePage() {
             description="Uploaded food photos appear here with their server-set 72-hour expiry time."
           />
         ) : (
-          <Card
-            variant="flat"
-            padding="none"
-            className="divide-y divide-cream-border overflow-hidden"
-          >
-            {images.map((img) => (
-              <div
-                key={img.id}
-                className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs"
-              >
-                <div className="min-w-0">
-                  <p className="truncate font-medium text-charcoal">{img.hostelId}</p>
-                  <code className="break-all text-charcoal-subtle">{img.cloudinaryPublicId}</code>
+          <Card variant="flat" padding="none" className="overflow-hidden">
+            <PagedList className="divide-y divide-cream-border" items={images}>
+              {(img) => (
+                <div
+                  key={img.id}
+                  className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-medium text-charcoal">{img.hostelId}</p>
+                    <code className="break-all text-charcoal-subtle">{img.cloudinaryPublicId}</code>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <StatusBadge tone={img.status === 'active' ? 'sage' : 'danger'}>
+                      {img.status}
+                    </StatusBadge>
+                    <span className="tabular-nums text-charcoal-muted">
+                      {img.expiresAtMs ? new Date(img.expiresAtMs).toLocaleString('en-IN') : '—'}
+                    </span>
+                  </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <StatusBadge tone={img.status === 'active' ? 'sage' : 'danger'}>
-                    {img.status}
-                  </StatusBadge>
-                  <span className="tabular-nums text-charcoal-muted">
-                    {img.expiresAtMs ? new Date(img.expiresAtMs).toLocaleString('en-IN') : '—'}
-                  </span>
-                </div>
-              </div>
-            ))}
+              )}
+            </PagedList>
           </Card>
         )}
       </section>

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Timestamp, collection, getDocs, query, where } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { db } from '@/lib/firestore';
+import { isScreenFresh, saveScreen } from '@/lib/screenCache';
 import type { DailyMenu, MealConfig, MealStatus, MealType } from '@/types/domain';
 import { getIstDateKey, isImageVisibleNow } from './istTime';
 
-interface CachedDashboardPayload {
+export interface DashboardData {
   cachedAt: number;
   dateKey: string;
   hostelId: string;
@@ -13,7 +14,8 @@ interface CachedDashboardPayload {
   coverPhotos: Record<string, string>;
 }
 
-const CACHE_PREFIX = 'pu_mess_dashboard_v2_';
+/** One entry, replaced every day. */
+const CACHE_KEY = 'pu_mess_dashboard_v3';
 
 function toMillis(val: unknown): number | null {
   if (val instanceof Timestamp) return val.toMillis();
@@ -21,61 +23,63 @@ function toMillis(val: unknown): number | null {
   return null;
 }
 
-function readCache(hostelId: string, dateKey: string): CachedDashboardPayload | null {
+/** Today's menus as this device last saw them, for the dashboard and the meal pages. */
+export function readCachedDashboard(
+  hostelId: string | null | undefined,
+  dateKey: string,
+): DashboardData | null {
   try {
-    const raw = window.localStorage.getItem(`${CACHE_PREFIX}${hostelId}_${dateKey}`);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as CachedDashboardPayload;
-    if (parsed.hostelId !== hostelId || parsed.dateKey !== dateKey) return null;
-    return parsed;
+    const parsed = JSON.parse(
+      window.localStorage.getItem(CACHE_KEY) ?? 'null',
+    ) as DashboardData | null;
+    return parsed?.hostelId === hostelId && parsed?.dateKey === dateKey ? parsed : null;
   } catch {
     return null;
   }
 }
 
-function writeCache(payload: CachedDashboardPayload) {
+function writeCache(data: DashboardData) {
   try {
-    window.localStorage.setItem(
-      `${CACHE_PREFIX}${payload.hostelId}_${payload.dateKey}`,
-      JSON.stringify(payload),
-    );
+    window.localStorage.setItem(CACHE_KEY, JSON.stringify(data));
+    // Earlier versions kept one entry per day and never removed them.
+    for (const key of Object.keys(window.localStorage)) {
+      if (key.startsWith('pu_mess_dashboard_v2_')) window.localStorage.removeItem(key);
+    }
   } catch {
     // Ignore storage quota errors on low-end devices.
   }
 }
 
+function parseUploaderReview(raw: unknown): DailyMenu['uploaderReview'] {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const { overall, snippet } = raw as Record<string, unknown>;
+  return { overall: Number(overall ?? 0), snippet: String(snippet ?? '') };
+}
+
+const NO_MENUS: DashboardData['menus'] = {};
+const NO_CONFIGS: DashboardData['configs'] = {};
+const NO_COVERS: DashboardData['coverPhotos'] = {};
+
 export function useDailyMenus(hostelId: string | null | undefined) {
   const dateKey = getIstDateKey();
 
-  const [menus, setMenus] = useState<Record<string, DailyMenu>>({});
-  const [configs, setConfigs] = useState<Partial<Record<MealType, MealConfig>>>({});
-  const [coverPhotos, setCoverPhotos] = useState<Record<string, string>>({});
-  const [loading, setLoading] = useState(true);
+  const screenKey = `dashboard:${hostelId}:${dateKey}`;
+
+  const [latest, setLatest] = useState(() => readCachedDashboard(hostelId, dateKey));
   const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [offlineFallback, setOfflineFallback] = useState(false);
-  const [lastUpdated, setLastUpdated] = useState<number | null>(null);
+  const [failedKey, setFailedKey] = useState<string | null>(null);
+
+  // After midnight, or a hostel change, the data on screen belongs to another day or hostel.
+  const data =
+    latest?.hostelId === hostelId && latest?.dateKey === dateKey
+      ? latest
+      : readCachedDashboard(hostelId, dateKey);
+  const failed = failedKey === screenKey;
 
   const load = useCallback(async () => {
-    if (!hostelId) {
-      setLoading(false);
-      return;
-    }
-
-    const cached = readCache(hostelId, dateKey);
-    if (cached) {
-      setMenus(cached.menus);
-      setConfigs(cached.configs);
-      setCoverPhotos(cached.coverPhotos);
-      setLastUpdated(cached.cachedAt);
-      setLoading(false);
-      setRefreshing(true);
-    } else {
-      setLoading(true);
-    }
-
-    setError(null);
-    setOfflineFallback(false);
+    if (!hostelId) return;
+    setRefreshing(true);
+    setFailedKey(null);
 
     try {
       const [menuSnap, configSnap] = await Promise.all([
@@ -122,6 +126,7 @@ export function useDailyMenus(hostelId: string | null | undefined) {
             : null,
           activePhotoUploadedAtMs: photoVisible ? toMillis(d.activePhotoUploadedAt) : null,
           activePhotoExpiresAtMs: photoVisible ? expiresAtMs : null,
+          uploaderReview: photoVisible ? parseUploaderReview(d.uploaderReview) : null,
           likeCount: photoVisible ? Math.max(0, Number(d.likeCount ?? 0)) : 0,
           dislikeCount: photoVisible ? Math.max(0, Number(d.dislikeCount ?? 0)) : 0,
           commentCount: photoVisible ? Math.max(0, Number(d.commentCount ?? 0)) : 0,
@@ -155,46 +160,40 @@ export function useDailyMenus(hostelId: string | null | undefined) {
         };
       }
 
-      const now = Date.now();
-      setMenus(nextMenus);
-      setConfigs(nextConfigs);
-      setCoverPhotos(nextCovers);
-      setLastUpdated(now);
-
-      writeCache({
-        cachedAt: now,
+      const next: DashboardData = {
+        cachedAt: Date.now(),
         dateKey,
         hostelId,
         menus: nextMenus,
         configs: nextConfigs,
         coverPhotos: nextCovers,
-      });
+      };
+      setLatest(next);
+      writeCache(next);
+      saveScreen(screenKey, true);
     } catch {
-      if (cached) {
-        setOfflineFallback(true);
-      } else {
-        setError('Unable to load today’s meals right now. Check your campus Wi-Fi and try again.');
-      }
+      setFailedKey(screenKey);
     } finally {
-      setLoading(false);
       setRefreshing(false);
     }
-  }, [hostelId, dateKey]);
+  }, [hostelId, dateKey, screenKey]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (!isScreenFresh(screenKey)) void load();
+  }, [load, screenKey]);
 
   return {
     dateKey,
-    menus,
-    configs,
-    coverPhotos,
-    loading,
+    menus: data?.menus ?? NO_MENUS,
+    configs: data?.configs ?? NO_CONFIGS,
+    coverPhotos: data?.coverPhotos ?? NO_COVERS,
+    loading: Boolean(hostelId) && !data && !failed,
     refreshing,
-    error,
-    offlineFallback,
-    lastUpdated,
+    error:
+      failed && !data
+        ? 'Unable to load today’s meals right now. Check your campus Wi-Fi and try again.'
+        : null,
+    offlineFallback: failed && Boolean(data),
     reload: load,
   };
 }

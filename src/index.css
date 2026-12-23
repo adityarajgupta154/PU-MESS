@@ -1,3 +1,18 @@
+/* Self-hosted variable fonts, cut down to Latin text. Licences: assets/fonts/LICENSE.txt */
+@font-face {
+  font-family: 'Inter';
+  src: url('./assets/fonts/inter.woff2') format('woff2');
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Fraunces';
+  src: url('./assets/fonts/fraunces.woff2') format('woff2');
+  font-weight: 600 700;
+  font-display: swap;
+}
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -118,13 +133,86 @@
   }
 }
 
-/* Owner decision (DECISIONS.md): ALL animations and transitions disabled globally */
-*,
+/* Owner decision (DECISIONS.md D-46): all animations and transitions are off. The class
+   `motion-ok` is only for the two allowed effects: the intro curtain in index.html and the text
+   slide between the home and sign-in pages. */
+*:not(.motion-ok),
 *::before,
 *::after {
   animation: none !important;
   transition: none !important;
   scroll-behavior: auto !important;
+}
+
+/* Text slide between the home and sign-in pages (src/features/auth/textSlide.ts). The old text
+   is gone before the new one is readable, because they can overlap on a phone. */
+.text-slide {
+  will-change: transform, opacity;
+  animation: 0.36s ease-out both;
+}
+
+.text-slide-second {
+  animation-delay: 0.05s;
+}
+
+.text-out-left {
+  animation-name: text-out-left;
+}
+
+.text-out-right {
+  animation-name: text-out-right;
+}
+
+.text-in-left {
+  animation-name: text-in-left;
+}
+
+.text-in-right {
+  animation-name: text-in-right;
+}
+
+@keyframes text-out-left {
+  55% {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 0;
+    transform: translateX(-7rem);
+  }
+}
+
+@keyframes text-out-right {
+  55% {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 0;
+    transform: translateX(7rem);
+  }
+}
+
+@keyframes text-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-7rem);
+  }
+
+  30% {
+    opacity: 0;
+  }
+}
+
+@keyframes text-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(7rem);
+  }
+
+  30% {
+    opacity: 0;
+  }
 }
 
 /* Static grey skeleton placeholder (no shimmer animation) */
@@ -135,7 +223,7 @@
 /* Smooth paint skipping for long lists (reviews, comments, admin rows) */
 .long-list > * {
   content-visibility: auto;
-  contain-intrinsic-size: 0 110px;
+  contain-intrinsic-size: auto 110px;
 }
 
 /* Hide scrollbars cleanly for horizontal swipe carousels */

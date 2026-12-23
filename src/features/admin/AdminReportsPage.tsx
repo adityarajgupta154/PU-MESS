@@ -10,10 +10,11 @@ import {
   StatusBadge,
   useToast,
 } from '@/components/ui';
-import { db } from '@/lib/firebase';
+import { db } from '@/lib/firestore';
 import { toSafeAuthError } from '@/features/auth/validators';
 import { callFreeApi } from '@/lib/apiClient';
-import { adminResolveReportFn } from './adminCallables';
+import { resolveReport, type ReportResolution } from './adminApi';
+import { PagedList } from './PagedList';
 
 interface ReportRow {
   id: string;
@@ -61,21 +62,17 @@ export function AdminReportsPage() {
     void load();
   }, [load]);
 
-  async function resolve(
-    reportId: string,
-    action: 'dismiss' | 'hide_target' | 'delete_target',
-    row?: ReportRow,
-  ) {
-    setBusyId(reportId);
+  async function resolve(row: ReportRow, action: ReportResolution) {
+    setBusyId(row.id);
     try {
-      if (row?.targetType === 'image' && (action === 'hide_target' || action === 'delete_target')) {
+      if (row.targetType === 'image' && action !== 'dismiss') {
         await callFreeApi('/api/delete-photo', {
           photoId: row.targetId,
           mode: action === 'hide_target' ? 'hide' : 'delete',
         });
         showToast({ tone: 'success', title: 'Photo removed & slot reopened' });
       } else {
-        await adminResolveReportFn({ reportId, action });
+        await resolveReport(row.id, action);
         showToast({ tone: 'success', title: 'Report updated' });
       }
       await load();
@@ -98,8 +95,8 @@ export function AdminReportsPage() {
   }
 
   return (
-    <div className="space-y-3">
-      {rows.map((row) => (
+    <PagedList className="space-y-3" items={rows}>
+      {(row) => (
         <Card key={row.id} variant="flat" className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -120,7 +117,7 @@ export function AdminReportsPage() {
                 variant="secondary"
                 loading={busyId === row.id}
                 leftIcon={<Check className="h-4 w-4" />}
-                onClick={() => void resolve(row.id, 'dismiss')}
+                onClick={() => void resolve(row, 'dismiss')}
               >
                 Dismiss
               </Button>
@@ -129,7 +126,7 @@ export function AdminReportsPage() {
                 variant="outline"
                 loading={busyId === row.id}
                 leftIcon={<EyeOff className="h-4 w-4" />}
-                onClick={() => void resolve(row.id, 'hide_target', row)}
+                onClick={() => void resolve(row, 'hide_target')}
               >
                 Hide content
               </Button>
@@ -138,14 +135,14 @@ export function AdminReportsPage() {
                 variant="danger"
                 loading={busyId === row.id}
                 leftIcon={<Trash2 className="h-4 w-4" />}
-                onClick={() => void resolve(row.id, 'delete_target', row)}
+                onClick={() => void resolve(row, 'delete_target')}
               >
                 Delete content
               </Button>
             </div>
           )}
         </Card>
-      ))}
-    </div>
+      )}
+    </PagedList>
   );
 }

@@ -130,3 +130,75 @@
 - `src/features/hostels/SettingsPage.tsx`: shows app version (`v1.2.0`) and **Clear app cache and reload** action.
 - Removed `framer-motion` from `package.json` & all 14 importing files, deleted `src/components/motion/presets.ts`, stripped all `animate-*` / `transition-*` / `backdrop-blur` classes, added global `animation/transition/scroll-behavior: none/auto !important` safety net, static skeletons, `touch-action: manipulation`, `content-visibility: auto` on `.long-list`, `React.memo` on `ReviewCard`, explicit `width`/`height` on images, and lazy-loaded `VoteStatsSheet`.
 - `npm run test:rules` requires local Java JDK 17+ (runs in `.github/workflows/ci.yml`); not modified or weakened.
+
+---
+
+## D-44: Photo and star review in one form (2026-12-23)
+
+**Owner decision (supersedes the part of D-36 that removed star ratings and made `foodReviews` a read-only archive).**
+
+- **One request, one transaction.** The spec asked for a callable such as `submitPhotoWithReview`. The live stack is Vercel `/api` on the Hobby plan, which allows 12 functions, and all 12 are in use. `POST /api/register-image` therefore accepts an optional `review` and writes `foodImages/{id}`, `photoSlots`, `dailyMenus`, `foodReviews/{uid}_{menuId}`, and the pinned comment in one Firestore transaction. An invalid review rejects the whole request and removes the unused Cloudinary upload.
+- **`foodReviews` is canonical, `photoComments` is its display copy.** The meal page already streams and pins `photoComments`, so the review is copied there with `ratings` and `reviewId`. No new query or index is needed. Every write path (edit, moderation, photo removal) keeps the copies equal.
+- **Dashboard line.** `dailyMenus.uploaderReview` (`overall`, `snippet`) lets the card show photo, uploader, and first line of the review without another read. It is server-only in `firestore.rules`.
+- **Adding or retrying a review later** goes through `POST /api/comment-photo` with `review`. Only the uploader of that photo may send it.
+- **30-minute window.** Posting a new photo for a meal already reviewed updates that review while the window is open. After it closes the photo is still saved, and the student is told why the review was not changed.
+- **Retry safety.** Registering the same Cloudinary asset twice returns the existing photo. A caller can no longer have another student's registered asset deleted by sending its `public_id`.
+- **Not changed:** meal-window checks, one photo per slot, 72-hour expiry, daily upload limits, and client write denial.
+
+---
+
+## D-45: Open from saved data, refresh in the background (2026-12-23)
+
+- **Saved profile.** A verified student's public profile (no email, enrollment number, or full name) is kept in `localStorage` so their screens can be drawn before Firebase restores the session. It decides only what is drawn. Firestore rules and `/api` still check every request, admin pages still check the ID token claim, and a missing session clears it and returns to sign-in. Tests in `tests/e2e/emulator/session.spec.mjs` cover a made-up profile and a made-up admin role.
+- **Small in-memory cache instead of TanStack Query.** `src/lib/screenCache.ts` keeps what each screen last showed. Data is considered fresh for 30 seconds, and any vote, comment, upload, or delete marks everything stale. This avoids a dependency of about 13 KB.
+- **Google sign-in preparation is skipped for signed-in students.** Phones block a sign-in popup that was not prepared before the tap, so the sign-in page reloads once after signing out.
+- **App Check is unchanged in effect.** It starts with the Firestore or Functions module, always before their first request, instead of with the first download.
+- **Region.** `vercel.json` runs `/api` in Mumbai (`bom1`), next to Firestore in `asia-south1` (D-26). If the live Firestore database is in another region, change this value to match.
+- **Fonts.** Inter and Fraunces are self-hosted (SIL Open Font License, text in `src/assets/fonts/LICENSE.txt`), so the Google Fonts hosts were removed from the Content-Security-Policy.
+
+---
+
+## D-46: Two animations are allowed again (2026-12-23)
+
+**Owner decision (replaces the "no animations at all" part of the earlier performance decision).**
+
+- **Only these two:** the intro curtain in `index.html`, and the sideways text slide between the home and sign-in pages. The global rule in `src/index.css` still turns off everything else. The class `motion-ok` is the only exception and must not be used anywhere else.
+- **The curtain is plain HTML and CSS in `index.html`.** It is drawn before any app code arrives. The stylesheet link is moved behind it at build time (`vite.config.ts`), because a stylesheet in `<head>` would hold back the first paint.
+- **Timing:** the logo appears in 0.5 s, stays until 0.8 s, and the panels open in 0.6 s. If the app is not ready the logo waits, for at most 4 seconds. `main.tsx` sends `app-ready` when the first page can be drawn. If no script runs at all, CSS hides the curtain after 6 seconds.
+- **Once per session** (`sessionStorage`), and never with reduced motion.
+- **Security header.** Its one inline script is allowed by hash in `vercel.json`, not with `unsafe-inline`. `tests/unit/curtain.test.mjs` fails, and prints the new hash, when the script changes.
+- **Android start screen.** The manifest background is now burgundy `#812F35` and the maskable icon is the logo on the same colour, so the system start screen runs into the curtain. An installed app picks this up only after Android refreshes it or it is installed again.
+
+---
+
+## D-47: Text slide between home and sign-in (2026-12-23)
+
+- **One small hook instead of the View Transitions API** (`src/features/auth/textSlide.ts`). That API holds back drawing until the next page is ready and needs a second method for browsers without it. The hook opens the new page at once and works the same everywhere: a copy of the old texts slides out over the new page while its own texts slide in.
+- **Only the heading and the paragraph move.** The spec named "buttons" in the slide, and also asked for buttons and fields to be in place without effects. The second was chosen, so the form can be used at once.
+- 360 ms, with 50 ms between heading and paragraph. Off with reduced motion, and never for any other pair of pages.
+- **Scroll position** (`src/app/Root.tsx`): a page used to open at the scroll position of the page before it. It now opens at the top, and going back returns to the old position.
+
+---
+
+## D-48: Lists and scrolling (2026-12-23)
+
+- Scrolling is the browser's own. The photo carousel uses `IntersectionObserver` instead of a scroll listener that set state on every frame, and its arrows jump instead of gliding (D-46 allows no other motion).
+- Long lists show 20 rows and a "Show more" button: comments, and in the admin area photos, reports, students, approvals, storage, and a student's timeline (`PagedList.tsx`). No list draws more than 100 rows at once unless an admin keeps opening more, so no virtualisation library was added.
+- What was deleted, and what still needs a decision, is in `docs/CLEANUP.md`.
+
+## D-49: README drawings, and security findings stay out of git (2026-12-23)
+
+- The README uses Mermaid, which GitHub draws itself, and hand-made animated SVG files. The "archify" skill was looked at but not installed: its main output is an interactive HTML page, which a GitHub README cannot show, and installing it would change the developer's own Claude setup.
+- The drawings show what really runs: Vercel `/api` and GitHub Actions. Cloud Functions and Cloud Scheduler appear only as "prepared, not deployed".
+- The animations in the README drawings are not part of the app, so the two-animations rule is unaffected. They stop with `prefers-reduced-motion`.
+- `docs/SECURITY.md` lists open findings and an admin email, so it is ignored by git from now on and stays only on the computers that have it. It is still visible in the git history. `SECURITY.md` in the main folder says how to report a problem.
+- No `LICENSE` file until the owner chooses one.
+
+## D-50: All admin actions run on Vercel (2026-12-23)
+
+- Menus, meal times, hostels, reports, and roles are actions of `/api/admin-activity`; the code is in `api/_lib/adminActions.ts`. No new Vercel function: the Hobby plan allows 12 and all are used.
+- The role comes from the signed token. A super admin may do everything, a hostel admin only menus and meal times of the assigned hostels, a moderator only reports. A suspended admin is refused, and so is a session from before a role change.
+- Stricter than the old Cloud Functions: impossible dates and times are refused, a hostel admin needs at least one existing hostel, and nobody can change their own role, so the last super admin cannot be locked out by mistake.
+- Deleting a menu clears the dishes but keeps the document while a student photo or a moderator's block is stored in it. Deleting it would hide the photo while its slot stays taken.
+- Hiding or deleting a photo closes the open reports about it.
+- `functions/` is unchanged and still not deployed.

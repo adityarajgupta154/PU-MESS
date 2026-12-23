@@ -1,4 +1,4 @@
-import { lazy, type ComponentType } from 'react';
+import { createElement, lazy, useState, type ComponentType, type ReactElement } from 'react';
 
 const RELOAD_GUARD_KEY = 'pumess_chunk_reload_at';
 const RELOAD_COOLDOWN_MS = 30_000;
@@ -37,22 +37,41 @@ export function tryRecoverFromStaleChunk(): boolean {
   return true;
 }
 
+export interface LazyPage {
+  (): ReactElement;
+  /** Downloads the page without showing it. */
+  preload: () => Promise<unknown>;
+}
+
 /**
- * Drop-in replacement for React.lazy() that transparently recovers once when a
- * newly deployed build replaces hashed JS chunks while a user's tab or PWA is open.
+ * Drop-in replacement for React.lazy() that:
+ * - recovers once when a newly deployed build replaces hashed JS chunks while a tab or PWA is open;
+ * - draws the page in the same frame when it is already downloaded, without a loading state.
  */
-export function lazyWithRetry<T extends ComponentType<object>>(
-  importer: () => Promise<{ default: T }>,
-) {
-  return lazy(async () => {
+export function lazyWithRetry(importer: () => Promise<{ default: ComponentType }>): LazyPage {
+  let loaded: ComponentType | null = null;
+  const load = async () => {
+    const page = await importer();
+    loaded = page.default;
+    return page;
+  };
+
+  const Suspending = lazy(async () => {
     try {
-      return await importer();
+      return await load();
     } catch (error) {
       if (isChunkLoadError(error) && tryRecoverFromStaleChunk()) {
         // Keep Suspense pending while the browser reloads the fresh app shell.
-        return new Promise<{ default: T }>(() => undefined);
+        return new Promise<{ default: ComponentType }>(() => undefined);
       }
       throw error;
     }
   });
+
+  const Page = () => {
+    const [Content] = useState<ComponentType>(() => loaded ?? Suspending);
+    return createElement(Content);
+  };
+  // A failed preload does not matter: opening the page tries again.
+  return Object.assign(Page, { preload: () => load().catch(() => undefined) });
 }

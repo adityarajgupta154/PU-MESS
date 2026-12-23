@@ -25,9 +25,8 @@ import {
   VerificationBadge,
   useToast,
 } from '@/components/ui';
-import { PageMotion } from '@/components/motion/PageMotion';
 import { callFreeApi } from '@/lib/apiClient';
-import { db } from '@/lib/firebase';
+import { db } from '@/lib/firestore';
 import { env } from '@/lib/env';
 import { cn } from '@/lib/cn';
 import { ROUTES } from '@/lib/constants';
@@ -37,8 +36,10 @@ import { resolveHostelName } from '@/features/hostels/useHostels';
 import {
   MEAL_LABELS,
   formatTimeWindow,
+  getIstDateKey,
   isMealWindowOpenNow,
 } from '@/features/menu/istTime';
+import { useMinuteClock } from '@/features/menu/useMinuteClock';
 import { aggregateMealReaction, computeMealVerdict } from '@/features/menu/verdict';
 import { formatRelativeTime } from './helpers';
 import { ReportModal } from './ReportModal';
@@ -55,6 +56,11 @@ const USE_DIRECT_IMAGE_VOTES = import.meta.env.VITE_USE_DIRECT_IMAGE_VOTES === '
 
 export function MealDetailPage() {
   const { mealId } = useParams<{ mealId: string }>();
+  return <MealDetail key={mealId} mealId={mealId} />;
+}
+
+function MealDetail({ mealId }: { mealId: string | undefined }) {
+  useMinuteClock();
   const { profile, isPending } = useAuth();
   const { showToast } = useToast();
 
@@ -111,7 +117,7 @@ export function MealDetailPage() {
 
   if (wrongHostel) {
     return (
-      <PageMotion className="py-8">
+      <div className="py-8">
         <ErrorState
           title="Different hostel meal"
           description="Photos, votes, and comments are strictly hostel-specific. You can only view meals for your assigned hostel."
@@ -121,31 +127,30 @@ export function MealDetailPage() {
             </Link>
           }
         />
-      </PageMotion>
+      </div>
     );
   }
 
   if (error || !menu) {
     return (
-      <PageMotion className="py-8">
+      <div className="py-8">
         <ErrorState
           description={error ?? 'Could not load this meal.'}
           onRetry={() => void reload()}
         />
-      </PageMotion>
+      </div>
     );
   }
 
   const hostelName = resolveHostelName(menu.hostelId);
   const mealLabel = MEAL_LABELS[menu.mealType];
   const windowOpen =
-    env.bypassMealWindow || isMealWindowOpenNow({ [menu.mealType]: mealTimes }, menu.mealType);
+    menu.date === getIstDateKey() &&
+    (env.bypassMealWindow || isMealWindowOpenNow({ [menu.mealType]: mealTimes }, menu.mealType));
   const isUploader = Boolean(activePhoto && profile && activePhoto.uploadedBy === profile.uid);
 
   // Prefer live distributed shard sum when present; otherwise use summary doc counts + optimistic delta
-  const baseLikes = shardTotals.hasShards
-    ? shardTotals.likeCount
-    : (activePhoto?.likeCount ?? 0);
+  const baseLikes = shardTotals.hasShards ? shardTotals.likeCount : (activePhoto?.likeCount ?? 0);
   const baseDislikes = shardTotals.hasShards
     ? shardTotals.dislikeCount
     : (activePhoto?.dislikeCount ?? 0);
@@ -261,7 +266,7 @@ export function MealDetailPage() {
   }
 
   return (
-    <PageMotion className="mx-auto max-w-3xl space-y-6">
+    <div className="mx-auto max-w-3xl space-y-6">
       <div className="flex items-center justify-between gap-2">
         <Link
           to={ROUTES.dashboard}
@@ -343,7 +348,12 @@ export function MealDetailPage() {
                   </Button>
                 </Link>
               ) : (
-                <Button variant="secondary" size="lg" disabled leftIcon={<Clock className="h-4 w-4" />}>
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  disabled
+                  leftIcon={<Clock className="h-4 w-4" />}
+                >
                   Opens {formatTimeWindow(mealTimes.startTime, mealTimes.endTime)} IST
                 </Button>
               )}
@@ -410,7 +420,11 @@ export function MealDetailPage() {
                 <VoteReactionBar
                   likeCount={liveLikes}
                   dislikeCount={liveDislikes}
-                  loading={shardsLoading && !shardTotals.hasShards && activePhoto.likeCount + activePhoto.dislikeCount === 0}
+                  loading={
+                    shardsLoading &&
+                    !shardTotals.hasShards &&
+                    activePhoto.likeCount + activePhoto.dislikeCount === 0
+                  }
                   error={shardsError}
                   onRetry={retryShards}
                   onOpenStats={() => setStatsOpen(true)}
@@ -468,14 +482,19 @@ export function MealDetailPage() {
           {isUploader && !myComment && !isPending && (
             <div className="flex items-start gap-2.5 rounded-xl border border-amber-border bg-amber-soft px-4 py-3 text-sm text-amber-text">
               <Sparkles className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-              <p>Add your review so others know what this photo is about.</p>
+              <p>Add your review below so others know how the food was.</p>
             </div>
           )}
 
           {/* Optional single comment form (hidden while pending approval) */}
           {!isPending && (
             <div id="comment-form">
-              <ReviewForm photoId={activePhoto.id} existingComment={myComment} onSaved={reload} />
+              <ReviewForm
+                photoId={activePhoto.id}
+                isUploader={isUploader}
+                existingComment={myComment}
+                onSaved={reload}
+              />
             </div>
           )}
 
@@ -572,6 +591,6 @@ export function MealDetailPage() {
           />
         </>
       )}
-    </PageMotion>
+    </div>
   );
 }

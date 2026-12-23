@@ -11,9 +11,22 @@ import {
   type ApiRequest,
   type ApiResponse,
 } from './_lib/auth.js';
+import {
+  MAX_COMMENT_LENGTH,
+  REVIEW_EDIT_WINDOW_MS,
+  buildCommentId,
+  buildReviewId,
+  buildUploaderReviewSummary,
+  getReviewLock,
+  millisOf,
+  parseReviewInput,
+  writeUploaderReview,
+} from './_lib/review.js';
 
-const COMMENT_EDIT_WINDOW_MS = 30 * 60 * 1000;
-const MAX_COMMENT_LENGTH = 500;
+/**
+ * Adds or edits a comment on a photo. The uploader may send `review` (stars + optional comment)
+ * instead, which saves their meal review when it was skipped or failed while posting the photo.
+ */
 
 export default async function handler(req: ApiRequest, res: ApiResponse) {
   if (!enforceAllowedOrigin(req, res)) return;
@@ -27,18 +40,26 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       return sendJson(res, authResult.status, { error: authResult.error });
     }
 
-    const body = parseBody<{ photoId?: string; comment?: string }>(req);
+    const body = parseBody<{ photoId?: string; comment?: string; review?: unknown }>(req);
     const photoId = String(body.photoId ?? '').trim();
-    const comment = typeof body.comment === 'string' ? body.comment.trim() : '';
+    const parsedReview = parseReviewInput(body.review);
+    if (!parsedReview.ok) {
+      return sendJson(res, 400, { error: parsedReview.error });
+    }
+    const review = parsedReview.review;
+    const comment =
+      review?.comment ?? (typeof body.comment === 'string' ? body.comment.trim() : '');
 
     if (!isSafeDocId(photoId)) {
       return sendJson(res, 400, { error: 'Invalid photo identifier.' });
     }
-    if (comment.length === 0) {
+    if (!review && comment.length === 0) {
       return sendJson(res, 400, { error: 'Write a short comment before posting.' });
     }
     if (comment.length > MAX_COMMENT_LENGTH) {
-      return sendJson(res, 400, { error: `Comments must be ${MAX_COMMENT_LENGTH} characters or less.` });
+      return sendJson(res, 400, {
+        error: `Comments must be ${MAX_COMMENT_LENGTH} characters or less.`,
+      });
     }
     if (hasProfanity(comment)) {
       return sendJson(res, 400, {
@@ -59,7 +80,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
     const db = getAdminDb();
     const photoRef = db.collection('foodImages').doc(photoId);
-    const commentId = `${photoId}_${authResult.caller.uid}`;
+    const commentId = buildCommentId(photoId, authResult.caller.uid);
     const commentRef = db.collection('photoComments').doc(commentId);
     const nowMs = Date.now();
 
@@ -78,8 +99,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         };
       }
 
-      const expiresAtMs =
-        typeof photo.expiresAt?.toMillis === 'function' ? photo.expiresAt.toMillis() : 0;
+      const expiresAtMs = millisOf(photo.expiresAt);
       if (photo.status !== 'active' || expiresAtMs <= nowMs) {
         return { ok: false as const, status: 410, error: 'This photo is no longer active.' };
       }
@@ -88,16 +108,34 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       const slotRef = slotId ? db.collection('photoSlots').doc(slotId) : null;
       const menuRef = slotId ? db.collection('dailyMenus').doc(slotId) : null;
       const slotSnap = slotRef ? await tx.get(slotRef) : null;
+      const isUploaderReview = photo.uploadedBy === authResult.caller.uid;
+      const isActiveSlotPhoto = Boolean(
+        menuRef && slotSnap?.exists && slotSnap.data()?.activePhotoId === photoId,
+      );
+
+      if (review && (!isUploaderReview || !slotId)) {
+        return {
+          ok: false as const,
+          status: 403,
+          error: 'Only the student who posted this photo can add its star review.',
+        };
+      }
+      const reviewRef = db
+        .collection('foodReviews')
+        .doc(buildReviewId(authResult.caller.uid, slotId));
+      const linkedToReview = Boolean(commentSnap.data()?.reviewId);
+      const reviewSnap = review || linkedToReview ? await tx.get(reviewRef) : null;
 
       if (commentSnap.exists) {
         const existing = commentSnap.data()!;
         if (existing.status === 'hidden') {
-          return { ok: false as const, status: 403, error: 'Your comment was hidden by moderation.' };
+          return {
+            ok: false as const,
+            status: 403,
+            error: 'Your comment was hidden by moderation.',
+          };
         }
-        const editableUntilMs =
-          typeof existing.editableUntil?.toMillis === 'function'
-            ? existing.editableUntil.toMillis()
-            : 0;
+        const editableUntilMs = millisOf(existing.editableUntil);
         if (nowMs > editableUntilMs) {
           return {
             ok: false as const,
@@ -106,23 +144,89 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
           };
         }
 
-        tx.update(commentRef, {
-          comment,
+        if (!review) {
+          tx.update(commentRef, {
+            comment,
+            updatedAt: FieldValue.serverTimestamp(),
+          });
+          // A review shows this same text, so keep both copies equal.
+          const stars = reviewSnap?.data();
+          if (stars) {
+            tx.update(reviewRef, { comment, updatedAt: FieldValue.serverTimestamp() });
+            if (menuRef && isActiveSlotPhoto) {
+              tx.set(
+                menuRef,
+                {
+                  uploaderReview: buildUploaderReviewSummary({
+                    taste: Number(stars.taste ?? 0),
+                    appearance: Number(stars.appearance ?? 0),
+                    freshness: Number(stars.freshness ?? 0),
+                    comment,
+                  }),
+                },
+                { merge: true },
+              );
+            }
+          }
+
+          return {
+            ok: true as const,
+            edited: true,
+            commentId,
+            commentCount: Math.max(0, Number(photo.commentCount ?? 0)),
+            editableUntilMs,
+          };
+        }
+      }
+
+      const nextCount = Math.max(0, Number(photo.commentCount ?? 0)) + (commentSnap.exists ? 0 : 1);
+
+      if (review && reviewSnap) {
+        const lock = getReviewLock(reviewSnap.data(), nowMs);
+        if (lock) return { ok: false as const, status: 403, error: lock.error };
+
+        const saved = writeUploaderReview(tx, db, {
+          caller: authResult.caller,
+          review,
+          photo: {
+            id: photoId,
+            slotId,
+            hostelId: String(photo.hostelId),
+            date: String(photo.date ?? ''),
+            mealType: String(photo.mealType ?? ''),
+            imageUrl: String(photo.imageUrl ?? ''),
+            expiresAt: photo.expiresAt ?? null,
+          },
+          reviewSnap,
+          commentExists: commentSnap.exists,
+          nowMs,
+        });
+        tx.update(photoRef, {
+          reviewId: saved.reviewId,
+          commentCount: nextCount,
           updatedAt: FieldValue.serverTimestamp(),
         });
-
+        if (menuRef && isActiveSlotPhoto) {
+          tx.set(
+            menuRef,
+            {
+              uploaderReview: buildUploaderReviewSummary(review),
+              commentCount: nextCount,
+              updatedAt: FieldValue.serverTimestamp(),
+            },
+            { merge: true },
+          );
+        }
         return {
           ok: true as const,
-          edited: true,
+          edited: saved.edited,
           commentId,
-          commentCount: Math.max(0, Number(photo.commentCount ?? 0)),
-          editableUntilMs,
+          commentCount: nextCount,
+          editableUntilMs: saved.editableUntilMs,
         };
       }
 
-      const editableUntilMs = nowMs + COMMENT_EDIT_WINDOW_MS;
-      const nextCount = Math.max(0, Number(photo.commentCount ?? 0)) + 1;
-      const isUploaderReview = photo.uploadedBy === authResult.caller.uid;
+      const editableUntilMs = nowMs + REVIEW_EDIT_WINDOW_MS;
 
       tx.set(commentRef, {
         photoId,
@@ -148,7 +252,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         updatedAt: FieldValue.serverTimestamp(),
       });
 
-      if (menuRef && slotSnap?.exists && slotSnap.data()?.activePhotoId === photoId) {
+      if (menuRef && isActiveSlotPhoto) {
         tx.set(
           menuRef,
           {

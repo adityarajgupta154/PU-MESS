@@ -31,6 +31,7 @@ import {
 } from './istTime';
 import { MealCard } from './MealCard';
 import { useDailyMenus } from './useDailyMenus';
+import { useMinuteClock } from './useMinuteClock';
 import { computeMealVerdict } from './verdict';
 import { VoteReactionBar } from '@/features/reviews/VoteReactionBar';
 
@@ -46,7 +47,8 @@ export function DashboardPage() {
   const navigate = useNavigate();
   const hostelId = profile?.hostelId ?? null;
   const hostelName = resolveHostelName(hostelId);
-  const displayDate = useMemo(() => getIstDisplayDate(), []);
+  useMinuteClock();
+  const displayDate = getIstDisplayDate();
 
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
@@ -72,7 +74,7 @@ export function DashboardPage() {
     reload,
   } = useDailyMenus(hostelId);
 
-  const { currentMeal, nextMeal } = useMemo(() => getServingMealInfo(configs), [configs]);
+  const { currentMeal, nextMeal } = getServingMealInfo(configs);
 
   const featuredMealType = currentMeal ?? nextMeal ?? 'dinner';
   const featuredMenu = menus[featuredMealType];
@@ -113,8 +115,11 @@ export function DashboardPage() {
           </svg>
 
           <img
-            src="/images/auth/chef-panda-mobile.png"
+            src="/images/auth/chef-panda-mobile.webp"
             alt="Friendly winking chef panda mascot holding a wooden spoon"
+            width={520}
+            height={612}
+            loading="lazy"
             className="mb-[-14%] block h-auto w-full object-contain"
           />
         </div>
@@ -126,10 +131,7 @@ export function DashboardPage() {
           aria-hidden="true"
           className="pointer-events-none absolute -bottom-1 left-0 z-0 h-[92px] w-full"
         >
-          <path
-            d="M0,34 C90,4 175,66 290,34 C345,18 390,8 420,20 L420,96 L0,96 Z"
-            fill="#9A1F2A"
-          />
+          <path d="M0,34 C90,4 175,66 290,34 C345,18 390,8 420,20 L420,96 L0,96 Z" fill="#9A1F2A" />
           <path
             d="M0,58 C105,30 225,84 345,48 C378,38 402,34 420,40 L420,96 L0,96 Z"
             fill="#7A1820"
@@ -190,9 +192,7 @@ export function DashboardPage() {
                 className="flex h-[44px] items-center gap-2 rounded-full border border-[#E5DDD2] bg-white px-4 text-sm font-medium text-[#292724] hover:border-[#812F35]/50"
               >
                 <User className="h-4 w-4 text-[#7A1E25]" aria-hidden="true" />
-                <span className="max-w-[120px] truncate">
-                  {profile?.nickname ?? 'Student'}
-                </span>
+                <span className="max-w-[120px] truncate">{profile?.nickname ?? 'Student'}</span>
                 <ChevronDown className="h-4 w-4 text-[#6F665D]" aria-hidden="true" />
               </button>
 
@@ -243,161 +243,159 @@ export function DashboardPage() {
         </header>
 
         <div className="space-y-3.5 rounded-t-[28px] bg-white px-4 pb-4 pt-4 lg:space-y-6 lg:rounded-none lg:bg-transparent lg:px-0 lg:pb-0 lg:pt-0">
-        {isPending && (
-          <div
-            role="status"
-            className="rounded-xl border border-warning-border bg-warning-soft px-4 py-3 text-xs font-medium text-warning-text"
-          >
-            Waiting for admin approval — you can browse today’s menus and photos, but uploading,
-            voting, commenting, and reporting are locked until approved.
-          </div>
-        )}
+          {isPending && (
+            <div
+              role="status"
+              className="rounded-xl border border-warning-border bg-warning-soft px-4 py-3 text-xs font-medium text-warning-text"
+            >
+              Waiting for admin approval — you can browse today’s menus and photos, but uploading,
+              voting, commenting, and reporting are locked until approved.
+            </div>
+          )}
 
-        {offlineFallback && (
-          <div
-            role="status"
-            className="flex items-center gap-2.5 rounded-xl border border-warning-border bg-warning-soft px-4 py-2.5 text-xs font-medium text-warning-text"
-          >
-            <WifiOff className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Showing cached meals from earlier today while offline.</span>
-          </div>
-        )}
+          {offlineFallback && (
+            <div
+              role="status"
+              className="flex items-center gap-2.5 rounded-xl border border-warning-border bg-warning-soft px-4 py-2.5 text-xs font-medium text-warning-text"
+            >
+              <WifiOff className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Showing cached meals from earlier today while offline.</span>
+            </div>
+          )}
 
-        {/* Featured Verdict Card (mobile overlaps wave cleanly; desktop has yellow burst rays) */}
-        {loading ? (
-          <div
-            role="status"
-            aria-label="Loading verdict"
-            className="h-[138px] rounded-[24px] border border-[#EDE4D8] bg-white p-5"
-          >
-            <div className="h-4 w-40 rounded-lg skeleton-track" />
-            <div className="mt-3 h-7 w-56 rounded-lg skeleton-track" />
-            <div className="mt-2 h-4 w-72 max-w-full rounded-lg skeleton-track" />
-          </div>
-        ) : (
-          !error && (
-            <div className="relative">
-              {/* Desktop golden burst strokes floating outside top-right of card */}
-              <svg
-                viewBox="0 0 60 56"
-                aria-hidden="true"
-                className="pointer-events-none absolute -right-6 -top-8 hidden h-12 w-12 text-[#F2B949] lg:block"
-              >
-                <path d="M8,36 L16,6 L26,11 Z" fill="currentColor" />
-                <path d="M22,40 L44,18 L51,26 Z" fill="currentColor" />
-                <path d="M28,46 L56,39 L57,49 Z" fill="currentColor" />
-              </svg>
+          {/* Featured Verdict Card (mobile overlaps wave cleanly; desktop has yellow burst rays) */}
+          {loading ? (
+            <div
+              role="status"
+              aria-label="Loading verdict"
+              className="h-[138px] rounded-[24px] border border-[#EDE4D8] bg-white p-5"
+            >
+              <div className="h-4 w-40 rounded-lg skeleton-track" />
+              <div className="mt-3 h-7 w-56 rounded-lg skeleton-track" />
+              <div className="mt-2 h-4 w-72 max-w-full rounded-lg skeleton-track" />
+            </div>
+          ) : (
+            !error && (
+              <div className="relative">
+                {/* Desktop golden burst strokes floating outside top-right of card */}
+                <svg
+                  viewBox="0 0 60 56"
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -right-6 -top-8 hidden h-12 w-12 text-[#F2B949] lg:block"
+                >
+                  <path d="M8,36 L16,6 L26,11 Z" fill="currentColor" />
+                  <path d="M22,40 L44,18 L51,26 Z" fill="currentColor" />
+                  <path d="M28,46 L56,39 L57,49 Z" fill="currentColor" />
+                </svg>
 
-              <div
-                className={cn(
-                  'rounded-[24px] border bg-white p-5 lg:px-6 lg:py-5',
-                  currentMeal ? 'border-2 border-[#8A1E25]' : 'border-[#EDE4D8]',
-                )}
-              >
-                <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
-                  <div className="space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#292724]">
-                        <ShieldCheck className="h-4 w-4 text-[#8A1E25]" aria-hidden="true" />
-                        {currentMeal
-                          ? `Should I go for ${MEAL_LABELS[currentMeal]}?`
-                          : nextMeal
-                            ? `Next up: ${MEAL_LABELS[nextMeal]} (${formatTime12h(featuredTimes.startTime)})`
-                            : 'Today’s final meal'}
-                      </span>
-                      <span
-                        className={cn(
-                          'inline-flex items-center rounded-full border px-2.5 py-0.5 text-[12px] font-medium',
-                          verdictBadgeClasses(featuredVerdict.tone),
-                        )}
-                      >
-                        {featuredVerdict.label}
-                      </span>
-                    </div>
-
-                    <h2 className="font-sans text-[1.45rem] font-extrabold leading-tight tracking-[-0.02em] text-[#1F1C19] lg:text-[1.7rem]">
-                      {featuredVerdict.headline}
-                    </h2>
-                    <p className="text-[13.5px] text-[#575049]">{featuredVerdict.detail}</p>
-                    {featuredVerdict.totalVotes > 0 && (
-                      <VoteReactionBar
-                        likeCount={featuredVerdict.likeCount}
-                        dislikeCount={featuredVerdict.dislikeCount}
-                        compact
-                        className="max-w-xs pt-1"
-                      />
-                    )}
-                  </div>
-
-                  <div className="flex w-full shrink-0 flex-col gap-3 sm:flex-row sm:items-center lg:w-auto">
-                    {featuredVerdict.totalVotes > 0 && (
-                      <div className="flex items-baseline justify-center gap-1.5 rounded-xl bg-[#FCF7F0] px-4 py-2">
-                        <ThumbsUp className="h-4 w-4 self-center text-sage" aria-hidden="true" />
-                        <span className="font-serif text-xl font-semibold tabular-nums text-charcoal">
-                          {featuredVerdict.likePercent}%
+                <div
+                  className={cn(
+                    'rounded-[24px] border bg-white p-5 lg:px-6 lg:py-5',
+                    currentMeal ? 'border-2 border-[#8A1E25]' : 'border-[#EDE4D8]',
+                  )}
+                >
+                  <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+                    <div className="space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#292724]">
+                          <ShieldCheck className="h-4 w-4 text-[#8A1E25]" aria-hidden="true" />
+                          {currentMeal
+                            ? `Should I go for ${MEAL_LABELS[currentMeal]}?`
+                            : nextMeal
+                              ? `Next up: ${MEAL_LABELS[nextMeal]} (${formatTime12h(featuredTimes.startTime)})`
+                              : 'Today’s final meal'}
                         </span>
-                        <span className="text-xs tabular-nums text-charcoal-muted">
-                          ({featuredVerdict.totalVotes})
+                        <span
+                          className={cn(
+                            'inline-flex items-center rounded-full border px-2.5 py-0.5 text-[12px] font-medium',
+                            verdictBadgeClasses(featuredVerdict.tone),
+                          )}
+                        >
+                          {featuredVerdict.label}
                         </span>
                       </div>
-                    )}
 
-                    {featuredMenuId && (
-                      <Link
-                        to={`/menu/${featuredMenuId}`}
-                        className="inline-flex min-h-[46px] w-full items-center justify-center gap-1.5 rounded-full bg-gradient-to-b from-[#981F28] to-[#7A1820] px-6 text-[14.5px] font-semibold text-white hover:from-[#8C1B23] hover:to-[#6D141B] lg:w-auto"
-                      >
-                        <span>{featuredMenu?.activePhotoId ? 'See photo' : 'Open meal'}</span>
-                        <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                      </Link>
-                    )}
+                      <h2 className="font-sans text-[1.45rem] font-extrabold leading-tight tracking-[-0.02em] text-[#1F1C19] lg:text-[1.7rem]">
+                        {featuredVerdict.headline}
+                      </h2>
+                      <p className="text-[13.5px] text-[#575049]">{featuredVerdict.detail}</p>
+                      {featuredVerdict.totalVotes > 0 && (
+                        <VoteReactionBar
+                          likeCount={featuredVerdict.likeCount}
+                          dislikeCount={featuredVerdict.dislikeCount}
+                          compact
+                          className="max-w-xs pt-1"
+                        />
+                      )}
+                    </div>
+
+                    <div className="flex w-full shrink-0 flex-col gap-3 sm:flex-row sm:items-center lg:w-auto">
+                      {featuredVerdict.totalVotes > 0 && (
+                        <div className="flex items-baseline justify-center gap-1.5 rounded-xl bg-[#FCF7F0] px-4 py-2">
+                          <ThumbsUp className="h-4 w-4 self-center text-sage" aria-hidden="true" />
+                          <span className="font-serif text-xl font-semibold tabular-nums text-charcoal">
+                            {featuredVerdict.likePercent}%
+                          </span>
+                          <span className="text-xs tabular-nums text-charcoal-muted">
+                            ({featuredVerdict.totalVotes})
+                          </span>
+                        </div>
+                      )}
+
+                      {featuredMenuId && (
+                        <Link
+                          to={`/menu/${featuredMenuId}`}
+                          className="inline-flex min-h-[46px] w-full items-center justify-center gap-1.5 rounded-full bg-gradient-to-b from-[#981F28] to-[#7A1820] px-6 text-[14.5px] font-semibold text-white hover:from-[#8C1B23] hover:to-[#6D141B] lg:w-auto"
+                        >
+                          <span>{featuredMenu?.activePhotoId ? 'See photo' : 'Open meal'}</span>
+                          <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                        </Link>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
-          )
-        )}
+            )
+          )}
 
-        {/* Meal Cards: stacked compact rows on mobile, 3-col pastel cards on desktop */}
-        {loading ? (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 lg:gap-4">
-            {MEAL_ORDER.map((m) => (
-              <MealCardSkeleton key={m} />
-            ))}
-          </div>
-        ) : error ? (
-          <ErrorState description={error} onRetry={() => void reload()} />
-        ) : (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 lg:gap-4">
-            {MEAL_ORDER.map((mealType) => {
-              const menu = menus[mealType];
-              const times = resolveMealTimes(configs, mealType);
-              return (
-                <div key={mealType} className="h-full">
-                  <MealCard
-                    dateKey={dateKey}
-                    hostelId={hostelId ?? 'unknown'}
-                    mealType={mealType}
-                    menu={menu}
-                    coverPhotoUrl={menu ? coverPhotos[menu.id] : undefined}
-                    startTime={times.startTime}
-                    endTime={times.endTime}
-                    isCurrent={currentMeal === mealType}
-                    isNext={nextMeal === mealType}
-                  />
-                </div>
-              );
-            })}
-          </div>
-        )}
+          {/* Meal Cards: stacked compact rows on mobile, 3-col pastel cards on desktop */}
+          {loading ? (
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 lg:gap-4">
+              {MEAL_ORDER.map((m) => (
+                <MealCardSkeleton key={m} />
+              ))}
+            </div>
+          ) : error ? (
+            <ErrorState description={error} onRetry={() => void reload()} />
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 lg:gap-4">
+              {MEAL_ORDER.map((mealType) => {
+                const menu = menus[mealType];
+                const times = resolveMealTimes(configs, mealType);
+                return (
+                  <div key={mealType} className="h-full">
+                    <MealCard
+                      dateKey={dateKey}
+                      hostelId={hostelId ?? 'unknown'}
+                      mealType={mealType}
+                      menu={menu}
+                      coverPhotoUrl={menu ? coverPhotos[menu.id] : undefined}
+                      startTime={times.startTime}
+                      endTime={times.endTime}
+                      isCurrent={currentMeal === mealType}
+                      isNext={nextMeal === mealType}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
 
-      <AnnouncementsModal
-        open={notifOpen}
-        onClose={() => setNotifOpen(false)}
-        hostelName={hostelName}
-      />
+      {notifOpen && (
+        <AnnouncementsModal open onClose={() => setNotifOpen(false)} hostelName={hostelName} />
+      )}
     </div>
   );
 }

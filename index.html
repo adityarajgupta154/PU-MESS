@@ -34,14 +34,177 @@
     />
     <meta name="twitter:image" content="https://pumesstoday.vercel.app/icons/icon-512.png" />
     <title>PU Mess Today — See today’s food. Know before you eat.</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- Intro curtain (docs/DECISIONS.md D-46). It is plain HTML and CSS, so it shows before the app loads. -->
+    <link rel="preload" href="/src/assets/pu-mess-logo.webp" as="image" fetchpriority="high" />
+    <style>
+      html {
+        background: #f8f6f0;
+      }
+      .no-curtain #curtain {
+        display: none;
+      }
+      #curtain {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        overflow: hidden;
+        touch-action: none;
+        /* Safety net: gone after 6 seconds even if no script runs. */
+        animation: curtain-gone 1ms 6s forwards;
+      }
+      .curtain-panel {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 50%;
+        background: #812f35;
+        /* The edge line stops around the logo and the text. */
+        border: 0 solid;
+        border-image: linear-gradient(#f8f6f0 25%, transparent 36% 66%, #f8f6f0 77%) 1;
+        box-sizing: border-box;
+      }
+      .curtain-left {
+        left: 0;
+        border-right-width: 1px;
+      }
+      .curtain-right {
+        right: 0;
+        border-left-width: 1px;
+      }
+      .curtain-brand {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 0 24px;
+        color: #f8f6f0;
+        text-align: center;
+        font:
+          15px/1.5 Inter,
+          system-ui,
+          sans-serif;
+        will-change: transform, opacity;
+        animation: curtain-brand-in 0.5s ease-out both;
+      }
+      .curtain-brand img {
+        display: block;
+        width: 200px;
+        height: auto;
+      }
+      .curtain-brand b {
+        margin-top: 16px;
+        font:
+          700 26px/1.2 Fraunces,
+          Georgia,
+          serif;
+      }
+      .curtain-open #curtain {
+        pointer-events: none;
+      }
+      .curtain-open .curtain-panel {
+        will-change: transform;
+        animation: curtain-left 0.6s ease-in-out forwards;
+      }
+      .curtain-open .curtain-right {
+        animation-name: curtain-right;
+      }
+      .curtain-open .curtain-brand {
+        animation: curtain-brand-out 0.25s ease-in forwards;
+      }
+      @keyframes curtain-brand-in {
+        from {
+          opacity: 0;
+          transform: scale(0.92);
+        }
+      }
+      @keyframes curtain-brand-out {
+        to {
+          opacity: 0;
+        }
+      }
+      @keyframes curtain-left {
+        to {
+          transform: translateX(-100%);
+        }
+      }
+      @keyframes curtain-right {
+        to {
+          transform: translateX(100%);
+        }
+      }
+      @keyframes curtain-gone {
+        to {
+          visibility: hidden;
+        }
+      }
+    </style>
+    <!-- Vercel allows this script by its hash. After a change, run "npm run test:unit" for the new one. -->
+    <script>
+      (function () {
+        var root = document.documentElement;
+        var seen = null;
+        try {
+          seen = sessionStorage.getItem('pu_mess_curtain');
+          sessionStorage.setItem('pu_mess_curtain', '1');
+        } catch (e) {}
+        if (seen || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          root.classList.add('no-curtain');
+          return;
+        }
+        var shownAt = 0;
+        var opened = false;
+        function open() {
+          if (opened) return;
+          opened = true;
+          root.classList.add('curtain-open');
+          setTimeout(function () {
+            document.getElementById('curtain').remove();
+            root.classList.remove('curtain-open');
+          }, 620);
+        }
+        requestAnimationFrame(function () {
+          shownAt = performance.now();
+          setTimeout(open, 4000);
+        });
+        addEventListener('app-ready', function () {
+          setTimeout(open, shownAt ? shownAt + 800 - performance.now() : 800);
+        });
+        addEventListener(
+          'wheel',
+          function (event) {
+            if (!opened) event.preventDefault();
+          },
+          { passive: false },
+        );
+      })();
+    </script>
     <link
-      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap"
-      rel="stylesheet"
+      rel="preload"
+      href="/src/assets/fonts/inter.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="/src/assets/fonts/fraunces.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
     />
   </head>
   <body class="bg-cream text-charcoal antialiased">
+    <div id="curtain" class="motion-ok" aria-hidden="true">
+      <div class="curtain-panel curtain-left motion-ok"></div>
+      <div class="curtain-panel curtain-right motion-ok"></div>
+      <div class="curtain-brand motion-ok">
+        <img src="/src/assets/pu-mess-logo.webp" alt="" width="320" height="214" />
+        <b>PU Mess Today</b>
+        See today's food. Know before you eat.
+      </div>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

@@ -2,15 +2,14 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Eye, EyeOff, Lock, Mail } from 'lucide-react';
 import { useToast } from '@/components/ui';
-import { APP_NAME, ROUTES } from '@/lib/constants';
-import { auth } from '@/lib/firebase';
+import { CampusPhoto } from '@/components/common/CampusPhoto';
+import { ROUTES } from '@/lib/constants';
+import { Logo } from '@/components/common/Logo';
+import { auth, startedSignedIn } from '@/lib/firebase';
+import { hasCachedProfile } from '@/lib/profileCache';
 import { useAuth } from './AuthContext';
-import {
-  isParulEmail,
-  toSafeAuthError,
-  validateNickname,
-  validatePassword,
-} from './validators';
+import { useTextSlide } from './textSlide';
+import { isParulEmail, toSafeAuthError, validateNickname, validatePassword } from './validators';
 
 type AuthAction = 'signin' | 'signup';
 
@@ -62,6 +61,14 @@ export function LoginPage() {
     authRedirectError,
     clearAuthRedirectError,
   } = useAuth();
+
+  useTextSlide('signin');
+
+  // A page that opened signed in skipped preparing Google sign-in. Phones block a sign-in popup
+  // that is not prepared before the tap, so start the page again after signing out.
+  useEffect(() => {
+    if (startedSignedIn && !hasCachedProfile()) window.location.reload();
+  }, []);
 
   // Surface any error from a returning Google redirect instead of failing silently.
   useEffect(() => {
@@ -224,11 +231,7 @@ export function LoginPage() {
     <div className="relative flex min-h-[100dvh] w-full flex-col justify-between overflow-x-clip bg-[#F8F6F0]">
       {/* Background campus photo + organic burgundy waves */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-        <img
-          src="/images/home/campus-bg.jpg"
-          alt=""
-          className="h-[340px] w-full object-cover object-[20%_32%] opacity-85 lg:h-full lg:object-[center_60%] lg:opacity-90"
-        />
+        <CampusPhoto className="h-[340px] w-full object-cover object-[20%_32%] opacity-85 lg:h-full lg:object-[center_60%] lg:opacity-90" />
         {/* Warm veil */}
         <div
           className="absolute inset-0 lg:hidden"
@@ -252,7 +255,11 @@ export function LoginPage() {
           className="absolute left-0 top-0 hidden h-[96px] w-[300px] lg:block"
         >
           <path d="M0,0 L420,0 C310,18 220,76 115,72 C55,70 20,92 0,115 Z" fill="#812F35" />
-          <path d="M0,0 L340,0 C250,18 175,58 85,54 C42,52 15,70 0,88 Z" fill="#631F24" opacity="0.45" />
+          <path
+            d="M0,0 L340,0 C250,18 175,58 85,54 C42,52 15,70 0,88 Z"
+            fill="#631F24"
+            opacity="0.45"
+          />
         </svg>
 
         {/* Bottom-left slim sweeping burgundy wave (desktop — hugs corner below panda sneakers) */}
@@ -278,10 +285,7 @@ export function LoginPage() {
           preserveAspectRatio="none"
           className="absolute bottom-0 left-0 h-[44px] w-full lg:hidden"
         >
-          <path
-            d="M0,22 C75,8 145,42 225,38 C305,34 365,6 420,18 L420,56 L0,56 Z"
-            fill="#812F35"
-          />
+          <path d="M0,22 C75,8 145,42 225,38 C305,34 365,6 420,18 L420,56 L0,56 Z" fill="#812F35" />
           <path
             d="M0,38 C85,26 165,48 250,44 C325,40 375,24 420,30 L420,56 L0,56 Z"
             fill="#631F24"
@@ -298,11 +302,7 @@ export function LoginPage() {
             to={ROUTES.welcome}
             className="flex shrink-0 items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-burgundy lg:ml-4 lg:mt-6"
           >
-            <img
-              src="/images/home/pu-mess-logo.png"
-              alt={APP_NAME}
-              className="h-14 w-auto shrink-0 object-contain sm:h-16 lg:h-[76px]"
-            />
+            <Logo className="h-14 w-auto shrink-0 object-contain sm:h-16 lg:h-[76px]" />
           </Link>
 
           <Link
@@ -343,7 +343,10 @@ export function LoginPage() {
               />
             </svg>
             <img
-              src="/images/auth/panda-peeking.png"
+              src="/images/auth/panda-peeking.webp"
+              width={560}
+              height={578}
+              loading="lazy"
               alt="Friendly winking panda mascot peeking over the sign in card"
               className="mb-[-23.2%] block h-auto w-full object-contain"
             />
@@ -352,7 +355,10 @@ export function LoginPage() {
           {/* DESKTOP Full-body Standing Panda (matches Image 3: shoes clearly above slim bottom wave) */}
           <div className="pointer-events-none relative z-10 hidden select-none lg:mb-4 lg:block lg:w-[390px] lg:shrink-0 lg:self-end xl:mb-5 xl:w-[440px]">
             <img
-              src="/images/auth/panda-thumbs-up.png"
+              src="/images/auth/panda-thumbs-up.webp"
+              width={420}
+              height={540}
+              loading="lazy"
               alt="Friendly winking panda mascot giving a thumbs up"
               className="block h-auto w-full object-contain"
             />
@@ -372,7 +378,7 @@ export function LoginPage() {
 
             <div className="rounded-[28px] border border-[#EFE7DB] bg-[#FFFFFF] px-6 pb-7 pt-10 shadow-[0_18px_46px_-18px_rgba(41,39,36,0.2)] sm:px-8 sm:pb-8 lg:pt-9">
               <header className="text-center lg:text-left">
-                <div className="inline-block">
+                <div data-slide className="inline-block">
                   <h1 className="font-serif text-[2.1rem] font-bold leading-tight tracking-[-0.025em] text-[#6E1E24] sm:text-[2.35rem]">
                     {action === 'signin' ? 'Sign in' : 'Create account'}
                   </h1>
@@ -392,7 +398,7 @@ export function LoginPage() {
                   </svg>
                 </div>
 
-                <p className="mt-2.5 text-[13.5px] leading-relaxed text-[#4E463F]">
+                <p data-slide className="mt-2.5 text-[13.5px] leading-relaxed text-[#4E463F]">
                   Your email and enrollment number stay private and are never shown to other
                   students.
                 </p>

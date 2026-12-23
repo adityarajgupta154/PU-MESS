@@ -10,22 +10,10 @@ import {
   updateDoc,
   where,
 } from 'firebase/firestore';
-import { httpsCallable } from 'firebase/functions';
-import { db, functions } from '@/lib/firebase';
+import { db } from '@/lib/firestore';
 import { env } from '@/lib/env';
 import type { Hostel, HostelCategory } from '@/types/domain';
 import { HOSTEL_SEED_DATA } from './hostelData';
-
-interface SetUserHostelResponse {
-  hostelCategory: HostelCategory;
-  hostelId: string;
-  hostelChangedAt: number | null;
-}
-
-export const setUserHostelFn = httpsCallable<
-  { hostelCategory: HostelCategory; hostelId: string },
-  SetUserHostelResponse
->(functions, 'setUserHostel');
 
 /**
  * Save user hostel using either:
@@ -39,7 +27,14 @@ export async function saveUserHostel(params: {
   hostelId: string;
 }): Promise<void> {
   if (env.useFunctionsHostel) {
-    await setUserHostelFn({
+    const [{ httpsCallable }, { functions }] = await Promise.all([
+      import('firebase/functions'),
+      import('@/lib/functions'),
+    ]);
+    await httpsCallable(
+      functions,
+      'setUserHostel',
+    )({
       hostelCategory: params.hostelCategory,
       hostelId: params.hostelId,
     });

@@ -60,5 +60,16 @@ test('clients cannot write rating aggregates on dailyMenus', async () => {
       freshnessAvg: 5,
     }),
   );
+  const hostelAdmin = testEnv
+    .authenticatedContext('hostel-admin', {
+      role: 'hostel_admin',
+      hostelIds: ['shastri-bhawan-a'],
+    })
+    .firestore();
+  await assertFails(
+    updateDoc(doc(hostelAdmin, `dailyMenus/${MENU_ID}`), {
+      uploaderReview: { overall: 5, snippet: 'Forged' },
+    }),
+  );
   await assertFails(setDoc(doc(db, 'dailyMenus/fake'), { ratingAvg: 5, ratingCount: 1 }));
 });

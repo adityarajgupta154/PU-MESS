@@ -90,7 +90,7 @@ test('verified non-Parul email accounts cannot read menus', async () => {
   await assertFails(getDoc(doc(db, 'dailyMenus/2026-12-21_shastri-bhawan-a_lunch')));
 });
 
-test('pending (unknown) first-year enrollment accounts cannot read menus or post reviews/images', async () => {
+test('pending first-year accounts can browse menus (D-41) but never post reviews or images', async () => {
   const db = testEnv
     .authenticatedContext('pending_fy', {
       email: '26ug999999@enroll.pumess.internal',
@@ -98,7 +98,7 @@ test('pending (unknown) first-year enrollment accounts cannot read menus or post
       verificationStatus: 'pending',
     })
     .firestore();
-  await assertFails(getDoc(doc(db, 'dailyMenus/2026-12-21_shastri-bhawan-a_lunch')));
+  await assertSucceeds(getDoc(doc(db, 'dailyMenus/2026-12-21_shastri-bhawan-a_lunch')));
   await assertFails(setDoc(doc(db, 'foodReviews/pending_fy_m1'), { comment: 'fake' }));
   await assertFails(setDoc(doc(db, 'foodImages/img1'), { menuId: 'm1' }));
 });

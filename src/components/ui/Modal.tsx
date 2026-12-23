@@ -1,4 +1,5 @@
 import { useEffect, useId, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/cn';
 
@@ -52,7 +53,8 @@ export function Modal({
 
   if (!open) return null;
 
-  return (
+  // Drawn directly in <body>: inside the page, the bottom navigation would cover it.
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4"
       role="dialog"
@@ -60,11 +62,7 @@ export function Modal({
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
     >
-      <div
-        onClick={onClose}
-        className="fixed inset-0 bg-charcoal/50"
-        aria-hidden="true"
-      />
+      <div onClick={onClose} className="fixed inset-0 bg-charcoal/50" aria-hidden="true" />
 
       <div
         className={cn(
@@ -107,6 +105,7 @@ export function Modal({
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

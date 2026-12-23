@@ -1,6 +1,16 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import {
   GoogleAuthProvider,
+  browserPopupRedirectResolver,
   createUserWithEmailAndPassword,
   getRedirectResult,
   linkWithCredential,
@@ -14,46 +24,14 @@ import {
   type AuthCredential,
   type User,
 } from 'firebase/auth';
-import { Timestamp, doc, getDoc, onSnapshot } from 'firebase/firestore';
-import { auth, db } from '@/lib/firebase';
-import { callFreeApi } from '@/lib/apiClient';
+import { auth, startedSignedIn } from '@/lib/firebase';
 import { env } from '@/lib/env';
-import type {
-  AccountType,
-  HostelCategory,
-  UserRole,
-  VerificationLevel,
-  VerificationStatus,
-} from '@/types/domain';
-import { isParulEmail, normalizeEmail, toSafeAuthError } from './validators';
-
-export interface SafeUserProfile {
-  uid: string;
-  nickname: string;
-  fullName?: string;
-  accountType: AccountType;
-  verificationStatus: VerificationStatus;
-  verificationLevel: VerificationLevel | null;
-  hostelCategory: HostelCategory | null;
-  hostelId: string | null;
-  hostelChangedAt: number | null;
-  needsGoogleMigration?: boolean;
-  role: UserRole;
-}
-
-interface AuthSyncResponse {
-  uid: string;
-  nickname: string;
-  fullName?: string;
-  accountType: AccountType;
-  verificationStatus: VerificationStatus;
-  verificationLevel: VerificationLevel | null;
-  hostelCategory: HostelCategory | null;
-  hostelId: string | null;
-  needsCompleteProfile: boolean;
-  needsGoogleMigration?: boolean;
-  role: UserRole;
-}
+import { readCachedProfile, writeCachedProfile } from '@/lib/profileCache';
+import { clearScreens } from '@/lib/screenCache';
+import { whenIdle } from '@/lib/whenIdle';
+import type { SafeUserProfile, VerificationStatus } from '@/types/domain';
+import { fetchServerProfile } from './profileSync';
+import { normalizeEmail, toSafeAuthError } from './validators';
 
 interface AuthContextValue {
   firebaseUser: User | null;
@@ -142,8 +120,12 @@ function shouldPreferRedirect(): boolean {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
-  const [profile, setProfile] = useState<SafeUserProfile | null>(null);
-  const [loading, setLoading] = useState(true);
+  // A returning student's screens open from the saved profile while the session is restored.
+  const [profile, setProfile] = useState<SafeUserProfile | null>(() =>
+    startedSignedIn ? readCachedProfile() : null,
+  );
+  const [loading, setLoading] = useState(!startedSignedIn);
+  const syncInFlight = useRef<{ uid: string; result: Promise<SafeUserProfile> } | null>(null);
   const [pendingGoogleCredential, setPendingGoogleCredential] = useState<AuthCredential | null>(
     null,
   );
@@ -152,109 +134,80 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [authRedirectError, setAuthRedirectError] = useState<string | null>(null);
 
   const loadServerProfile = useCallback(async (user: User, nickname?: string) => {
-    // 1. Server-authoritative trust-level sync (works on free Vercel stack)
+    const result = fetchServerProfile(user, nickname);
+    syncInFlight.current = { uid: user.uid, result };
     try {
-      const synced = await callFreeApi<AuthSyncResponse>('/api/auth-sync', {});
-      await user.getIdToken(true);
-      const next: SafeUserProfile = {
-        uid: user.uid,
-        nickname: synced.nickname || nickname?.trim() || 'Student',
-        fullName: synced.fullName || user.displayName || '',
-        accountType: synced.accountType,
-        verificationStatus: synced.verificationStatus,
-        verificationLevel: synced.verificationLevel,
-        hostelCategory: synced.hostelCategory,
-        hostelId: synced.hostelId,
-        hostelChangedAt: null,
-        needsGoogleMigration: synced.needsGoogleMigration,
-        role: synced.role,
-      };
-      // Also grab hostelChangedAt from owner's Firestore doc if available
-      const snap = await getDoc(doc(db, 'users', user.uid)).catch(() => null);
-      if (snap?.exists() && snap.data().hostelChangedAt instanceof Timestamp) {
-        next.hostelChangedAt = snap.data().hostelChangedAt.toMillis();
-      }
-      setProfile(next);
+      const next = await result;
+      setProfile((prev) => ({
+        ...next,
+        hostelChangedAt:
+          next.hostelChangedAt ?? (prev?.uid === next.uid ? prev.hostelChangedAt : null),
+      }));
       return next;
-    } catch {
-      // Fallback when running plain local Vite without Vercel /api/*
+    } finally {
+      if (syncInFlight.current?.result === result) syncInFlight.current = null;
     }
+  }, []);
 
-    try {
-      const snap = await getDoc(doc(db, 'users', user.uid));
-      if (snap.exists()) {
-        const data = snap.data();
-        const isVerifiedParul = Boolean(user.emailVerified && isParulEmail(user.email ?? ''));
-        const loaded: SafeUserProfile = {
-          uid: user.uid,
-          nickname: typeof data.nickname === 'string' ? data.nickname : 'Student',
-          fullName: typeof data.fullName === 'string' ? data.fullName : user.displayName ?? '',
-          accountType:
-            data.accountType === 'first_year' || !isParulEmail(user.email ?? '')
-              ? 'first_year'
-              : 'email',
-          verificationStatus:
-            data.verificationStatus === 'suspended'
-              ? 'suspended'
-              : data.verificationStatus === 'verified' || isVerifiedParul
-                ? 'verified'
-                : data.enrollmentNumber
-                  ? 'pending'
-                  : 'incomplete',
-          verificationLevel:
-            (data.verificationLevel as VerificationLevel | null | undefined) ??
-            (isVerifiedParul ? 'domain_verified' : null),
-          hostelCategory:
-            data.hostelCategory === 'boys' || data.hostelCategory === 'girls'
-              ? data.hostelCategory
-              : null,
-          hostelId: typeof data.hostelId === 'string' ? data.hostelId : null,
-          hostelChangedAt:
-            data.hostelChangedAt instanceof Timestamp ? data.hostelChangedAt.toMillis() : null,
-          needsGoogleMigration: Boolean(data.needsGoogleMigration),
-          role:
-            data.role === 'super_admin' || data.role === 'hostel_admin' || data.role === 'moderator'
-              ? data.role
-              : 'student',
-        };
-        setProfile(loaded);
-        return loaded;
-      }
-    } catch {
-      // Fail closed below
-    }
+  /** Signing in also triggers onAuthStateChanged. This joins its request instead of a second one. */
+  const joinServerProfile = useCallback(
+    async (user: User) => {
+      const pending = syncInFlight.current;
+      if (pending?.uid === user.uid) await pending.result;
+      else await loadServerProfile(user);
+    },
+    [loadServerProfile],
+  );
 
-    const isVerifiedParul = Boolean(user.emailVerified && isParulEmail(user.email ?? ''));
-    const minimal: SafeUserProfile = {
-      uid: user.uid,
-      nickname: nickname?.trim() || 'Student',
-      fullName: user.displayName ?? '',
-      accountType: isParulEmail(user.email ?? '') ? 'email' : 'first_year',
-      verificationStatus: isVerifiedParul ? 'verified' : isParulEmail(user.email ?? '') ? 'pending' : 'incomplete',
-      verificationLevel: isVerifiedParul ? 'domain_verified' : null,
-      hostelCategory: null,
-      hostelId: null,
-      hostelChangedAt: null,
-      role: 'student',
-    };
-    setProfile(minimal);
-    return minimal;
+  useEffect(() => {
+    if (profile) writeCachedProfile(profile);
+  }, [profile]);
+
+  // App Check loads after the first paint. Firestore and Functions start it themselves.
+  useEffect(() => {
+    if (env.appCheckSiteKey) whenIdle(() => void import('@/lib/appCheck'));
   }, []);
 
   useEffect(() => {
     let cancelled = false;
     let unsubscribe: (() => void) | undefined;
 
+    function listenToAuthState() {
+      unsubscribe = onAuthStateChanged(auth, async (user) => {
+        if (cancelled) return;
+        setFirebaseUser(user);
+
+        const cached = readCachedProfile();
+        if (cached && cached.uid !== user?.uid) {
+          writeCachedProfile(null);
+          clearScreens();
+          setProfile(null);
+          setLoading(true);
+        }
+        if (!user) {
+          setProfile(null);
+          setLoading(false);
+          return;
+        }
+
+        await loadServerProfile(user);
+        if (!cancelled) setLoading(false);
+      });
+    }
+
     async function bootstrapAuth() {
+      // Only a page that Google sign-in just returned to has a redirect result to wait for.
       const hadRedirectFlag = readRedirectFlag();
-      if (hadRedirectFlag) {
-        setFinishingRedirect(true);
+      if (!hadRedirectFlag) {
+        listenToAuthState();
+        return;
       }
+      setFinishingRedirect(true);
 
       let redirectUser: User | null = null;
       try {
         const result = await Promise.race([
-          getRedirectResult(auth),
+          getRedirectResult(auth, browserPopupRedirectResolver),
           new Promise<null>((resolve) => {
             window.setTimeout(() => resolve(null), 10000);
           }),
@@ -269,7 +222,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             const pendingCred = GoogleAuthProvider.credentialFromError(
               err as Parameters<typeof GoogleAuthProvider.credentialFromError>[0],
             );
-            const email = ((err as { customData?: { email?: string } })?.customData?.email) ?? null;
+            const email = (err as { customData?: { email?: string } })?.customData?.email ?? null;
             if (pendingCred) {
               setPendingGoogleCredential(pendingCred);
               setPendingLinkEmail(email);
@@ -287,32 +240,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }
         }
       } finally {
-        if (hadRedirectFlag) {
-          setRedirectFlag(false);
-          if (!cancelled) setFinishingRedirect(false);
-        }
+        setRedirectFlag(false);
+        if (!cancelled) setFinishingRedirect(false);
       }
 
       if (cancelled) return;
 
-      if (hadRedirectFlag && !redirectUser && !auth.currentUser) {
+      if (!redirectUser && !auth.currentUser) {
         setAuthRedirectError(
           'Google sign-in did not finish because this browser blocked redirect storage. Please tap "Continue with Google" again (or open in Chrome).',
         );
       }
 
-      unsubscribe = onAuthStateChanged(auth, async (user) => {
-        if (cancelled) return;
-        setFirebaseUser(user);
-        if (!user) {
-          setProfile(null);
-          setLoading(false);
-          return;
-        }
-
-        await loadServerProfile(user);
-        if (!cancelled) setLoading(false);
-      });
+      listenToAuthState();
     }
 
     void bootstrapAuth();
@@ -325,54 +265,46 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Live listener on owner's own users/{uid} doc so admin approval unlocks posting
   // immediately without logging the student out or requiring a manual refresh.
+  const profileUid = profile?.uid;
   useEffect(() => {
-    if (!firebaseUser) return;
-    const unsubscribe = onSnapshot(
-      doc(db, 'users', firebaseUser.uid),
-      (snap) => {
-        if (!snap.exists()) return;
-        const data = snap.data();
-        const nextStatus =
-          data.verificationStatus === 'suspended'
-            ? 'suspended'
-            : data.verificationStatus === 'verified'
-              ? 'verified'
-              : data.verificationStatus === 'incomplete'
-                ? 'incomplete'
-                : 'pending';
-        const nextLevel =
-          (data.verificationLevel as VerificationLevel | null | undefined) ?? null;
+    if (!firebaseUser || profileUid !== firebaseUser.uid) return;
+    let stopped = false;
+    let unsubscribe: (() => void) | undefined;
 
-        setProfile((prev) => {
-          if (!prev) return prev;
-          const statusChanged = prev.verificationStatus !== nextStatus;
-          if (statusChanged && nextStatus === 'verified') {
-            // Refresh Firebase ID token in background so new custom claim is active immediately
+    void import('./profileDoc')
+      .then(({ watchProfileDoc }) => {
+        if (stopped) return;
+        let lastStatus: VerificationStatus | null = null;
+        unsubscribe = watchProfileDoc(firebaseUser.uid, (update) => {
+          if (update.verificationStatus === 'verified' && lastStatus && lastStatus !== 'verified') {
+            // Refresh the ID token so the new custom claim is active immediately
             void firebaseUser.getIdToken(true).catch(() => undefined);
           }
-          if (
-            prev.verificationStatus === nextStatus &&
-            prev.verificationLevel === nextLevel &&
-            prev.hostelId === (typeof data.hostelId === 'string' ? data.hostelId : prev.hostelId)
-          ) {
-            return prev;
-          }
-          return {
-            ...prev,
-            verificationStatus: nextStatus,
-            verificationLevel: nextLevel ?? prev.verificationLevel,
-            hostelId: typeof data.hostelId === 'string' ? data.hostelId : prev.hostelId,
-            hostelCategory:
-              data.hostelCategory === 'boys' || data.hostelCategory === 'girls'
-                ? data.hostelCategory
-                : prev.hostelCategory,
-          };
+          lastStatus = update.verificationStatus;
+          setProfile((prev) => {
+            if (!prev) return prev;
+            const next = {
+              ...prev,
+              verificationStatus: update.verificationStatus,
+              verificationLevel: update.verificationLevel ?? prev.verificationLevel,
+              hostelId: update.hostelId ?? prev.hostelId,
+              hostelCategory: update.hostelCategory ?? prev.hostelCategory,
+              hostelChangedAt: update.hostelChangedAt ?? prev.hostelChangedAt,
+            };
+            const isSame = (Object.keys(next) as (keyof SafeUserProfile)[]).every(
+              (key) => next[key] === prev[key],
+            );
+            return isSame ? prev : next;
+          });
         });
-      },
-      () => undefined,
-    );
-    return () => unsubscribe();
-  }, [firebaseUser]);
+      })
+      .catch(() => undefined);
+
+    return () => {
+      stopped = true;
+      unsubscribe?.();
+    };
+  }, [firebaseUser, profileUid]);
 
   const signInWithGoogle = useCallback(async (): Promise<
     'signed_in' | 'redirecting' | 'needs_link' | 'closed'
@@ -386,13 +318,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     if (shouldPreferRedirect()) {
       setRedirectFlag(true);
-      await signInWithRedirect(auth, provider);
+      await signInWithRedirect(auth, provider, browserPopupRedirectResolver);
       return 'redirecting';
     }
 
     try {
-      const cred = await signInWithPopup(auth, provider);
-      await loadServerProfile(cred.user);
+      const cred = await signInWithPopup(auth, provider, browserPopupRedirectResolver);
+      await joinServerProfile(cred.user);
       return 'signed_in';
     } catch (err) {
       const code = (err as { code?: string })?.code ?? '';
@@ -404,12 +336,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         code === 'auth/operation-not-supported-in-this-environment'
       ) {
         setRedirectFlag(true);
-        await signInWithRedirect(auth, provider);
+        await signInWithRedirect(auth, provider, browserPopupRedirectResolver);
         return 'redirecting';
       }
       if (code === 'auth/account-exists-with-different-credential') {
-        const pendingCred = GoogleAuthProvider.credentialFromError(err as Parameters<typeof GoogleAuthProvider.credentialFromError>[0]);
-        const email = ((err as { customData?: { email?: string } })?.customData?.email) ?? null;
+        const pendingCred = GoogleAuthProvider.credentialFromError(
+          err as Parameters<typeof GoogleAuthProvider.credentialFromError>[0],
+        );
+        const email = (err as { customData?: { email?: string } })?.customData?.email ?? null;
         if (pendingCred) {
           setPendingGoogleCredential(pendingCred);
           setPendingLinkEmail(email);
@@ -418,7 +352,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       throw err;
     }
-  }, [loadServerProfile]);
+  }, [joinServerProfile]);
 
   const signUpWithParulEmail = useCallback(
     async (rawEmail: string, password: string, nickname?: string) => {
@@ -443,10 +377,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await linkWithCredential(cred.user, pendingGoogleCredential).catch(() => undefined);
         setPendingGoogleCredential(null);
         setPendingLinkEmail(null);
+        // The linked Google account can change the profile, so read it again.
+        await loadServerProfile(cred.user);
+        return;
       }
-      await loadServerProfile(cred.user);
+      await joinServerProfile(cred.user);
     },
-    [loadServerProfile, pendingGoogleCredential],
+    [joinServerProfile, loadServerProfile, pendingGoogleCredential],
   );
 
   const clearAuthRedirectError = useCallback(() => {
@@ -484,59 +421,90 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     await firebaseSignOut(auth);
+    writeCachedProfile(null);
+    clearScreens();
     setProfile(null);
     setPendingGoogleCredential(null);
     setPendingLinkEmail(null);
   }, []);
 
-  const isAuthenticated = Boolean(firebaseUser);
+  // A profile without a Firebase user means the saved session is still being restored.
+  const isAuthenticated = Boolean(firebaseUser || profile);
   const isSuspended = profile?.verificationStatus === 'suspended';
   const isIncomplete = Boolean(
-    firebaseUser && profile?.accountType === 'first_year' && profile.verificationStatus === 'incomplete',
+    isAuthenticated &&
+    profile?.accountType === 'first_year' &&
+    profile.verificationStatus === 'incomplete',
   );
   const isVerified = Boolean(
-    firebaseUser &&
-      profile &&
-      profile.verificationStatus === 'verified' &&
-      (profile.accountType === 'first_year' || firebaseUser.emailVerified),
+    profile &&
+    profile.verificationStatus === 'verified' &&
+    (profile.accountType === 'first_year' || !firebaseUser || firebaseUser.emailVerified),
   );
-  const isPending = Boolean(firebaseUser && !isVerified && !isSuspended && !isIncomplete);
+  const isPending = isAuthenticated && !isVerified && !isSuspended && !isIncomplete;
   const needsCompleteProfile = isIncomplete;
-  const needsHostel = Boolean((isVerified || (isPending && profile?.accountType === 'first_year')) && !profile?.hostelId);
-
-  return (
-    <AuthContext.Provider
-      value={{
-        firebaseUser,
-        profile,
-        loading,
-        authReady: !loading,
-        isAuthenticated,
-        isVerified,
-        isPending,
-        isIncomplete,
-        isSuspended,
-        needsCompleteProfile,
-        needsHostel,
-        pendingGoogleCredential,
-        pendingLinkEmail,
-        finishingRedirect,
-        authRedirectError,
-        clearAuthRedirectError,
-        clearPendingGoogleLink,
-        signInWithGoogle,
-        signUpWithParulEmail,
-        signInWithParulEmail,
-        resendVerificationEmail,
-        refreshVerification,
-        sendParulPasswordReset,
-        reloadProfile,
-        signOut,
-      }}
-    >
-      {children}
-    </AuthContext.Provider>
+  const needsHostel = Boolean(
+    (isVerified || (isPending && profile?.accountType === 'first_year')) && !profile?.hostelId,
   );
+
+  // Without this, every update here would redraw every screen that uses the profile.
+  const value = useMemo(
+    () => ({
+      firebaseUser,
+      profile,
+      loading,
+      authReady: !loading,
+      isAuthenticated,
+      isVerified,
+      isPending,
+      isIncomplete,
+      isSuspended,
+      needsCompleteProfile,
+      needsHostel,
+      pendingGoogleCredential,
+      pendingLinkEmail,
+      finishingRedirect,
+      authRedirectError,
+      clearAuthRedirectError,
+      clearPendingGoogleLink,
+      signInWithGoogle,
+      signUpWithParulEmail,
+      signInWithParulEmail,
+      resendVerificationEmail,
+      refreshVerification,
+      sendParulPasswordReset,
+      reloadProfile,
+      signOut,
+    }),
+    [
+      firebaseUser,
+      profile,
+      loading,
+      isAuthenticated,
+      isVerified,
+      isPending,
+      isIncomplete,
+      isSuspended,
+      needsCompleteProfile,
+      needsHostel,
+      pendingGoogleCredential,
+      pendingLinkEmail,
+      finishingRedirect,
+      authRedirectError,
+      clearAuthRedirectError,
+      clearPendingGoogleLink,
+      signInWithGoogle,
+      signUpWithParulEmail,
+      signInWithParulEmail,
+      resendVerificationEmail,
+      refreshVerification,
+      sendParulPasswordReset,
+      reloadProfile,
+      signOut,
+    ],
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 // eslint-disable-next-line react-refresh/only-export-components

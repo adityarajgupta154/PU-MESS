@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Timestamp,
   collection,
@@ -11,7 +11,9 @@ import {
   query,
   where,
 } from 'firebase/firestore';
-import { db } from '@/lib/firebase';
+import { db } from '@/lib/firestore';
+import { isScreenFresh, readScreen, saveScreen } from '@/lib/screenCache';
+import { readCachedDashboard } from '@/features/menu/useDailyMenus';
 import { isImageVisibleNow, parseMenuId, resolveMealTimes } from '@/features/menu/istTime';
 import type {
   DailyMenu,
@@ -45,6 +47,23 @@ function withTimeout<T>(promise: Promise<T>, ms = MEAL_LOAD_TIMEOUT_MS): Promise
   });
 }
 
+/**
+ * Rules answer "permission-denied" for documents that do not exist yet (for example the slot of a
+ * meal without a photo), so that means "nothing there". Being offline is still an error.
+ */
+function orNull<T>(promise: Promise<T>): Promise<T | null> {
+  return promise.catch((err: unknown) => {
+    if ((err as { code?: string })?.code === 'unavailable') throw err;
+    return null;
+  });
+}
+
+function parseRatings(raw: unknown): PhotoComment['ratings'] {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const { taste, appearance, freshness } = raw as Record<string, unknown>;
+  return { taste: Number(taste), appearance: Number(appearance), freshness: Number(freshness) };
+}
+
 function toMillis(val: unknown): number {
   if (val instanceof Timestamp) return val.toMillis();
   if (typeof val === 'number' && Number.isFinite(val)) return val;
@@ -76,6 +95,7 @@ function parseCommentDoc(
     helpfulCount: Math.max(0, Math.round(Number(d.helpfulCount ?? 0))),
     photoExpiresAtMs: toNullableMillis(d.photoExpiresAt),
     photoThumbnailUrl: typeof d.photoThumbnailUrl === 'string' ? d.photoThumbnailUrl : null,
+    ratings: parseRatings(d.ratings),
     comment: String(d.comment ?? ''),
     status: (d.status as PhotoComment['status']) ?? 'visible',
     createdAtMs: toMillis(d.createdAt),
@@ -84,44 +104,115 @@ function parseCommentDoc(
   };
 }
 
+type MealTimes = ReturnType<typeof resolveMealTimes>;
+interface ShardTotals {
+  likeCount: number;
+  dislikeCount: number;
+  hasShards: boolean;
+}
+
+/** What a meal page last showed. */
+interface MealScreen {
+  menu: DailyMenu;
+  activePhoto: MealPhoto | null;
+  mealTimes: MealTimes;
+  isBannedFromSlot: boolean;
+  shardTotals: ShardTotals;
+  myVote: VoteValue | null;
+  myComment: PhotoComment | null;
+  /** Missing until the comments have arrived. */
+  comments?: { pinned: PhotoComment[]; regular: PhotoComment[]; hasMore: boolean };
+}
+
+const NO_SHARDS: ShardTotals = { likeCount: 0, dislikeCount: 0, hasShards: false };
+
+/** The dashboard already holds the photo and votes of today's meals, so a first visit can start there. */
+function mealFromDashboard(mealId: string | undefined, hostelId: string | null | undefined) {
+  const parsed = parseMenuId(mealId ?? '');
+  if (!parsed || parsed.hostelId !== hostelId) return undefined;
+  const dashboard = readCachedDashboard(hostelId, parsed.date);
+  const menu = dashboard?.menus[parsed.mealType];
+  if (!dashboard || !menu) return undefined;
+
+  const screen: MealScreen = {
+    menu,
+    activePhoto:
+      menu.activePhotoId && menu.activePhotoUrl
+        ? {
+            id: menu.activePhotoId,
+            slotId: menu.id,
+            menuId: menu.id,
+            hostelId,
+            date: menu.date,
+            mealType: menu.mealType,
+            imageUrl: menu.activePhotoUrl,
+            cloudinaryPublicId: '',
+            uploadedBy: menu.activePhotoUploaderUid ?? '',
+            authorNickname: menu.activePhotoUploaderNickname ?? 'Student',
+            authorVerified: true,
+            uploadedAtMs: menu.activePhotoUploadedAtMs ?? Date.now(),
+            expiresAtMs: menu.activePhotoExpiresAtMs ?? 0,
+            status: 'active',
+            likeCount: menu.likeCount ?? 0,
+            dislikeCount: menu.dislikeCount ?? 0,
+            commentCount: menu.commentCount ?? 0,
+            reportCount: 0,
+          }
+        : null,
+    mealTimes: resolveMealTimes(dashboard.configs, parsed.mealType),
+    isBannedFromSlot: false,
+    shardTotals: NO_SHARDS,
+    myVote: null,
+    myComment: null,
+  };
+  return screen;
+}
+
+/** Give the calling component `key={mealId}`: the state here belongs to one meal. */
 export function useMealDetail(
   mealId: string | undefined,
   userUid: string | undefined,
   userHostelId: string | null | undefined,
 ) {
-  const [menu, setMenu] = useState<DailyMenu | null>(null);
+  const screenKey = `meal:${mealId}`;
+  const [saved] = useState(
+    () => readScreen<MealScreen>(screenKey) ?? mealFromDashboard(mealId, userHostelId),
+  );
+
+  const [menu, setMenu] = useState<DailyMenu | null>(saved?.menu ?? null);
   const [wrongHostel, setWrongHostel] = useState(false);
-  const [activePhoto, setActivePhoto] = useState<MealPhoto | null>(null);
-  const [shardTotals, setShardTotals] = useState<{
-    likeCount: number;
-    dislikeCount: number;
-    hasShards: boolean;
-  }>({ likeCount: 0, dislikeCount: 0, hasShards: false });
+  const [activePhoto, setActivePhoto] = useState<MealPhoto | null>(saved?.activePhoto ?? null);
+  const [shardTotals, setShardTotals] = useState<ShardTotals>(saved?.shardTotals ?? NO_SHARDS);
   const [shardsLoading, setShardsLoading] = useState(false);
   const [shardsError, setShardsError] = useState<string | null>(null);
   const [shardsRetryKey, setShardsRetryKey] = useState(0);
 
-  const [pinnedCandidates, setPinnedCandidates] = useState<PhotoComment[]>([]);
-  const [regularRaw, setRegularRaw] = useState<PhotoComment[]>([]);
-  const [commentsLoading, setCommentsLoading] = useState(false);
+  const [pinnedCandidates, setPinnedCandidates] = useState<PhotoComment[]>(
+    saved?.comments?.pinned ?? [],
+  );
+  const [regularRaw, setRegularRaw] = useState<PhotoComment[]>(saved?.comments?.regular ?? []);
+  const [commentsLoading, setCommentsLoading] = useState(
+    Boolean(saved?.activePhoto) && !saved?.comments,
+  );
   const [commentsError, setCommentsError] = useState<string | null>(null);
   const [commentLimit, setCommentLimit] = useState(COMMENTS_PAGE_SIZE);
-  const [hasMoreComments, setHasMoreComments] = useState(false);
+  const [hasMoreComments, setHasMoreComments] = useState(saved?.comments?.hasMore ?? false);
   const [commentsRetryKey, setCommentsRetryKey] = useState(0);
-  const [myComment, setMyComment] = useState<PhotoComment | null>(null);
-  const [myVote, setMyVote] = useState<VoteValue | null>(null);
-  const [mealTimes, setMealTimes] = useState<{
-    startTime: string;
-    endTime: string;
-    enabled: boolean;
-  }>({
-    startTime: '11:00',
-    endTime: '13:30',
-    enabled: true,
-  });
-  const [isBannedFromSlot, setIsBannedFromSlot] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [myComment, setMyComment] = useState<PhotoComment | null>(saved?.myComment ?? null);
+  const [myVote, setMyVote] = useState<VoteValue | null>(saved?.myVote ?? null);
+  const [mealTimes, setMealTimes] = useState<MealTimes>(
+    saved?.mealTimes ?? resolveMealTimes({}, 'lunch'),
+  );
+  const [isBannedFromSlot, setIsBannedFromSlot] = useState(saved?.isBannedFromSlot ?? false);
+  const [loading, setLoading] = useState(!saved);
   const [error, setError] = useState<string | null>(null);
+  /** A meal already on screen is refreshed in place, without going back to a skeleton. */
+  const isShown = useRef(Boolean(saved));
+  /** The photo whose comments are on screen. */
+  const commentsFor = useRef(saved?.comments ? saved.activePhoto?.id : undefined);
+
+  /** When the meal was last read from the server. */
+  const [loadedAt, setLoadedAt] = useState(0);
 
   const load = useCallback(async () => {
     if (!mealId || !userUid || !userHostelId) {
@@ -147,18 +238,18 @@ export function useMealDetail(
       return;
     }
 
-    setLoading(true);
+    if (!isShown.current) setLoading(true);
     setError(null);
     setWrongHostel(false);
 
     try {
       const [menuSnap, slotSnap, configSnap] = await withTimeout(
         Promise.all([
-          getDoc(doc(db, 'dailyMenus', mealId)).catch(() => null),
-          getDoc(doc(db, 'photoSlots', mealId)).catch(() => null),
-          getDocs(query(collection(db, 'mealConfigs'), where('hostelId', '==', userHostelId))).catch(
-            () => null,
-          ),
+          orNull(getDoc(doc(db, 'dailyMenus', mealId))),
+          orNull(getDoc(doc(db, 'photoSlots', mealId))),
+          getDocs(
+            query(collection(db, 'mealConfigs'), where('hostelId', '==', userHostelId)),
+          ).catch(() => null),
         ]),
       );
 
@@ -197,7 +288,8 @@ export function useMealDetail(
         foodItems: Array.isArray(md?.foodItems) ? md.foodItems.map(String) : [],
         status: (md?.status as MealStatus) ?? 'available',
         menuGroupId: typeof md?.menuGroupId === 'string' ? md.menuGroupId : undefined,
-        officialImageUrl: typeof md?.officialImageUrl === 'string' ? md.officialImageUrl : undefined,
+        officialImageUrl:
+          typeof md?.officialImageUrl === 'string' ? md.officialImageUrl : undefined,
         activePhotoId: typeof sd?.activePhotoId === 'string' ? sd.activePhotoId : null,
         likeCount: Math.max(0, Number(md?.likeCount ?? 0)),
         dislikeCount: Math.max(0, Number(md?.dislikeCount ?? 0)),
@@ -219,7 +311,7 @@ export function useMealDetail(
 
       let loadedPhoto: MealPhoto | null = null;
       if (activePhotoId) {
-        const pSnap = await withTimeout(getDoc(doc(db, 'foodImages', activePhotoId))).catch(() => null);
+        const pSnap = await withTimeout(orNull(getDoc(doc(db, 'foodImages', activePhotoId))));
         if (pSnap?.exists()) {
           const pd = pSnap.data();
           const expiresAtMs =
@@ -286,11 +378,14 @@ export function useMealDetail(
         setCommentsError(null);
         setMyComment(null);
       }
+      isShown.current = true;
+      setLoadedAt(Date.now());
     } catch (err) {
       const code = (err as { code?: string })?.code ?? '';
       if (import.meta.env.DEV) {
         console.error('[useMealDetail load error]', { code, err });
       }
+      if (isShown.current) return;
       setError(
         code === 'deadline-exceeded'
           ? 'Loading took too long. Check your connection and tap Retry.'
@@ -304,14 +399,14 @@ export function useMealDetail(
   }, [mealId, userUid, userHostelId]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (!isScreenFresh(screenKey)) void load();
+  }, [load, screenKey]);
 
   // Real-time listener on distributed voteShards (at most 10 small docs) for live graph
   const activePhotoId = activePhoto?.id;
   useEffect(() => {
     if (!activePhotoId || !userUid || !userHostelId) {
-      setShardTotals({ likeCount: 0, dislikeCount: 0, hasShards: false });
+      setShardTotals(NO_SHARDS);
       setShardsLoading(false);
       setShardsError(null);
       return;
@@ -401,13 +496,15 @@ export function useMealDetail(
       return;
     }
 
-    setCommentsLoading(true);
+    setCommentsLoading(commentsFor.current !== activePhotoId);
     setCommentsError(null);
 
     let receivedSnapshot = false;
     const timeoutId = window.setTimeout(() => {
-      if (!receivedSnapshot) {
-        setCommentsError('Comments are taking too long to load. Check your connection and tap Retry.');
+      if (!receivedSnapshot && commentsFor.current !== activePhotoId) {
+        setCommentsError(
+          'Comments are taking too long to load. Check your connection and tap Retry.',
+        );
         setCommentsLoading(false);
       }
     }, MEAL_LOAD_TIMEOUT_MS);
@@ -437,6 +534,7 @@ export function useMealDetail(
         if (ownFromList) {
           setMyComment(ownFromList);
         }
+        commentsFor.current = activePhotoId;
         setCommentsError(null);
         setCommentsLoading(false);
       },
@@ -462,6 +560,39 @@ export function useMealDetail(
       unsubscribe();
     };
   }, [activePhotoId, userUid, userHostelId, mealId, commentLimit, commentsRetryKey]);
+
+  useEffect(() => {
+    if (!menu || loadedAt === 0) return;
+    const screen: MealScreen = {
+      menu,
+      activePhoto,
+      mealTimes,
+      isBannedFromSlot,
+      shardTotals,
+      myVote,
+      myComment,
+      comments:
+        commentsLoading || commentsError
+          ? undefined
+          : { pinned: pinnedCandidates, regular: regularRaw, hasMore: hasMoreComments },
+    };
+    saveScreen(screenKey, screen, loadedAt);
+  }, [
+    activePhoto,
+    commentsError,
+    commentsLoading,
+    hasMoreComments,
+    isBannedFromSlot,
+    loadedAt,
+    mealTimes,
+    menu,
+    myComment,
+    myVote,
+    pinnedCandidates,
+    regularRaw,
+    screenKey,
+    shardTotals,
+  ]);
 
   // Split into pinned active uploader reviews (up to 3, dropped after 72h expiry) and rest
   // (sorted by helpfulCount desc, then newest).

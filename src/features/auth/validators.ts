@@ -1,4 +1,4 @@
-export const PARUL_EMAIL_DOMAIN = '@paruluniversity.ac.in';
+const PARUL_EMAIL_DOMAIN = '@paruluniversity.ac.in';
 export const SYNTHETIC_ENROLL_DOMAIN = '@enroll.pumess.internal';
 export const ENROLLMENT_REGEX = /^26ug\d{6}$/;
 
@@ -32,13 +32,11 @@ export function enrollmentToInternalEmail(enrollment: string): string {
   return `${normalizeEnrollment(enrollment)}${SYNTHETIC_ENROLL_DOMAIN}`;
 }
 
-export function isValidPassword(raw: string): string | null {
+export function validatePassword(raw: string): string | null {
   if (raw.length < 8) return 'Use at least 8 characters.';
   if (raw.length > 128) return 'Password must be 128 characters or fewer.';
   return null;
 }
-
-export const validatePassword = isValidPassword;
 
 export function validateNickname(raw: string): string | null {
   const cleaned = raw.trim().replace(/\s+/g, ' ');
@@ -80,7 +78,11 @@ export function toSafeAuthError(
   ) {
     return 'Network error or server unreachable. Check your connection and try again.';
   }
-  if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+  if (
+    code === 'auth/invalid-credential' ||
+    code === 'auth/wrong-password' ||
+    code === 'auth/user-not-found'
+  ) {
     return 'Invalid credentials. Please check your details and try again.';
   }
   if (code === 'auth/email-already-in-use') {
@@ -101,10 +103,7 @@ export function toSafeAuthError(
   if (code === 'auth/popup-blocked') {
     return 'Your browser blocked the sign-in window. Allow popups for this site and tap Continue with Google again.';
   }
-  if (
-    code === 'auth/missing-initial-state' ||
-    code === 'auth/web-storage-unsupported'
-  ) {
+  if (code === 'auth/missing-initial-state' || code === 'auth/web-storage-unsupported') {
     return 'Your browser blocked sign-in redirect storage. Try opening PU Mess Today in Chrome or tap Continue with Google again.';
   }
   if (code === 'auth/operation-not-supported-in-this-environment') {
@@ -120,13 +119,13 @@ export function toSafeAuthError(
     if (message && !/^not-found$/i.test(message)) {
       return message;
     }
-    return 'This backend service is not deployed yet or could not be reached.';
+    return 'This service could not be reached. Please try again later.';
   }
   if (code === 'functions/internal') {
     if (message && !/^internal$/i.test(message)) {
       return message;
     }
-    return 'Backend function failed to respond (it may not be deployed yet or hit a server error).';
+    return 'The server had a problem. Please try again in a moment.';
   }
   if (
     code === 'functions/permission-denied' ||

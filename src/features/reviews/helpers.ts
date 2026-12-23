@@ -1,6 +1,4 @@
-export const COMMENT_EDIT_WINDOW_MS = 30 * 60 * 1000;
 export const MAX_COMMENT_LENGTH = 500;
-export const MAX_REVIEW_COMMENT_LENGTH = MAX_COMMENT_LENGTH;
 
 export const REPORT_REASONS = [
   'Wrong photo',
